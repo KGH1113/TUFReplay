@@ -1,9 +1,0 @@
-{
-  "name": "TUFReplay",
-  "rootNamespace": "TUFReplay",
-  "references": [
-    "UnityEngine.UI",
-    "Unity.TextMeshPro"
-  ],
-  "autoReferenced": true
-}

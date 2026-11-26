@@ -1,6 +1,9 @@
 using System;
+using ElementUI.Ugui;
 using TUFReplay.Replay.Timeline;
 using TUFReplay.Shared.Settings;
+using TUFReplay.UI;
+using TUFReplay.UI.Camera;
 using TUFReplay.Webcam.Models;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -24,7 +27,7 @@ public sealed class WebcamReplayOverlay
   private double _aspect;
   private readonly WebcamOverlayGesture _gesture = new WebcamOverlayGesture();
   private Canvas _canvas;
-  private RawImage _image;
+  private CameraFrameView _image;
   private RectTransform _rect;
   private bool _cursorRegistered;
   private bool _showFrame;
@@ -94,15 +97,12 @@ public sealed class WebcamReplayOverlay
     // Keep the timeline and camera-check modal (32000) above the video.
     _canvas.sortingOrder = 31999;
 
-    var image = new GameObject("CameraFrame", typeof(RectTransform), typeof(RawImage));
-    image.transform.SetParent(root.transform, false);
-    _rect = image.GetComponent<RectTransform>();
+    _rect = RectPeer.Child(root.transform, "CameraFrame");
     _rect.anchorMin = _rect.anchorMax = new Vector2(0, 1);
     _rect.pivot = new Vector2(0, 1);
-    _image = image.GetComponent<RawImage>();
-    _image.maskable = false;
     // Expand the pointer target without stretching or adding a second image.
-    _image.raycastPadding = new Vector4(-EdgeWidth, -EdgeWidth, -EdgeWidth, -EdgeWidth);
+    _image = new CameraFrameView(fitCrop: false, hitMargin: EdgeWidth);
+    UiHost.Mount(_rect, ReplayUiFont.Backend, _image);
   }
 
   private void RegisterCursor()
@@ -173,10 +173,7 @@ public sealed class WebcamReplayOverlay
     var uv = new Rect((float)coordinates.X, (float)coordinates.Y, (float)coordinates.Width, (float)coordinates.Height);
     // Reuse the same quad and texture. A newly uploaded camera frame does not
     // require a Canvas mesh/layout rebuild when its dimensions are unchanged.
-    if (_image.texture != texture)
-      _image.texture = texture;
-    if (_image.uvRect != uv)
-      _image.uvRect = uv;
+    _image.Present(texture, uv);
     if (_rect.anchoredPosition != position)
       _rect.anchoredPosition = position;
     if (_rect.sizeDelta != size)

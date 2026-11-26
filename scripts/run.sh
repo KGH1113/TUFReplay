@@ -28,7 +28,6 @@ Commands:
   web-dev     Run the companion web development server (extra arguments go to Vite)
   mac-helper  Build and verify the macOS microphone/webcam helper
   windows-native Cross-compile and validate the Windows native library (needs zig)
-  unity-ui    Rebuild the Unity runtime prefab and platform UI bundles
   source-format Format C# source with the repository tool
   source-check  Check C# source formatting
   check       Validate all shell scripts
@@ -97,9 +96,6 @@ case "$command_name" in
     ;;
   mac-helper)
     run_task "Build macOS microphone helper" "$SCRIPTS_DIR/tasks/build/macos-microphone-helper.sh"
-    ;;
-  unity-ui)
-    run_task "Build Unity replay timeline bundles" "$SCRIPTS_DIR/tasks/build/unity-ui.sh"
     ;;
   source-format|source-check)
     source "$SCRIPTS_DIR/lib/context.sh"
