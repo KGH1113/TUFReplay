@@ -740,6 +740,11 @@ public sealed class FfmpegInstallReceipt
 
 public sealed class FfmpegPlatform
 {
+  // The provider's "latest" release drops old FFmpeg branches, so pin a dated one.
+  // Only month-end builds are kept (for two years): move this pin before 2028-10.
+  private const string BtbnRelease =
+    "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/";
+
   public string Name { get; }
   public string Executable { get; }
   public string Url { get; }
@@ -783,8 +788,8 @@ public sealed class FfmpegPlatform
       return new FfmpegPlatform(
         "windows-x64",
         "ffmpeg.exe",
-        "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-win64-gpl-9.0.zip",
-        checksumUrl: "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256"
+        BtbnRelease + "ffmpeg-n9.0.2-39-g7adfbe40dc-win64-gpl-9.0.zip",
+        checksumUrl: BtbnRelease + "checksums.sha256"
       );
     if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
     {
@@ -824,9 +829,9 @@ public sealed class FfmpegPlatform
       return new FfmpegPlatform(
         "linux-x64",
         "ffmpeg",
-        "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-linux64-gpl-9.0.tar.xz",
+        BtbnRelease + "ffmpeg-n9.0.2-39-g7adfbe40dc-linux64-gpl-9.0.tar.xz",
         true,
-        "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256"
+        BtbnRelease + "checksums.sha256"
       );
     throw new PlatformNotSupportedException(
       "Automatic FFmpeg installation supports Windows 64-bit, macOS and Linux x64."

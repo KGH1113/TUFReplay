@@ -12,8 +12,9 @@ internal static class ManagedFfmpegSuite
 
   private static async Task RunAsync(string root)
   {
-    const string asset = "ffmpeg-n9.0-latest-win64-gpl-9.0.zip";
-    const string url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/" + asset;
+    const string asset = "ffmpeg-n9.0.2-39-g7adfbe40dc-win64-gpl-9.0.zip";
+    const string url =
+      "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/" + asset;
     string hash = new('a', 64);
     string manifest = new string('b', 64) + "  other.zip\n" + hash + "  " + asset + "\n";
     Check(ManagedFfmpegInstaller.ParseChecksum(manifest, url) == hash, "checksum selects exact archive");
@@ -31,7 +32,7 @@ internal static class ManagedFfmpegSuite
       "invalid archive checksum"
     );
     if (OperatingSystem.IsWindows())
-      Check(FfmpegPlatform.Current().Url == url, "Windows downloads the BtbN release build");
+      Check(FfmpegPlatform.Current().Url == url, "Windows downloads the pinned BtbN build");
     await CheckInstallGateAsync(root);
     await CheckSharedInstallationAsync(root);
     await CheckDirectoryMoveAsync(root);
