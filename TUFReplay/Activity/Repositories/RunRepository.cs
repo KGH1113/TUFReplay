@@ -523,6 +523,84 @@ LIMIT 1";
     return result;
   }
 
+  // Every judgment column is 0. replay_artifacts has no judgment or result column, so it needs no alias.
+  private const string NoJudgmentCounted =
+    "judgment_overload=0 AND judgment_too_early=0 AND judgment_early=0 AND judgment_early_perfect=0 "
+    + "AND judgment_perfect=0 AND judgment_perfect_minus=0 AND judgment_x_perfect=0 AND judgment_perfect_plus=0 "
+    + "AND judgment_late_perfect=0 AND judgment_late=0 AND judgment_too_late=0 AND judgment_miss=0";
+
+  /// <summary>Failed runs with saved hits but no judgment counted, which a failed run with a hit never has.</summary>
+  public static List<string> ListFailedRunsWithoutJudgments()
+  {
+    var ids = new List<string>();
+    using SqliteConnection c = DatabaseStore.OpenConnection();
+    using SqliteCommand q = c.CreateCommand();
+    q.CommandText =
+      "SELECT r.id FROM runs r JOIN replay_artifacts a ON a.run_id=r.id "
+      + "WHERE result='failed' AND r.hit_context_count>0 AND "
+      + NoJudgmentCounted;
+    using SqliteDataReader r = q.ExecuteReader();
+    while (r.Read())
+      ids.Add(r.GetString(0));
+    return ids;
+  }
+
+  /// <summary>Sets rebuilt judgments on failed runs that still have none, in one transaction; returns how many changed.</summary>
+  public static int SetMissingFailedRunJudgments(IReadOnlyList<RebuiltRunJudgments> runs)
+  {
+    if (runs == null || runs.Count == 0)
+      return 0;
+
+    using SqliteConnection c = DatabaseStore.OpenConnection();
+    using SqliteTransaction transaction = c.BeginTransaction();
+    using SqliteCommand q = c.CreateCommand();
+    q.Transaction = transaction;
+    q.CommandText =
+      @"UPDATE runs SET
+x_accuracy=@xAccuracy,judgment_overload=@overload,judgment_too_early=@tooEarly,judgment_early=@early,
+judgment_early_perfect=@earlyPerfect,judgment_perfect=@perfect,judgment_perfect_minus=@perfectMinus,
+judgment_x_perfect=@xPerfect,judgment_perfect_plus=@perfectPlus,judgment_late_perfect=@latePerfect,
+judgment_late=@late,judgment_too_late=@tooLate,judgment_miss=@miss
+WHERE id=@id AND result='failed' AND " + NoJudgmentCounted;
+    SqliteParameter id = q.Parameters.Add("@id", SqliteType.Text);
+    SqliteParameter xAccuracy = q.Parameters.Add("@xAccuracy", SqliteType.Real);
+    SqliteParameter overload = q.Parameters.Add("@overload", SqliteType.Integer);
+    SqliteParameter tooEarly = q.Parameters.Add("@tooEarly", SqliteType.Integer);
+    SqliteParameter early = q.Parameters.Add("@early", SqliteType.Integer);
+    SqliteParameter earlyPerfect = q.Parameters.Add("@earlyPerfect", SqliteType.Integer);
+    SqliteParameter perfect = q.Parameters.Add("@perfect", SqliteType.Integer);
+    SqliteParameter perfectMinus = q.Parameters.Add("@perfectMinus", SqliteType.Integer);
+    SqliteParameter xPerfect = q.Parameters.Add("@xPerfect", SqliteType.Integer);
+    SqliteParameter perfectPlus = q.Parameters.Add("@perfectPlus", SqliteType.Integer);
+    SqliteParameter latePerfect = q.Parameters.Add("@latePerfect", SqliteType.Integer);
+    SqliteParameter late = q.Parameters.Add("@late", SqliteType.Integer);
+    SqliteParameter tooLate = q.Parameters.Add("@tooLate", SqliteType.Integer);
+    SqliteParameter miss = q.Parameters.Add("@miss", SqliteType.Integer);
+
+    int changed = 0;
+    foreach (RebuiltRunJudgments run in runs)
+    {
+      JudgmentCounts counts = run.Counts ?? new JudgmentCounts();
+      id.Value = run.RunId;
+      xAccuracy.Value = DbValue.From(run.XAccuracy);
+      overload.Value = counts.Overload;
+      tooEarly.Value = counts.TooEarly;
+      early.Value = counts.Early;
+      earlyPerfect.Value = counts.EarlyPerfect;
+      perfect.Value = counts.Perfect;
+      perfectMinus.Value = counts.PerfectMinus;
+      xPerfect.Value = counts.XPerfect;
+      perfectPlus.Value = counts.PerfectPlus;
+      latePerfect.Value = counts.LatePerfect;
+      late.Value = counts.Late;
+      tooLate.Value = counts.TooLate;
+      miss.Value = counts.Miss;
+      changed += DatabaseStore.ExecuteNonQueryWithLockRetry(q);
+    }
+    transaction.Commit();
+    return changed;
+  }
+
   public static void UpdateGameplayHashesIfMissing(string runId, GameplayChartHashes hashes)
   {
     if (string.IsNullOrWhiteSpace(runId) || hashes == null)
