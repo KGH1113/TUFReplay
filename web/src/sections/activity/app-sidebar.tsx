@@ -10,12 +10,7 @@ import { DownloadCenter } from "@/components/downloads/download-center";
 import { MicrophoneControls } from "@/components/microphone/microphone-controls";
 import { WebcamControls } from "@/components/webcam/webcam-controls";
 import type { DownloadCenterControl } from "@/hooks/downloads/use-download-center";
-import type {
-  ActivityDay,
-  ConnectionStatus,
-  LevelCard,
-  LevelMetadata,
-} from "@/models/activity/activity-model";
+import type { ActivityDay, ConnectionStatus } from "@/models/activity/activity-model";
 import { cn } from "@/shared/lib/cn";
 import { DayList } from "./day-list";
 
@@ -31,7 +26,6 @@ export function AppSidebar({
   selectedLevelGroupId,
   todayDate,
   timeZone,
-  metadataFor,
   downloadCenter,
   mobileOpen,
   onMobileOpenChange,
@@ -46,7 +40,6 @@ export function AppSidebar({
   selectedLevelGroupId: string | null;
   todayDate: string;
   timeZone: string;
-  metadataFor: (level: LevelCard) => LevelMetadata;
   downloadCenter: DownloadCenterControl;
   mobileOpen: boolean;
   onMobileOpenChange: (open: boolean) => void;
@@ -98,7 +91,6 @@ export function AppSidebar({
           todayDate={todayDate}
           timeZone={timeZone}
           readOnly={status !== "online"}
-          metadataFor={metadataFor}
           onSelectLevel={(date, levelGroupId) => {
             onSelectLevel(date, levelGroupId);
             onMobileOpenChange(false);

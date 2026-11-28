@@ -41,6 +41,11 @@ export function groupSessionsByDay(sessions: AppSession[], timeZone: string): Ac
     });
 }
 
+/** The level cards of the given days, in day order; the sidebar shows these for its open days. */
+export function levelCardsOfDays(days: ActivityDay[], dates: ReadonlySet<string>): LevelCard[] {
+  return days.filter((day) => dates.has(day.date)).flatMap((day) => day.levelSessions);
+}
+
 export function buildLevelCardOverviews(
   sessions: AppSession[],
   latestRevisionByGroup = buildLatestRevisionByGroup(sessions),

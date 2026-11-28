@@ -3,6 +3,7 @@ import {
   aggregateRunMarkers,
   groupSessionsByDay,
   isClearRun,
+  levelCardsOfDays,
   summarizeLevelRuns,
 } from "@/models/activity/activity-data";
 import type { ActivityRun, AppSession, LevelSession } from "@/models/activity/activity-model";
@@ -324,6 +325,21 @@ describe("activity data", () => {
       ["2026-01-01", 2],
     ]);
     expect(days.map((day) => day.levelSessions[0].hiddenRunCount)).toEqual([0, 0]);
+  });
+
+  test("lists the level cards of every open day, not only the selected one", () => {
+    const first = session("app-a", "2026-01-01T01:00:00Z");
+    const second = session("app-b", "2026-01-02T01:00:00Z");
+    const third = session("app-c", "2026-01-03T01:00:00Z");
+    first.levelSessions = [visit("visit-a", "logical-1", first.id, first.startedAtUtc, 2)];
+    second.levelSessions = [visit("visit-b", "logical-2", second.id, second.startedAtUtc, 3)];
+    third.levelSessions = [visit("visit-c", "logical-3", third.id, third.startedAtUtc, 4)];
+    const days = groupSessionsByDay([first, second, third], "UTC");
+
+    expect(
+      levelCardsOfDays(days, new Set(["2026-01-01", "2026-01-03"])).map((level) => level.id),
+    ).toEqual(["logical-3", "logical-1"]);
+    expect(levelCardsOfDays(days, new Set())).toEqual([]);
   });
 
   test("counts locked runs across every visit of the day, including hidden revisions", () => {

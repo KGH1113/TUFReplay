@@ -45,7 +45,6 @@ export function ActivityPage() {
           selectedLevelGroupId={selectedLevel?.levelGroupId ?? null}
           todayDate={viewModel.todayDate}
           timeZone={viewModel.timeZone}
-          metadataFor={viewModel.metadataFor}
           downloadCenter={downloadCenter}
           mobileOpen={drawer.open}
           onMobileOpenChange={drawer.setOpen}

@@ -5,9 +5,11 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { DayDeleteDialog, type DayDeleteOutcome } from "@/components/activity/day-delete-dialog";
 import { DayListRow } from "@/components/activity/day-list-row";
+import { useLevelMetadata } from "@/hooks/activity/use-level-metadata";
 import { useScrollEdges } from "@/hooks/shared/use-scroll-edges";
+import { levelCardsOfDays } from "@/models/activity/activity-data";
 import { dayStampParts } from "@/models/activity/activity-date";
-import type { ActivityDay, LevelCard, LevelMetadata } from "@/models/activity/activity-model";
+import type { ActivityDay } from "@/models/activity/activity-model";
 import { cn } from "@/shared/lib/cn";
 
 /** Days grouped by month; the selected day lists its levels underneath. */
@@ -18,7 +20,6 @@ export function DayList({
   todayDate,
   timeZone,
   readOnly,
-  metadataFor,
   onSelectLevel,
   onDeleteDay,
 }: {
@@ -28,7 +29,6 @@ export function DayList({
   todayDate: string;
   timeZone: string;
   readOnly: boolean;
-  metadataFor: (level: LevelCard) => LevelMetadata;
   onSelectLevel: (date: string, levelGroupId: string) => void;
   onDeleteDay: (day: ActivityDay, keepClears: boolean) => Promise<DayDeleteOutcome>;
 }) {
@@ -46,6 +46,9 @@ export function DayList({
     if (selectedDate && !expandedDates.has(selectedDate))
       setExpandedDates(new Set([...expandedDates, selectedDate]));
   }
+  // Every open day lists its levels, so each one needs its TUF name and difficulty.
+  const openLevels = useMemo(() => levelCardsOfDays(days, expandedDates), [days, expandedDates]);
+  const metadataFor = useLevelMetadata(openLevels);
   const toggleExpanded = useCallback((date: string) => {
     setExpandedDates((current) => {
       const next = new Set(current);
