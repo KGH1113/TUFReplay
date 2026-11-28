@@ -222,7 +222,10 @@ export const DayListRow = memo(function DayListRow({
                   key={level.id}
                   level={level}
                   metadata={metadataFor(level)}
-                  selected={level.canOpen && level.levelGroupId === selectedLevelGroupId}
+                  // The same level can sit in several open days; only the selected day's is current.
+                  selected={
+                    selected && level.canOpen && level.levelGroupId === selectedLevelGroupId
+                  }
                   timeZone={timeZone}
                   onSelect={(levelGroupId) => onSelectLevel(day.date, levelGroupId)}
                 />
