@@ -21,6 +21,9 @@ public class RecordingSession
   // After a clear or a death, the timeline follows real time from that point.
   private double? _gameplayEndUnscaledTime;
   private bool _completed;
+
+  // Set when X-Accuracy and judgment counts were read before the run is saved; see CaptureFinalJudgments.
+  private bool _finalJudgmentsCaptured;
   private readonly RecordingTimeline _timeline = new RecordingTimeline();
 
   public bool IsRecording { get; private set; }
@@ -57,6 +60,7 @@ public class RecordingSession
     lock (_lock)
     {
       _completed = false;
+      _finalJudgmentsCaptured = false;
       TufLevelId = tufLevelId;
       IsRecording = autoRecord;
       IsCapturingInput = false;
@@ -379,6 +383,28 @@ public class RecordingSession
     }
   }
 
+  /// <summary>
+  /// Reads X-Accuracy and judgment counts now, and the saved run keeps them. A failed run is saved
+  /// after the fail screen, and a retry from it reaches the save only after ADOFAI has reset its
+  /// margin tracker for the next attempt. Calling it again replaces the values.
+  /// </summary>
+  public void CaptureFinalJudgments()
+  {
+    lock (_lock)
+    {
+      if (!IsRecording || _completed)
+        return;
+      CaptureJudgmentsLocked();
+      _finalJudgmentsCaptured = true;
+    }
+  }
+
+  private void CaptureJudgmentsLocked()
+  {
+    Data.XAccuracy = GetXAccuracy();
+    CaptureJudgmentStats(Data);
+  }
+
   public RunRecord CompleteRunRecord(RunRecord run, int? lastTile, string result)
   {
     RecordedRunPayload completed = CompleteRunPayload(run, lastTile, result);
@@ -395,8 +421,8 @@ public class RecordingSession
       FlushPendingNativeInputsLocked();
       RefreshNoFailModeLocked();
       RefreshPitchLocked();
-      Data.XAccuracy = GetXAccuracy();
-      CaptureJudgmentStats(Data);
+      if (!_finalJudgmentsCaptured)
+        CaptureJudgmentsLocked();
       MarkTerminalLocked(finalizing: true);
 
       run.EndedAtUtc = Data.EndedAtUtc ?? DateTime.UtcNow.ToString("O");

@@ -8,9 +8,6 @@ build/
 
 # Library
 packages/
-!TUFReplay.Unity/Packages/
-!TUFReplay.Unity/Packages/manifest.json
-!TUFReplay.Unity/Packages/packages-lock.json
 node_modules/
 node_modules
 web/dist/
@@ -23,13 +20,6 @@ web/.env
 # MacOS Finder Cache
 .DS_Store
 
-# Unity generated files
-TUFReplay.Unity/Library/
-TUFReplay.Unity/Logs/
-TUFReplay.Unity/Temp/
-TUFReplay.Unity/obj/
-TUFReplay.Unity/UserSettings/
-
 # Xcode local state and build products
 TUFReplay.MicrophoneCapture.Mac/**/xcuserdata/
 TUFReplay.MicrophoneCapture.Mac/**/*.xcuserstate
@@ -39,6 +29,8 @@ TUFReplay.MicrophoneCapture.Mac/DerivedData/
 !vendor/adofai-ipc-runtime/*.dll
 !vendor/adofai-ipc-runtime/ipc/*.dll
 !vendor/adofai-ipc-legacy/*.dll
+
+!vendor/elementui/*.dll
 
 # Claude worktrees
 .claude/worktrees/*

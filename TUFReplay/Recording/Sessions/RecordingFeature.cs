@@ -32,6 +32,9 @@ public partial class RecordingFeature
 
   // Like a clear, a failed run keeps recording through the fail screen and is saved when it ends.
   private bool _failed;
+
+  // An overload fails inside scrPlayer.Hit, and ADOFAI counts that hit's judgment after the fail.
+  private bool _recaptureJudgmentsAfterHit;
   private bool _runSaved;
   private RunRecord _currentRun;
   private Task<bool> _runPersistence = Task.FromResult(false);
@@ -68,6 +71,12 @@ public partial class RecordingFeature
 
   public void OnHitPostfixCompleted()
   {
+    if (_recaptureJudgmentsAfterHit)
+    {
+      _recaptureJudgmentsAfterHit = false;
+      Session.CaptureFinalJudgments();
+    }
+
     if (!_calibrationRun || !_clearReached || _runSaved || !Session.IsRecording)
       return;
 
@@ -82,7 +91,7 @@ public partial class RecordingFeature
     Main.Instance.Log("[Recording] Calibration clear captured without activity persistence.");
   }
 
-  public void OnRunFailed()
+  public void OnRunFailed(bool hitInProgress)
   {
     if (!Session.IsRecording || _runSaved || _failed)
       return;
@@ -103,6 +112,10 @@ public partial class RecordingFeature
     }
 
     Session.MarkFailed();
+    // The run is saved after the fail screen, when a retry has already reset ADOFAI's margin
+    // tracker, so it keeps the X-Accuracy and judgments of the death.
+    Session.CaptureFinalJudgments();
+    _recaptureJudgmentsAfterHit = hitInProgress;
     ObserveWebcamFailure();
     ObserveMicrophoneFailure();
     Main.Instance.Log(
@@ -389,6 +402,7 @@ public partial class RecordingFeature
     DiscardPendingEditorRecording();
     _clearReached = false;
     _failed = false;
+    _recaptureJudgmentsAfterHit = false;
     _runSaved = false;
     _currentRun = null;
     DiscardRunStates();

@@ -275,7 +275,8 @@ public static class RecordingPatches
 
       case States.Fail:
       case States.Fail2:
-        RecordingFeature.Instance.OnRunFailed();
+        // A hit context still waiting for its judgment means the fail came from inside scrPlayer.Hit.
+        RecordingFeature.Instance.OnRunFailed(_pendingHitMarginCapture);
         break;
     }
   }

@@ -60,7 +60,7 @@ See [docs/replay-api](docs/replay-api/README.md). Renderers read the bundle desc
 
 ## Development
 
-You need the .NET SDK and [Bun](https://bun.sh). Packaging also needs zig (`brew install zig`) for the Windows native DLL, the macOS helper needs Xcode, and `unity-ui` needs Unity 6000.3.10f1.
+You need the .NET SDK and [Bun](https://bun.sh). Packaging also needs zig (`brew install zig`) for the Windows native DLL, and the macOS helper needs Xcode.
 
 ```bash
 cp .env.example .env    # adjust paths if ADOFAI is not in the macOS Steam default location
@@ -96,7 +96,6 @@ VITE_WEB_ADOFAI_EMBED_URL=http://127.0.0.1:5173/embed/chart ./scripts/run.sh web
 - `TUFReplay.Tests/`, `TUFReplay.UpdateTests/`: C# tests.
 - `TUFReplay.Native.Windows/`: the Windows native DLL (keyboard hook, camera relay). See [its README](TUFReplay.Native.Windows/README.md).
 - `TUFReplay.MicrophoneCapture.Mac/`: the macOS microphone and camera helper app.
-- `TUFReplay.Unity/`: Unity project for the in-game UI bundles.
 - `ipc/main.tsp`: the typed contract between the mod and the web companion.
 - `web/`: the web companion (Bun, React, Vite).
 - `scripts/`: `run.sh` and its tasks.

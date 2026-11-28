@@ -1,7 +1,5 @@
 using System;
-using System.IO;
 using TUFReplay.Replay.Sessions;
-using TUFReplay.Replay.Timeline;
 using TUFReplay.Replay.Transport;
 using TUFReplay.Unity.Notifications;
 using TUFReplay.Unity.ReplayTimeline;
@@ -12,12 +10,9 @@ namespace TUFReplay.Replay.Timeline;
 
 internal sealed class ReplayTimelineHud : MonoBehaviour
 {
-  private const string RuntimePrefabPath = "Assets/Prefabs/ReplayTimelineRuntime.prefab";
-  private const string RuntimeNotificationPrefabPath = "Assets/Prefabs/RuntimeNotificationRuntime.prefab";
   private const int TimelineSortOrder = 32000;
   private static ReplayTimelineHud _instance;
 
-  private AssetBundle _bundle;
   private ReplayTimelineView _view;
   private MicrophonePermissionWarningView _notificationView;
   private UIFloatingPanelDragHandle _panelDragHandle;
@@ -46,14 +41,7 @@ internal sealed class ReplayTimelineHud : MonoBehaviour
       _instance._panelDragHandle?.IsDragging == true || _instance._isScrubbing || _instance.IsPointerPressOverPanel()
     );
 
-  internal static GameObject InstantiateOverlay(string assetPath)
-  {
-    ReplayTimelineHud instance = _instance;
-    if (instance == null || instance._bundle == null)
-      return null;
-    GameObject prefab = instance._bundle.LoadAsset<GameObject>(assetPath);
-    return prefab == null ? null : Instantiate(prefab, instance.transform, false);
-  }
+  internal static RectTransform OverlayRoot => _instance != null ? (RectTransform)_instance.transform : null;
 
   internal static void Initialize()
   {
@@ -61,36 +49,6 @@ internal sealed class ReplayTimelineHud : MonoBehaviour
 
     try
     {
-      string platformFolder = GetPlatformFolder();
-      if (platformFolder == null)
-      {
-        Main.Instance?.Log("[ReplayTimelineHud] UI is unavailable on this platform.");
-        return;
-      }
-
-      string bundlePath = Path.Combine(Main.Instance.PayloadPath, "Assets", platformFolder, "tufreplay_ui.bundle");
-      AssetBundle bundle = AssetBundle.LoadFromFile(bundlePath);
-      if (bundle == null)
-      {
-        Main.Instance?.Log("[ReplayTimelineHud] UI bundle could not be loaded: " + bundlePath);
-        return;
-      }
-
-      GameObject prefab = bundle.LoadAsset<GameObject>(RuntimePrefabPath);
-      if (prefab == null)
-      {
-        Main.Instance?.Log("[ReplayTimelineHud] Runtime prefab is missing from the UI bundle.");
-        bundle.Unload(true);
-        return;
-      }
-      GameObject runtimeNotificationPrefab = bundle.LoadAsset<GameObject>(RuntimeNotificationPrefabPath);
-      if (runtimeNotificationPrefab == null)
-      {
-        Main.Instance?.Log("[ReplayTimelineHud] Runtime notification prefab is missing from the UI bundle.");
-        bundle.Unload(true);
-        return;
-      }
-
       GameObject canvasObject = new GameObject(
         "TUFReplayTimelineCanvas",
         typeof(RectTransform),
@@ -113,34 +71,18 @@ internal sealed class ReplayTimelineHud : MonoBehaviour
       scaler.matchWidthOrHeight = 0.5f;
 
       ReplayTimelineHud hud = canvasObject.GetComponent<ReplayTimelineHud>();
-      hud._bundle = bundle;
       _instance = hud;
-
-      GameObject timeline = Instantiate(prefab, canvasObject.transform, false);
-      timeline.name = "ReplayTimelineRuntime";
-      ReplayTimelineView view = timeline.GetComponent<ReplayTimelineView>();
-      if (view == null)
-        throw new InvalidOperationException("ReplayTimelineRuntime.prefab has no ReplayTimelineView.");
-
-      hud._view = view;
-      hud._panelDragHandle = timeline.GetComponentInChildren<UIFloatingPanelDragHandle>(true);
+      var root = (RectTransform)canvasObject.transform;
+      hud._view = ReplayTimelineView.Create(root);
+      hud._panelDragHandle = hud._view.GetComponentInChildren<UIFloatingPanelDragHandle>(true);
       hud._view.BindTogglePlayback(ReplaySessionService.TryTogglePauseFromTimeline);
       hud._view.BindSeekRelative(ReplaySessionService.TrySeekTimelineRelative);
       hud._view.BindScrub(hud.BeginScrub, hud.PreviewScrub, hud.CommitScrub, hud.CancelScrub);
       hud._view.BindExpandDocked(hud.ExpandDockedTimeline);
       hud._view.gameObject.SetActive(false);
 
-      GameObject runtimeNotification = Instantiate(runtimeNotificationPrefab, canvasObject.transform, false);
-      runtimeNotification.name = "RuntimeNotificationRuntime";
-      MicrophonePermissionWarningView notificationView =
-        runtimeNotification.GetComponent<MicrophonePermissionWarningView>();
-      if (notificationView == null)
-        throw new InvalidOperationException(
-          "RuntimeNotificationRuntime.prefab has no MicrophonePermissionWarningView."
-        );
-      hud._notificationView = notificationView;
+      hud._notificationView = MicrophonePermissionWarningView.Create(root);
       hud._notificationView.ResetImmediate();
-      _instance = hud;
     }
     catch (Exception exception)
     {
@@ -156,15 +98,12 @@ internal sealed class ReplayTimelineHud : MonoBehaviour
     if (instance == null)
       return;
 
-    AssetBundle bundle = instance._bundle;
-    instance._bundle = null;
     instance._notificationView?.ResetImmediate();
     if (instance.gameObject != null)
     {
       instance.gameObject.SetActive(false);
       Destroy(instance.gameObject);
     }
-    bundle?.Unload(true);
   }
 
   internal static bool ShowNotificationToast(string title, string message)
@@ -488,20 +427,5 @@ internal sealed class ReplayTimelineHud : MonoBehaviour
     _notificationView?.ResetImmediate();
     if (_instance == this)
       _instance = null;
-  }
-
-  private static string GetPlatformFolder()
-  {
-    switch (UnityEngine.Application.platform)
-    {
-      case RuntimePlatform.OSXPlayer:
-        return "mac";
-      case RuntimePlatform.WindowsPlayer:
-        return "win";
-      case RuntimePlatform.LinuxPlayer:
-        return "linux";
-      default:
-        return null;
-    }
   }
 }
