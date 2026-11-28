@@ -6,6 +6,8 @@ fi
 TUFREPLAY_MANIFESTS_LOADED=1
 
 TUFREPLAY_RUNTIME_DLLS=(
+  ElementUI.Core.dll
+  ElementUI.UGUI.dll
   Microsoft.Data.Sqlite.dll
   SQLitePCLRaw.core.dll
   SQLitePCLRaw.provider.dynamic_cdecl.dll

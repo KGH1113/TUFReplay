@@ -6,7 +6,7 @@ using TUFReplay.Replay.Sessions;
 using TUFReplay.Replay.Timeline;
 using TUFReplay.Shared.Game;
 using TUFReplay.Shared.Ipc.Generated;
-using TUFReplay.Unity.CameraSetup;
+using TUFReplay.UI.Camera;
 using TUFReplay.Webcam.Models;
 using UnityEngine;
 
@@ -75,16 +75,16 @@ internal static class CameraFirstRunCoordinator
       return true;
     try
     {
+      if (_view == null && ReplayTimelineHud.OverlayRoot != null)
+        _view = CameraSetupView.Create(
+          ReplayTimelineHud.OverlayRoot,
+          Application.systemLanguage == SystemLanguage.Korean
+        );
       if (_view == null)
-      {
-        GameObject instance = ReplayTimelineHud.InstantiateOverlay("Assets/Prefabs/CameraSetupRuntime.prefab");
-        _view = instance?.GetComponent<CameraSetupView>();
-      }
-      if (_view?.IsConfigured != true)
       {
         ReplayTimelineHud.ShowNotificationToast(
           "Camera setup is unavailable",
-          "Rebuild the TUFReplay UI bundle and reinstall the mod. You can still change camera settings in the companion."
+          "You can still change camera settings in the companion."
         );
         _confirmed = true;
         return false;
@@ -95,7 +95,6 @@ internal static class CameraFirstRunCoordinator
       _state = null;
       _view.transform.SetAsLastSibling();
       _view.Show(
-        Application.systemLanguage == SystemLanguage.Korean,
         canCancel,
         enabled => Update(new WebcamSettings { Enabled = enabled }),
         visible => Update(new WebcamSettings { LiveVisible = visible }),

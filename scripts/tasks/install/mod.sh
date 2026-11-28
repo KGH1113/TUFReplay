@@ -36,9 +36,6 @@ for legacy_payload_dir in Assets Helpers; do
     safe_remove_tree "$TUFREPLAY_INSTALL_PATH/$legacy_payload_dir" "$TUFREPLAY_INSTALL_PATH"
   fi
 done
-for platform in mac win linux; do
-  rm -f "$TUFREPLAY_INSTALL_PATH/Assets/$platform/tufreplay_ui.bundle"
-done
 
 runtime="$TUFREPLAY_INSTALL_PATH/Runtime/versions/$version"
 
