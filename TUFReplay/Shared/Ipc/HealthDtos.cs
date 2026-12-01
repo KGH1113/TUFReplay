@@ -5,7 +5,7 @@ using TUFReplay.Shared.Build;
 
 public sealed class HealthResponseDto
 {
-  public const int CurrentProtocolVersion = 18;
+  public const int CurrentProtocolVersion = 19;
 
   public bool Ok;
   public string Mod;
