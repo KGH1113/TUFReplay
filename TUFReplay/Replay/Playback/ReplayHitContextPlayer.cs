@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using TUFReplay.Activity.Models;
 using TUFReplay.Replay.Playback;
 using TUFReplay.Replay.Sessions;
 using TUFReplay.Replay.Transport;
@@ -10,11 +12,35 @@ namespace TUFReplay.Replay.Playback;
 public sealed class ReplayHitContextPlayer
 {
   private readonly List<ReplayHitContext> _contexts;
+  private readonly HitMargin?[] _recordedMargins;
   private int _nextIndex;
 
-  public ReplayHitContextPlayer(List<ReplayHitContext> contexts)
+  public ReplayHitContextPlayer(List<ReplayHitContext> contexts, RunJudgmentSystem judgmentSystem)
   {
     _contexts = contexts ?? new List<ReplayHitContext>();
+    _recordedMargins = ResolveRecordedMargins(_contexts, judgmentSystem);
+  }
+
+  // The judgment each hit gets when applied; see ReplayHitMarginPatch. Null leaves the hit to
+  // ADOFAI: judgments that do not come from timing, and ones the running build does not have.
+  private static HitMargin?[] ResolveRecordedMargins(List<ReplayHitContext> contexts, RunJudgmentSystem judgmentSystem)
+  {
+    var byRecordedValue = new HitMargin?[RecordedTimingJudgment.MaxCount];
+    for (int value = 0; value < byRecordedValue.Length; value++)
+    {
+      string name = RecordedTimingJudgment.Name(value, judgmentSystem);
+      if (name != null && Enum.IsDefined(typeof(HitMargin), name))
+        byRecordedValue[value] = (HitMargin)Enum.Parse(typeof(HitMargin), name);
+    }
+
+    var margins = new HitMargin?[contexts.Count];
+    for (int i = 0; i < margins.Length; i++)
+    {
+      int recorded = contexts[i].ResolvedHitMargin;
+      if (recorded >= 0 && recorded < byRecordedValue.Length)
+        margins[i] = byRecordedValue[recorded];
+    }
+    return margins;
   }
 
   public int Count => _contexts.Count;
@@ -137,7 +163,7 @@ public sealed class ReplayHitContextPlayer
       bool hitResult;
       try
       {
-        hitResult = PlayHit(controller.playerOne, next);
+        hitResult = PlayHit(controller.playerOne, next, _recordedMargins[_nextIndex]);
       }
       catch (System.Exception exception)
       {
@@ -203,7 +229,7 @@ public sealed class ReplayHitContextPlayer
       && controller.curFreeRoamSection < sections.Count;
   }
 
-  private static bool PlayHit(scrPlayer player, ReplayHitContext hit)
+  private static bool PlayHit(scrPlayer player, ReplayHitContext hit, HitMargin? recordedMargin)
   {
     scrController controller = scrController.instance;
     if (player == null || controller == null || player.planetarySystem?.chosenPlanet?.currfloor == null)
@@ -267,9 +293,17 @@ public sealed class ReplayHitContextPlayer
       scrFloor hitFloor = hitPlanet.currfloor;
       if (hitFloor.holdLength > -1 && hitFloor.holdRenderer != null)
         hitFloor.holdRenderer.Hit();
-      player.planetarySystem.chosenPlanet = AdofaiRuntimeCompatibility.SwitchChosen(
-        player.planetarySystem.chosenPlanet
-      );
+      ReplayHitMarginOverride.Begin(recordedMargin);
+      try
+      {
+        player.planetarySystem.chosenPlanet = AdofaiRuntimeCompatibility.SwitchChosen(
+          player.planetarySystem.chosenPlanet
+        );
+      }
+      finally
+      {
+        ReplayHitMarginOverride.End();
+      }
       bool result = hitPlanet != player.planetarySystem.chosenPlanet;
       AdofaiRuntimeCompatibility.UpdateErrorMeter(controller, hitFloor, player, hitPlanet, nextFloorAuto);
 

@@ -33,6 +33,7 @@ internal static class Program
       WebcamOverlayInteractionSuite.RunAll();
       RenderBundleSuite.RunAll();
       RunJudgmentTimelineSuite.RunAll();
+      ReplayHitMarginSuite.RunAll();
       GameplayChartHashSuite.RunAll();
       ActivityDatabaseSuite.RunAll(root);
       TufLevelIdSuite.RunAll(root);
