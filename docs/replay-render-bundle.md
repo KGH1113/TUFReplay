@@ -88,9 +88,12 @@ during countdown may be negative; export preserves those times and their stable 
 instead of clamping or rejecting them. Negative time alone does not imply missing timing
 or judgment data. The renderer maps countdown events before gameplay begins, establishes
 the definitive gameplay anchor at player control, and keeps the post-clear input tail.
-The web dialog's **Wait after clear or death** setting adds 0–30 output seconds after
+The web dialog's **Extra wait after recording** setting adds 0–30 output seconds after
 terminal. On failure it waits for the native death animation to finish first, including
 the explosion with a zero delay. This is independent of the recording's pitch.
+The **Clear screen time limit** caps the total time after the recorded win, including
+that extra wait. The companion defaults to 5 seconds and offers 0–30 seconds or Unlimited.
+Omitting `clearScreenLimitSeconds` in a render request preserves the full tail.
 
 Renderer job status may include `waitingForGameFocus` (older servers omit it, treated as
 false). While automatic ImplDmNote placement cannot read the game window, the web shows

@@ -19,6 +19,7 @@ internal static class RenderHostSuite
     FollowsOrbitRenderFinishingInTheBackground();
     RefusesAnOrbitRenderOlderThanTheMinimum();
     FailedRunsRecordTheFailScreen(root);
+    LimitsOnlyTheClearScreen();
     KeepsTheRecordedSpeedMultiplier(root);
     GivesOrbitRenderOverlayVideosAsJson();
     Console.WriteLine("TUFReplay render host tests passed.");
@@ -61,6 +62,25 @@ internal static class RenderHostSuite
     );
     Assert(RenderReplayHost.OverlayVideosJson(Array.Empty<ReplayOverlayVideo>()) == "[]", "No videos must be [].");
     Console.WriteLine("PASS OrbitRender gets overlay videos as paths with source and target pixels");
+  }
+
+  private static void LimitsOnlyTheClearScreen()
+  {
+    var replay = new ReplayManifest
+    {
+      Result = "cleared",
+      WonTimeUs = 1_000_000,
+      TerminalTimeUs = 120_000_000,
+    };
+    Assert(replay.RenderEnding(2, 5) == (6_000_000L, 0d), "Long idle tail exceeded the limit.");
+    Assert(replay.RenderEnding(2, 0) == (1_000_000L, 0d), "Zero limit lost the clear boundary.");
+    Assert(replay.RenderEnding(2, null) == (120_000_000L, 2d), "Unlimited cut the recorded tail.");
+    replay.TerminalTimeUs = 4_500_000;
+    Assert(replay.RenderEnding(2, 5) == (4_500_000L, 1.5d), "Extra wait exceeded the limit.");
+    Assert(replay.RenderEnding(1, 5) == (4_500_000L, 1d), "Short tail was extended.");
+    replay.WonTimeUs = null;
+    replay.Result = "failed";
+    Assert(replay.RenderEnding(2, 0) == (4_500_000L, 2d), "Clear limit shortened a failed run.");
   }
 
   private static void ReadsTheBundleItWrote(string root)

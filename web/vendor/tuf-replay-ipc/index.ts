@@ -49,7 +49,7 @@ export interface RendererState { downloadedBytes: number; error: string | null; 
 
 export interface RenderJobState { errorCode: string | null; errorDetails: RenderErrorDetails | null; errorMessage: string | null; jobId: string; outputFile: string | null; progress: number; runId: string; stage: string | null; state: "cancelled" | "completed" | "compositing" | "exporting" | "failed" | "preparing" | "rendering"; waitingForGameFocus: boolean; warnings: Array<string> }
 
-export interface RenderRequest { audioGainDb: number; bgaMode: boolean; bitDepth: number; bitrateKbps: number; captureAudio: boolean; endDelaySeconds: number; height: number; includeMicrophone: boolean; includeWebcam: boolean; outputDirectory?: string; proResProfile?: string; showCountdown: boolean; showHitJudgments: boolean; showPlanetRings: boolean; showResultText: boolean; showSongTitle: boolean; targetFps: number; videoCodec: string; videoFps: number; width: number }
+export interface RenderRequest { audioGainDb: number; bgaMode: boolean; bitDepth: number; bitrateKbps: number; captureAudio: boolean; clearScreenLimitSeconds?: number; endDelaySeconds: number; height: number; includeMicrophone: boolean; includeWebcam: boolean; outputDirectory?: string; proResProfile?: string; showCountdown: boolean; showHitJudgments: boolean; showPlanetRings: boolean; showResultText: boolean; showSongTitle: boolean; targetFps: number; videoCodec: string; videoFps: number; width: number }
 
 export interface ReplayState { errorCode: string | null; message: string | null; operationId: string | null; runId: string | null; state: "cancelled" | "completed" | "error" | "idle" | "opening_level" | "playing" | "preparing" | "returning_to_editor" | "starting" | "waiting_for_focus" }
 
@@ -146,7 +146,7 @@ export interface ReplayApiAppHandlers {
 
 export const ReplayApiContract: IpcContract<ReplayApiMod, ReplayApiAppHandlers> = defineContract<ReplayApiMod, ReplayApiAppHandlers>({
   "id": "tuf-replay",
-  "hash": "739525230e630fb92416a9dcedafaec1e26bb4faa16f0bf1d39e6773c2b1032d",
+  "hash": "166b377b97079547cca5ec3022665b9fbe06e1ddf7591a3cdecf4fafc45f74d4",
   "models": {
     "ActivityChanged": {
       "object": {
@@ -549,6 +549,9 @@ export const ReplayApiContract: IpcContract<ReplayApiMod, ReplayApiAppHandlers> 
         "bitDepth": "int32",
         "bitrateKbps": "int32",
         "captureAudio": "boolean",
+        "clearScreenLimitSeconds": {
+          "optional": "int32"
+        },
         "endDelaySeconds": "float64",
         "height": "int32",
         "includeMicrophone": "boolean",

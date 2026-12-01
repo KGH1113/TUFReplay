@@ -323,7 +323,13 @@ public static class RenderJobCoordinator
     {
       recording = job.Recording.GetAwaiter().GetResult();
       webcam = HostDrawnWebcam(recording);
-      host = new RenderReplayHost(recording, job.Options.EndDelaySeconds, webcam);
+      var limit = job.Options.ClearScreenLimitSeconds;
+      host = new RenderReplayHost(
+        recording,
+        job.Options.EndDelaySeconds,
+        limit.IsSpecified ? limit.Value : (int?)null,
+        webcam
+      );
     }
     catch (RecordingFormatException exception)
     {
@@ -634,6 +640,11 @@ public static class RenderJobCoordinator
       throw Domain("render_options_invalid", "Bitrate must be between 1,000 and 200,000 Kbps.");
     if (options.BitDepth != 8 && options.BitDepth != 10)
       throw Domain("render_options_invalid", "Bit depth must be 8 or 10.");
+    if (options.ClearScreenLimitSeconds.IsSpecified && options.ClearScreenLimitSeconds.Value is < 0 or > 30)
+      throw Domain(
+        "render_options_invalid",
+        "Choose a clear screen time limit between 0 and 30 seconds or select Unlimited."
+      );
     if (
       string.IsNullOrWhiteSpace(options.VideoCodec)
       || !VideoCodecs.Contains(options.VideoCodec, StringComparer.OrdinalIgnoreCase)

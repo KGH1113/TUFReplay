@@ -71,8 +71,11 @@
     "invalid": "Pick {{fps}} or more, so the game keeps up with the video."
   },
   "ending": {
-    "label": "Show the result screen",
-    "hint": "The video keeps going this long after a clear or a miss.",
+    "label": "Extra wait after recording",
+    "hint": "How much longer to render after the recording ends.",
+    "limit": "Clear screen time limit",
+    "limitHint": "Maximum time in the video after the clear screen appears, including the extra wait.",
+    "unlimited": "Unlimited",
     "seconds": "{{seconds}} s"
   },
   "saveTo": {

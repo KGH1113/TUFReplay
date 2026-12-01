@@ -30,6 +30,7 @@ export const defaultRenderOptions: RenderOptions = {
   captureAudio: true,
   audioGainDb: 0,
   endDelaySeconds: 2,
+  clearScreenLimitSeconds: 5,
   showRenderPreview: true,
   bgaMode: false,
   showPlanetRings: true,

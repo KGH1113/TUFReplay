@@ -183,6 +183,18 @@ internal sealed class ReplayManifest
   /// <summary>After the clear or the death, the recording follows real time instead of the song.</summary>
   public long? GameplayEndTimeUs => WonTimeUs ?? FailedTimeUs;
 
+  // OnLandOnPortal shows the clear results when the game enters Won. From then on,
+  // the replay advances one second per output second, whatever the gameplay pitch.
+  internal (long terminalUs, double delaySeconds) RenderEnding(double delaySeconds, int? clearScreenLimitSeconds)
+  {
+    if (!WonTimeUs.HasValue || !clearScreenLimitSeconds.HasValue || Result is "failed" or "aborted")
+      return (TerminalTimeUs, delaySeconds);
+    long recordedTailUs = TerminalTimeUs - WonTimeUs.Value;
+    long limitUs = clearScreenLimitSeconds.Value * 1_000_000L;
+    long keptUs = Math.Min(recordedTailUs, limitUs);
+    return (WonTimeUs.Value + keptUs, Math.Min(delaySeconds, (limitUs - keptUs) / 1_000_000d));
+  }
+
   private static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
 
   private static RecordingFormatException Invalid(string field) =>

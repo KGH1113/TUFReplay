@@ -2,7 +2,7 @@
 import { defineContract } from "adofai-ipc";
 export const ReplayApiContract = defineContract({
     "id": "tuf-replay",
-    "hash": "739525230e630fb92416a9dcedafaec1e26bb4faa16f0bf1d39e6773c2b1032d",
+    "hash": "166b377b97079547cca5ec3022665b9fbe06e1ddf7591a3cdecf4fafc45f74d4",
     "models": {
         "ActivityChanged": {
             "object": {
@@ -405,6 +405,9 @@ export const ReplayApiContract = defineContract({
                 "bitDepth": "int32",
                 "bitrateKbps": "int32",
                 "captureAudio": "boolean",
+                "clearScreenLimitSeconds": {
+                    "optional": "int32"
+                },
                 "endDelaySeconds": "float64",
                 "height": "int32",
                 "includeMicrophone": "boolean",
