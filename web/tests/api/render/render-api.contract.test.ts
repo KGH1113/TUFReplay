@@ -136,6 +136,7 @@ describe("TUFReplay render IPC contract", () => {
             captureAudio: defaultRenderOptions.captureAudio,
             audioGainDb: defaultRenderOptions.audioGainDb,
             endDelaySeconds: defaultRenderOptions.endDelaySeconds,
+            clearScreenLimitSeconds: defaultRenderOptions.clearScreenLimitSeconds,
             bgaMode: defaultRenderOptions.bgaMode,
             showPlanetRings: defaultRenderOptions.showPlanetRings,
             showSongTitle: defaultRenderOptions.showSongTitle,

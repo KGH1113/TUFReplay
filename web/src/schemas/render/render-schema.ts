@@ -98,6 +98,7 @@ export const renderOptionsSchema = z
     captureAudio: z.boolean(),
     audioGainDb: z.number().min(-60).max(12),
     endDelaySeconds: z.number().min(0).max(30),
+    clearScreenLimitSeconds: z.number().int().min(0).max(30).nullable(),
     showRenderPreview: z.boolean(),
     bgaMode: z.boolean(),
     showPlanetRings: z.boolean(),

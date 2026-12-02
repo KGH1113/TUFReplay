@@ -199,6 +199,7 @@ export interface RenderRequest {
     bitDepth: number;
     bitrateKbps: number;
     captureAudio: boolean;
+    clearScreenLimitSeconds?: number;
     endDelaySeconds: number;
     height: number;
     includeMicrophone: boolean;

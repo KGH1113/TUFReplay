@@ -33,6 +33,7 @@ internal sealed class RenderReplayHost
   private readonly RecordingBundle _bundle;
   private readonly ReplayEventCursor _cursor;
   private readonly double _endDelaySeconds;
+  private readonly long _terminalTimeUs;
   private readonly Dictionary<string, KeyCode> _keyCodes = new Dictionary<string, KeyCode>(StringComparer.Ordinal);
   private readonly Dictionary<string, HitMargin> _margins = new Dictionary<string, HitMargin>(StringComparer.Ordinal);
   private readonly HashSet<KeyCode> _heldKeys = new HashSet<KeyCode>();
@@ -65,7 +66,12 @@ internal sealed class RenderReplayHost
 
   /// <param name="webcam">The recorded camera this host draws into the video, or null when
   /// OrbitRender composes it or there is none.</param>
-  public RenderReplayHost(RecordingBundle bundle, double endDelaySeconds, RenderWebcam webcam = null)
+  public RenderReplayHost(
+    RecordingBundle bundle,
+    double endDelaySeconds,
+    int? clearScreenLimitSeconds,
+    RenderWebcam webcam = null
+  )
   {
     _bundle = bundle ?? throw new ArgumentNullException(nameof(bundle));
     _webcam = webcam;
@@ -76,7 +82,7 @@ internal sealed class RenderReplayHost
       || endDelaySeconds > 30
     )
       throw new ArgumentOutOfRangeException(nameof(endDelaySeconds));
-    _endDelaySeconds = endDelaySeconds;
+    (_terminalTimeUs, _endDelaySeconds) = bundle.Manifest.Replay.RenderEnding(endDelaySeconds, clearScreenLimitSeconds);
     _videoTicksAt = replayTimeUs => checked(ReplayToVideoTimeUs(replayTimeUs) * 10);
     GameplayRate = bundle.Manifest.Replay.EffectivePitch;
     _cursor = new ReplayEventCursor(bundle.Inputs, bundle.Hits);
@@ -271,7 +277,7 @@ internal sealed class RenderReplayHost
       // Leave room for the native death callback; its completion below sets the final end.
       // A missing callback must fail instead of cutting the death or rendering forever.
       _setEndTimeSeconds(
-        ReplayToVideoTimeUs(replay.TerminalTimeUs) / 1_000_000d
+        ReplayToVideoTimeUs(_terminalTimeUs) / 1_000_000d
           + _endDelaySeconds
           + (replay.Result == "failed" ? 10 : 0)
           + 1d / _videoFps
@@ -279,8 +285,9 @@ internal sealed class RenderReplayHost
     }
     long timeUs = checked((long)Math.Floor(_timeline.OutputToReplay(_currentVideoTimeUs)));
     // Values mods recorded during the run reach them at their times, before that frame's keys.
-    ReplaySessions.AdvanceEvents(timeUs, _videoTicksAt);
-    _cursor.AdvanceTo(timeUs, ApplyInput, ApplyHit);
+    long recordedTimeUs = Math.Min(timeUs, _terminalTimeUs);
+    ReplaySessions.AdvanceEvents(recordedTimeUs, _videoTicksAt);
+    _cursor.AdvanceTo(recordedTimeUs, ApplyInput, ApplyHit);
     if (controller.state == States.PlayerControl)
     {
       ApplyingFreeroam = true;
@@ -309,7 +316,7 @@ internal sealed class RenderReplayHost
       throw new InvalidOperationException(
         "The game's death animation did not finish. Check the installed gameplay mods and try rendering again."
       );
-    if (timeUs < replay.TerminalTimeUs)
+    if (timeUs < _terminalTimeUs)
       return;
     if (!_terminalReached)
     {
@@ -317,7 +324,7 @@ internal sealed class RenderReplayHost
         throw new InvalidOperationException("The render ended before all recorded judgments were applied.");
       _terminalReached = true;
       // Nothing is recorded after the end, so no key stays held through the end delay.
-      ReleaseHeldKeys(ReplayToVideoTimeUs(replay.TerminalTimeUs));
+      ReleaseHeldKeys(ReplayToVideoTimeUs(_terminalTimeUs));
     }
     if (replay.Result != "failed" || _deathAnimationCompleted)
       _requestStopAfterSeconds(_endDelaySeconds);

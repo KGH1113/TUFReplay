@@ -306,6 +306,23 @@ function PlaybackSettings({ control, update }: { control: Control; update: Updat
         format={(seconds) => t("ending.seconds", { seconds })}
         onChange={(endDelaySeconds) => update((current) => ({ ...current, endDelaySeconds }))}
       />
+      <SliderSetting
+        label={t("ending.limit")}
+        hint={t("ending.limitHint")}
+        value={options.clearScreenLimitSeconds ?? 31}
+        min={0}
+        max={31}
+        step={1}
+        format={(seconds) =>
+          seconds === 31 ? t("ending.unlimited") : t("ending.seconds", { seconds })
+        }
+        onChange={(seconds) =>
+          update((current) => ({
+            ...current,
+            clearScreenLimitSeconds: seconds === 31 ? null : seconds,
+          }))
+        }
+      />
     </div>
   );
 }

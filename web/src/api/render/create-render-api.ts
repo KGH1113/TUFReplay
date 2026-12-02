@@ -34,6 +34,9 @@ function toRenderRequest(options: RenderOptions) {
     captureAudio: options.captureAudio,
     audioGainDb: options.audioGainDb,
     endDelaySeconds: options.endDelaySeconds,
+    ...(options.clearScreenLimitSeconds === null
+      ? {}
+      : { clearScreenLimitSeconds: options.clearScreenLimitSeconds }),
     bgaMode: options.bgaMode,
     showPlanetRings: options.showPlanetRings,
     showSongTitle: options.showSongTitle,

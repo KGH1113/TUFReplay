@@ -13,6 +13,7 @@ const fields = [
   "captureAudio",
   "audioGainDb",
   "endDelaySeconds",
+  "clearScreenLimitSeconds",
   "outputDirectory",
   "includeWebcam",
   "includeMicrophone",

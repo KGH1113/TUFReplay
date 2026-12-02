@@ -22,6 +22,7 @@ using TUFReplay.Replay.NativeInput;
 using TUFReplay.Replay.Playback;
 using TUFReplay.Replay.Sessions;
 using TUFReplay.Replay.Timeline;
+using TUFReplay.Shared.Compatibility;
 using TUFReplay.Shared.Game;
 using TUFReplay.Shared.NativeInput;
 using TUFReplay.Shared.Unity;
@@ -466,7 +467,10 @@ public static partial class ReplayPlaybackCoordinator
         operation.AllowBackground ? NullNativeInputEmitter.Instance : NativeInputEmitterFactory.Create(focusGuard),
         focusGuard
       ),
-      HitContextPlayer = new ReplayHitContextPlayer(operation.HitContexts),
+      HitContextPlayer = new ReplayHitContextPlayer(
+        operation.HitContexts,
+        AdofaiRuntimeCompatibility.ParseJudgmentSystem(operation.Meta?.judgmentSystem)
+      ),
       MicrophonePlayer = microphonePlayer,
       WebcamPlayer = webcamPlayer,
       Meta = operation.Meta,

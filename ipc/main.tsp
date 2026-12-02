@@ -136,6 +136,7 @@ namespace ReplayApi {
     /** OrbitRender's ProRes profile name; only sent with ProRes. */
     proResProfile?: string;
     captureAudio: boolean; audioGainDb: float64; endDelaySeconds: float64;
+    clearScreenLimitSeconds?: int32;
     bgaMode: boolean; showPlanetRings: boolean; showSongTitle: boolean;
     showCountdown: boolean; showResultText: boolean; showHitJudgments: boolean;
     includeWebcam: boolean; includeMicrophone: boolean;
