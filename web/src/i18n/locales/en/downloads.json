@@ -12,7 +12,7 @@
   "description": {
     "center": "Install the components needed for camera recording and rendering.",
     "renderer": "A mod that turns recorded runs into videos.",
-    "ffmpeg": "TUFReplay uses FFmpeg to record your camera on Windows."
+    "ffmpeg": "TUFReplay uses FFmpeg to record your camera on Windows and Linux."
   },
   "consent": {
     "renderer": "With your consent, TUFReplay downloads the official OrbitRender release from GitHub and installs this separately licensed GPL mod into the game's Mods folder.",
@@ -101,7 +101,7 @@
     "title": "Install FFmpeg",
     "ready": "Ready to use",
     "restartHelp": "Fully quit and reopen the game to use FFmpeg.",
-    "readyHelp": "FFmpeg is ready for Windows camera recording. No game restart is needed. OrbitRender manages its own rendering setup.",
+    "readyHelp": "FFmpeg is ready for camera recording on Windows and Linux. No game restart is needed. OrbitRender manages its own rendering setup.",
     "source": "Provider: {{source}}",
     "backgroundHelp": "You can keep working. Installation continues when you close this window.",
     "installInfo": "Installation and license",

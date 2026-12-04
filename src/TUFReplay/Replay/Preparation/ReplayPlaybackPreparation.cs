@@ -429,7 +429,7 @@ public static partial class ReplayPlaybackCoordinator
     {
       try
       {
-        webcamPlayer = new WebcamReplayPlayer(operation.WebcamLease);
+        webcamPlayer = WebcamReplayPlayers.Create(operation.WebcamLease);
         operation.WebcamLease = null;
       }
       catch (Exception exception)

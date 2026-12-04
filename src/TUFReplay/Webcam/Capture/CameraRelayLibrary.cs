@@ -63,10 +63,13 @@ internal struct CameraRelayRecordingStats
   public int CaptureFailed;
 }
 
-// Binding for the camera relay in TUFReplayNative.dll (native/camera-relay).
-// The C# tests load the same relay built for the host from TUFREPLAY_CAMERA_NATIVE_LIBRARY.
+// Binding for the camera relay (native/camera-relay): part of TUFReplayNative.dll on
+// Windows, libTUFReplayCamera.so on Linux. The C# tests load the same relay built for the
+// host from TUFREPLAY_CAMERA_NATIVE_LIBRARY.
 internal sealed class CameraRelayLibrary
 {
+  public const string LinuxFileName = "libTUFReplayCamera.so";
+
   private const uint ExpectedAbiVersion = 1;
   private static readonly object LoadGate = new object();
   private static CameraRelayLibrary _instance;
@@ -161,7 +164,10 @@ internal sealed class CameraRelayLibrary
         string configured = Environment.GetEnvironmentVariable("TUFREPLAY_CAMERA_NATIVE_LIBRARY");
         string path = !string.IsNullOrWhiteSpace(configured)
           ? configured
-          : Path.Combine(Main.Instance.PayloadPath, WindowsNativeLibrary.FileName);
+          : Path.Combine(
+            Main.Instance.PayloadPath,
+            RuntimeInformation.IsOSPlatform(OSPlatform.Linux) ? LinuxFileName : WindowsNativeLibrary.FileName
+          );
         if (!File.Exists(path))
           throw new FileNotFoundException("The camera relay library is missing.", path);
         _instance = new CameraRelayLibrary(NativeModule.Open(path));

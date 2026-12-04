@@ -18,9 +18,10 @@ internal static class FfmpegCameraProcess
   // capture, which a hardware encoder's multi-second startup can otherwise delay.
   public static void PreferCapture(Process process) => SetPriority(process, ProcessPriorityClass.Idle);
 
+  // On Linux the runtime sets the process's nice value instead.
   private static void SetPriority(Process process, ProcessPriorityClass priority)
   {
-    if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+    if (!FfmpegCameraInputs.IsSupported)
       return;
     try
     {
@@ -28,6 +29,7 @@ internal static class FfmpegCameraProcess
     }
     catch (Win32Exception) { }
     catch (InvalidOperationException) { }
+    catch (NotSupportedException) { }
   }
 
   public static Process Create(string executable, IEnumerable<string> arguments) =>

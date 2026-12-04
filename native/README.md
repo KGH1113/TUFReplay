@@ -1,13 +1,13 @@
 # Native code
 
-Native code for work that must not run managed code. Each folder holds one build output; tests sit in its `tests/`. Linux has none: its input runs in C# through libc.
+Native code for work that must not run managed code. Each folder holds one build output; tests sit in its `tests/`. Linux's input runs in C# through libc; its only native library is the camera relay.
 
 | Folder | Builds | Command |
 | --- | --- | --- |
 | `mac-input/` | `libTUFReplayInput.dylib`, the CGEvent tap that records keys and mouse buttons | `./scripts/run.sh mod-check` (macOS) |
 | `mac-helper/` | The microphone and camera helper app (Xcode) | `./scripts/run.sh mac-helper` |
 | `windows/` | `TUFReplayNative.dll`: the keyboard hook and the audio endpoint query | `./scripts/run.sh windows-native` |
-| `camera-relay/` | The camera relay, linked into `TUFReplayNative.dll` and built as a host library for the C# tests | `./scripts/run.sh windows-native` |
+| `camera-relay/` | The camera relay, linked into `TUFReplayNative.dll`, built as `libTUFReplayCamera.so` for Linux (glibc 2.28, libc++ linked in), and as a host library for the C# tests | `./scripts/run.sh windows-native`, `./scripts/run.sh linux-native` |
 | `shared/` | The single-producer event ring both input libraries queue events in | built with each |
 
 ## TUFReplayNative.dll

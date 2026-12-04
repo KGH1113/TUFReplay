@@ -55,6 +55,7 @@ if is_macos; then
   copy_mac_native_input "$runtime" required
 fi
 copy_windows_native "$runtime" optional
+copy_linux_native "$runtime" optional
 copy_runtime_dependencies "$runtime" optional
 copy_sqlite_override "$runtime"
 copy_debug_symbols "$runtime"

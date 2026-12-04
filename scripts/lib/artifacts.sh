@@ -140,6 +140,19 @@ copy_windows_native() {
   cp "$TUFREPLAY_WIN_NATIVE_LIBRARY" "$destination/TUFReplayNative.dll"
 }
 
+copy_linux_native() {
+  local destination="$1"
+  local requirement="${2:-required}"
+
+  if [ "$requirement" = "required" ]; then
+    require_file "$TUFREPLAY_LINUX_CAMERA_LIBRARY"
+  elif [ ! -f "$TUFREPLAY_LINUX_CAMERA_LIBRARY" ]; then
+    return 0
+  fi
+
+  cp "$TUFREPLAY_LINUX_CAMERA_LIBRARY" "$destination/libTUFReplayCamera.so"
+}
+
 copy_debug_symbols() {
   local destination="$1"
 

@@ -21,6 +21,8 @@ fi
 
 run_task "Build Windows native library" "$TASKS_DIR/build/windows-native.sh"
 run_task "Validate Windows native library" "$TASKS_DIR/validate/windows-native-artifact.sh"
+run_task "Build Linux native library" "$TASKS_DIR/build/linux-native.sh"
+run_task "Validate Linux native library" "$TASKS_DIR/validate/linux-native-artifact.sh"
 run_task "Validate macOS helper artifact" "$TASKS_DIR/validate/macos-helper-artifact.sh"
 run_task "Validate macOS native input artifact" "$TASKS_DIR/validate/macos-native-input-artifact.sh"
 run_task "Verify AdofaiIpc dependency" "$TASKS_DIR/verify/adofai-ipc.sh"

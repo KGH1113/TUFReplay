@@ -4,10 +4,13 @@ using System.Runtime.InteropServices;
 namespace TUFReplay.Shared.Native;
 
 // Loads a native library by full path and binds C ABI exports as delegates.
-// Windows uses LoadLibraryW; other platforms (the C# tests) use dlopen.
+// Windows uses LoadLibraryW; macOS and Linux use dlopen.
 internal sealed class NativeModule
 {
   private const int RtldNow = 2;
+
+  // glibc ships only libdl.so.2 (libdl.so comes with -dev packages), and Mono maps no "libdl".
+  private static readonly bool Linux = RuntimeInformation.IsOSPlatform(OSPlatform.Linux);
   private readonly IntPtr _handle;
   private readonly bool _windows;
 
@@ -27,10 +30,10 @@ internal sealed class NativeModule
       return new NativeModule(module, true);
     }
 
-    IntPtr handle = dlopen(path, RtldNow);
+    IntPtr handle = Linux ? LinuxDlopen(path, RtldNow) : dlopen(path, RtldNow);
     if (handle == IntPtr.Zero)
     {
-      IntPtr error = dlerror();
+      IntPtr error = Linux ? LinuxDlerror() : dlerror();
       throw new DllNotFoundException(
         path + ": " + (error == IntPtr.Zero ? "dlopen failed" : Marshal.PtrToStringAnsi(error))
       );
@@ -41,7 +44,10 @@ internal sealed class NativeModule
   public T Bind<T>(string name)
     where T : class
   {
-    IntPtr symbol = _windows ? GetProcAddress(_handle, name) : dlsym(_handle, name);
+    IntPtr symbol =
+      _windows ? GetProcAddress(_handle, name)
+      : Linux ? LinuxDlsym(_handle, name)
+      : dlsym(_handle, name);
     if (symbol == IntPtr.Zero)
       throw new EntryPointNotFoundException(name);
     return (T)(object)Marshal.GetDelegateForFunctionPointer(symbol, typeof(T));
@@ -61,4 +67,13 @@ internal sealed class NativeModule
 
   [DllImport("libdl")]
   private static extern IntPtr dlerror();
+
+  [DllImport("libdl.so.2", EntryPoint = "dlopen")]
+  private static extern IntPtr LinuxDlopen(string path, int mode);
+
+  [DllImport("libdl.so.2", EntryPoint = "dlsym")]
+  private static extern IntPtr LinuxDlsym(IntPtr handle, string symbol);
+
+  [DllImport("libdl.so.2", EntryPoint = "dlerror")]
+  private static extern IntPtr LinuxDlerror();
 }
