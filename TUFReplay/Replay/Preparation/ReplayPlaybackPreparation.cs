@@ -546,6 +546,8 @@ public static partial class ReplayPlaybackCoordinator
       return "macos";
     if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
       return "windows";
+    if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+      return "linux";
     return "unsupported";
   }
 
