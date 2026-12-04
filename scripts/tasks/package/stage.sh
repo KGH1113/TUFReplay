@@ -19,7 +19,7 @@ if [ -e "$TUFREPLAY_PACKAGE_STAGE" ]; then
 fi
 mkdir -p "$TUFREPLAY_PACKAGE_STAGE"
 
-version="$(tufreplay_resolve_build_version "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Info.json")"
+version="$(tufreplay_resolve_build_version "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json")"
 runtime="$TUFREPLAY_PACKAGE_STAGE/Runtime/versions/$version"
 
 copy_launcher_payload "$TUFREPLAY_PACKAGE_STAGE"
@@ -34,11 +34,11 @@ copy_mac_native_input "$runtime" required
 copy_runtime_dependencies "$runtime" required
 
 tufreplay_write_build_info \
-  "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Info.json" \
+  "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json" \
   "$TUFREPLAY_PACKAGE_STAGE/Info.json" \
   "$version" launcher
 tufreplay_write_build_info \
-  "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Info.json" \
+  "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json" \
   "$runtime/Info.json" \
   "$version"
 

@@ -11,7 +11,7 @@ source "$TASK_DIR/../../lib/artifacts.sh"
 # shellcheck source=../../lib/build-metadata.sh
 source "$TASK_DIR/../../lib/build-metadata.sh"
 
-version="$(tufreplay_resolve_build_version "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Info.json")"
+version="$(tufreplay_resolve_build_version "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json")"
 
 assert_non_root_path "$TUFREPLAY_INSTALL_PATH"
 mkdir -p "$TUFREPLAY_INSTALL_PATH"
@@ -42,11 +42,11 @@ runtime="$TUFREPLAY_INSTALL_PATH/Runtime/versions/$version"
 copy_launcher_payload "$TUFREPLAY_INSTALL_PATH"
 copy_runtime_core "$runtime"
 tufreplay_write_build_info \
-  "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Info.json" \
+  "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json" \
   "$TUFREPLAY_INSTALL_PATH/Info.json" \
   "$version" launcher
 tufreplay_write_build_info \
-  "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Info.json" \
+  "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json" \
   "$runtime/Info.json" \
   "$version"
 copy_assets "$runtime" optional

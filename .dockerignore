@@ -9,11 +9,10 @@ web/.env
 web/dist
 web/public/adofai-ipc.json
 *.log
-TUFReplay/
-TUFReplay.*/
+src/
+tests/
+native/
 TUFReplay.*
-TUFReplay.Tests/
-TUFReplay.UpdateTests/
 server/
 scripts/
 docs/

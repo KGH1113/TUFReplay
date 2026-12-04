@@ -3,16 +3,20 @@
 
 #include <stdint.h>
 
+#ifndef TUFREPLAY_WIN_EXPORT
 #if defined(_WIN32)
 #define TUFREPLAY_WIN_EXPORT __declspec(dllexport)
 #else
 #define TUFREPLAY_WIN_EXPORT
+#endif
 #endif
 
 #if defined(__cplusplus)
 extern "C" {
 #endif
 
+// The ABI of the whole TUFReplayNative.dll, which also holds native/capture/windows
+// (tufreplay_win_audio.h) and the camera relay (tufreplay_camera.h).
 #define TUFREPLAY_WIN_NATIVE_ABI_VERSION 1u
 
 typedef enum tufreplay_win_input_error {
@@ -42,12 +46,6 @@ typedef struct tufreplay_win_input_stats {
   uint32_t reserved;
 } tufreplay_win_input_stats;
 
-typedef enum tufreplay_win_audio_transport {
-  TUFREPLAY_WIN_AUDIO_TRANSPORT_UNKNOWN = 0,
-  TUFREPLAY_WIN_AUDIO_TRANSPORT_OTHER = 1,
-  TUFREPLAY_WIN_AUDIO_TRANSPORT_BLUETOOTH = 2,
-} tufreplay_win_audio_transport;
-
 TUFREPLAY_WIN_EXPORT uint32_t tufreplay_win_native_abi_version(void);
 
 // Keyboard capture. The hook procedure runs on a dedicated native thread, never
@@ -63,10 +61,6 @@ TUFREPLAY_WIN_EXPORT int32_t tufreplay_win_input_wait_dequeue(
   void *context, tufreplay_win_key_event *events, int32_t capacity, int32_t timeout_ms);
 TUFREPLAY_WIN_EXPORT uint64_t tufreplay_win_input_take_dropped(void *context);
 TUFREPLAY_WIN_EXPORT void tufreplay_win_input_get_stats(void *context, tufreplay_win_input_stats *stats);
-
-// Audio capture endpoints. name is a UTF-16 endpoint friendly name as Unity lists
-// it; a null name queries the default recording endpoint.
-TUFREPLAY_WIN_EXPORT int32_t tufreplay_win_audio_capture_transport(const uint16_t *name);
 
 #if defined(__cplusplus)
 }

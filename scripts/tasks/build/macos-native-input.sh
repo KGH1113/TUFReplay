@@ -13,7 +13,7 @@ require_command lipo
 require_command codesign
 require_command nm
 
-source_root="$TUFREPLAY_PROJECT_ROOT/TUFReplay.NativeInput.Mac"
+source_root="$TUFREPLAY_PROJECT_ROOT/native/input/mac"
 include_dir="$source_root/include"
 implementation="$source_root/src/tufreplay_input.mm"
 core_test="$source_root/tests/input_core_tests.cpp"

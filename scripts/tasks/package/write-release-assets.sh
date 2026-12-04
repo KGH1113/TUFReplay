@@ -12,7 +12,7 @@ source "$TASK_DIR/../../lib/build-metadata.sh"
 require_command shasum
 require_file "$TUFREPLAY_PACKAGE_ZIP_PATH"
 
-version="$(tufreplay_resolve_build_version "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Info.json")"
+version="$(tufreplay_resolve_build_version "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json")"
 IFS=$'\t' read -r staged_version staged_flavor <<< "$(tufreplay_read_build_info "$TUFREPLAY_PACKAGE_STAGE/Info.json")"
 IFS=$'\t' read -r runtime_version runtime_flavor <<< "$(tufreplay_read_build_info "$TUFREPLAY_PACKAGE_STAGE/Runtime/versions/$version/Info.json")"
 if [ "$version" != "$staged_version" ] || [ "$version" != "$runtime_version" ]; then

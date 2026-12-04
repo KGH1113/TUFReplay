@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AdofaiIpcBundle Condition="'$(AdofaiIpcBundle)' == ''"
-      >$(MSBuildThisFileDirectory)../vendor/adofai-ipc-runtime</AdofaiIpcBundle>
+      >$(MSBuildThisFileDirectory)../../vendor/adofai-ipc-runtime</AdofaiIpcBundle>
     <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
@@ -18,11 +18,11 @@
     <Compile Include="../TUFReplay.Bootstrap/BundledIpcFiles.cs" Link="Shared/Ipc/BundledIpcFiles.cs" />
     <Compile Include="../TUFReplay.Bootstrap/SdkMigration.cs" Link="Shared/Ipc/SdkMigration.cs" />
     <Reference Include="ElementUI.Core">
-      <HintPath>../vendor/elementui/ElementUI.Core.dll</HintPath>
+      <HintPath>../../vendor/elementui/ElementUI.Core.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="ElementUI.UGUI">
-      <HintPath>../vendor/elementui/ElementUI.UGUI.dll</HintPath>
+      <HintPath>../../vendor/elementui/ElementUI.UGUI.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="AdofaiIpc.Contracts">

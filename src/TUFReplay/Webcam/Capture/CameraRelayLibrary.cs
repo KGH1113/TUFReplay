@@ -63,7 +63,7 @@ internal struct CameraRelayRecordingStats
   public int CaptureFailed;
 }
 
-// Binding for the camera relay in TUFReplayNative.dll (TUFReplay.Native.Windows).
+// Binding for the camera relay in TUFReplayNative.dll (native/capture/camera-relay).
 // The C# tests load the same relay built for the host from TUFREPLAY_CAMERA_NATIVE_LIBRARY.
 internal sealed class CameraRelayLibrary
 {

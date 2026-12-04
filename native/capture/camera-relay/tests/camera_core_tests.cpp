@@ -12,10 +12,10 @@
 #include <unistd.h>
 #include <vector>
 
-#include "camera/capture_log.hpp"
-#include "camera/frames.hpp"
-#include "camera/matroska_writer.hpp"
-#include "camera/preview.hpp"
+#include "capture_log.hpp"
+#include "frames.hpp"
+#include "matroska_writer.hpp"
+#include "preview.hpp"
 #include "tufreplay_camera.h"
 
 using namespace tufreplay::camera;

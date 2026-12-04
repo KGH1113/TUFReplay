@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AdofaiIpcBundle Condition="'$(AdofaiIpcBundle)' == ''"
-      >$(MSBuildThisFileDirectory)../vendor/adofai-ipc-runtime</AdofaiIpcBundle>
+      >$(MSBuildThisFileDirectory)../../vendor/adofai-ipc-runtime</AdofaiIpcBundle>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <RollForward>Major</RollForward>
@@ -38,8 +38,5 @@
     </Reference>
     <PackageReference Include="SQLitePCLRaw.provider.dynamic_cdecl" Version="2.1.12" />
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="8.0.*" />
-  </ItemGroup>
-  <ItemGroup>
-    <Compile Include="../TUFReplay.UpdateTests/Program.cs" Link="UpdaterTests.cs" />
   </ItemGroup>
 </Project>

@@ -91,11 +91,10 @@ VITE_WEB_ADOFAI_EMBED_URL=http://127.0.0.1:5173/embed/chart ./scripts/run.sh web
 
 ### Repository layout
 
-- `TUFReplay/`: the mod, grouped by feature (`Activity`, `Replay`, `Recording`, `Microphone`, `Webcam`, `Calibration`, `ModApi`).
-- `TUFReplay.Bootstrap/`, `TUFReplay.UpdateEngine/`: the launcher and the self-updater.
-- `TUFReplay.Tests/`, `TUFReplay.UpdateTests/`: C# tests.
-- `TUFReplay.Native.Windows/`: the Windows native DLL (keyboard hook, camera relay). See [its README](TUFReplay.Native.Windows/README.md).
-- `TUFReplay.MicrophoneCapture.Mac/`: the macOS microphone and camera helper app.
+- `src/TUFReplay/`: the mod, grouped by feature (`Activity`, `Replay`, `Recording`, `Microphone`, `Webcam`, `Calibration`, `ModApi`).
+- `src/TUFReplay.Bootstrap/`, `src/TUFReplay.UpdateEngine/`: the launcher and the self-updater.
+- `tests/`: C# tests (`TUFReplay.Tests`, `TUFReplay.IpcTests`).
+- `native/`: native code by feature, then platform: keyboard input and microphone/camera capture. See [its README](native/README.md).
 - `ipc/main.tsp`: the typed contract between the mod and the web companion.
 - `web/`: the web companion (Bun, React, Vite).
 - `scripts/`: `run.sh` and its tasks.
