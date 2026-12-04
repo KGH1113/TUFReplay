@@ -10,7 +10,7 @@
 #include <cwchar>
 #include <cwctype>
 
-#include "tufreplay_win_audio.h"
+#include "tufreplay_win_native.h"
 
 // The Windows SDK names this IPart method GetTopologyObject; mingw-w64 declares the
 // same vtable slot as GetTopologyObjects.

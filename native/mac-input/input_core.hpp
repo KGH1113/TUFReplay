@@ -1,6 +1,7 @@
 #ifndef TUFREPLAY_INPUT_CORE_HPP
 #define TUFREPLAY_INPUT_CORE_HPP
 
+#include "event_ring.hpp"
 #include "tufreplay_input.h"
 #include <array>
 #include <atomic>
@@ -9,45 +10,8 @@
 
 namespace tufreplay::input {
 constexpr size_t kQueueCapacity = 8192;
-constexpr size_t kQueueMask = kQueueCapacity - 1;
 constexpr uint64_t kMaxEventDelayNs = 1'000'000'000;
 inline bool is_supported_key(uint32_t key) { return key < TUFREPLAY_INPUT_KEY_CAPACITY; }
-
-// One producer (the dedicated event-tap RunLoop), one bridge consumer.
-// Enqueue and overflow handling never wait for the consumer or allocate.
-class EventRing {
- public:
-  bool push(const tufreplay_input_event &event) {
-    const uint64_t write = write_sequence_.load(std::memory_order_relaxed);
-    if (write - read_sequence_.load(std::memory_order_acquire) >= kQueueCapacity) {
-      dropped_.fetch_add(1, std::memory_order_relaxed);
-      return false;
-    }
-    events_[write & kQueueMask] = event;
-    write_sequence_.store(write + 1, std::memory_order_release);
-    return true;
-  }
-  int32_t drain(tufreplay_input_event *destination, int32_t capacity) {
-    if (destination == nullptr || capacity <= 0) return 0;
-    const uint64_t read = read_sequence_.load(std::memory_order_relaxed);
-    const uint64_t available = write_sequence_.load(std::memory_order_acquire) - read;
-    const uint64_t count = available < static_cast<uint64_t>(capacity) ? available : static_cast<uint64_t>(capacity);
-    for (uint64_t i = 0; i < count; ++i) destination[i] = events_[(read + i) & kQueueMask];
-    read_sequence_.store(read + count, std::memory_order_release);
-    return static_cast<int32_t>(count);
-  }
-  uint32_t depth() const {
-    const uint64_t read = read_sequence_.load(std::memory_order_acquire);
-    const uint64_t write = write_sequence_.load(std::memory_order_acquire);
-    const uint64_t depth = write >= read ? write - read : 0;
-    return static_cast<uint32_t>(depth > kQueueCapacity ? kQueueCapacity : depth);
-  }
-  uint64_t take_dropped() { return dropped_.exchange(0, std::memory_order_acq_rel); }
-  uint64_t dropped() const { return dropped_.load(std::memory_order_acquire); }
- private:
-  std::array<tufreplay_input_event, kQueueCapacity> events_{};
-  std::atomic<uint64_t> read_sequence_{0}, write_sequence_{0}, dropped_{0};
-};
 
 class InputCore {
  public:
@@ -121,7 +85,7 @@ class InputCore {
   }
  private:
   std::array<std::atomic<uint8_t>, TUFREPLAY_INPUT_KEY_CAPACITY> state_{};
-  EventRing ring_{};
+  native::EventRing<tufreplay_input_event, kQueueCapacity> ring_{};
   std::atomic<uint64_t> callbacks_{0}, queued_{0}, repeats_{0}, unmapped_{0};
   std::atomic<uint32_t> faults_{0};
 };

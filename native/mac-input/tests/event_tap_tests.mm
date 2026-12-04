@@ -1,7 +1,9 @@
 // Test callback routing without installing a tap or posting input to macOS.
-#include "../src/tufreplay_input.mm"
+#include "event_tap.hpp"
 #include <cstdlib>
 #include <iostream>
+
+using namespace tufreplay::input;
 
 void require(bool condition, const char *message) {
   if (!condition) { std::cerr << "FAIL: " << message << '\n'; std::exit(1); }

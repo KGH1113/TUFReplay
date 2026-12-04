@@ -41,7 +41,7 @@ internal enum WindowsAudioTransport
 }
 
 // TUFReplayNative.dll: the low-level keyboard hook and audio endpoint queries that
-// must not run managed code (see native/input/windows).
+// must not run managed code (see native/windows).
 internal sealed class WindowsNativeLibrary
 {
   public const string FileName = "TUFReplayNative.dll";

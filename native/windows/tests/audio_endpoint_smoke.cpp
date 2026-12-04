@@ -5,7 +5,7 @@
 
 #include <cstdio>
 
-#include "tufreplay_win_audio.h"
+#include "tufreplay_win_native.h"
 
 int wmain(int argc, wchar_t **argv) {
   const wchar_t *path = argc > 1 ? argv[1] : L"TUFReplayNative.dll";

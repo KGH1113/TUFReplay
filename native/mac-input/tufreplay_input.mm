@@ -1,29 +1,9 @@
-#include "input_core.hpp"
+#include "event_tap.hpp"
 #include <CoreFoundation/CoreFoundation.h>
-#include <CoreGraphics/CoreGraphics.h>
-#include <dispatch/dispatch.h>
-#include <mach/mach_time.h>
-#include <pthread.h>
 #include <new>
 
-using tufreplay::input::InputCore;
-
+namespace tufreplay::input {
 namespace {
-struct InputContext {
-  InputCore core;
-  CFMachPortRef tap = nullptr; // Owned exclusively by the native RunLoop thread.
-  pthread_t thread{};
-  bool thread_created = false;
-  std::atomic<bool> running{false}, stopping{false}, wake_pending{false};
-  std::atomic<int32_t> last_error{TUFREPLAY_INPUT_ERROR_NONE}, last_system_error{0};
-  dispatch_semaphore_t started = dispatch_semaphore_create(0);
-  dispatch_semaphore_t events_available = dispatch_semaphore_create(0);
-  mach_timebase_info_data_t timebase{};
-};
-
-uint64_t clock_now_ns(const mach_timebase_info_data_t &timebase) {
-  return static_cast<uint64_t>((static_cast<__uint128_t>(mach_absolute_time()) * timebase.numer) / timebase.denom);
-}
 bool query_state(uint32_t key) {
   if (key < TUFREPLAY_INPUT_MOUSE_BASE) {
     if (key == 0x39) return false; // Caps Lock is represented as a momentary transition.
@@ -42,13 +22,12 @@ void signal_if_queued(InputContext *context, bool queued) {
   if (queued && !context->wake_pending.exchange(true, std::memory_order_acq_rel))
     dispatch_semaphore_signal(context->events_available);
 }
-constexpr CGEventMask event_mask() {
-  return CGEventMaskBit(kCGEventKeyDown) | CGEventMaskBit(kCGEventKeyUp)
-    | CGEventMaskBit(kCGEventFlagsChanged)
-    | CGEventMaskBit(kCGEventLeftMouseDown) | CGEventMaskBit(kCGEventLeftMouseUp)
-    | CGEventMaskBit(kCGEventRightMouseDown) | CGEventMaskBit(kCGEventRightMouseUp)
-    | CGEventMaskBit(kCGEventOtherMouseDown) | CGEventMaskBit(kCGEventOtherMouseUp);
+} // namespace
+
+uint64_t clock_now_ns(const mach_timebase_info_data_t &timebase) {
+  return static_cast<uint64_t>((static_cast<__uint128_t>(mach_absolute_time()) * timebase.numer) / timebase.denom);
 }
+
 CGEventRef on_event(CGEventTapProxy, CGEventType type, CGEventRef event, void *opaque) {
   auto *context = static_cast<InputContext *>(opaque);
   if (context->stopping.load(std::memory_order_relaxed)) return event;
@@ -78,6 +57,11 @@ CGEventRef on_event(CGEventTapProxy, CGEventType type, CGEventRef event, void *o
   // Never call managed code, take a lock, post an event, or wait for Unity.
   return event;
 }
+} // namespace tufreplay::input
+
+using namespace tufreplay::input;
+
+namespace {
 void *input_thread_main(void *opaque) {
   auto *context = static_cast<InputContext *>(opaque);
   pthread_setname_np("TUFReplay CGEvent capture");

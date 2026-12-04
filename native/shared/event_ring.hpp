@@ -1,5 +1,5 @@
-#ifndef TUFREPLAY_WIN_EVENT_RING_HPP
-#define TUFREPLAY_WIN_EVENT_RING_HPP
+#ifndef TUFREPLAY_EVENT_RING_HPP
+#define TUFREPLAY_EVENT_RING_HPP
 
 #include <atomic>
 #include <cstddef>
@@ -7,8 +7,9 @@
 
 namespace tufreplay::native {
 
-// Single producer (the hook thread), single consumer (the managed bridge). Push
-// never waits or allocates; a full ring drops the event and counts it.
+// Single producer (the OS input callback: the Windows hook thread or the macOS
+// event-tap RunLoop), single consumer (the managed bridge). Push never waits or
+// allocates; a full ring drops the event and counts it.
 template <typename T, size_t Capacity>
 class EventRing {
   static_assert((Capacity & (Capacity - 1)) == 0, "Capacity must be a power of two.");

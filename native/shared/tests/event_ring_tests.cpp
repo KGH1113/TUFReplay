@@ -27,6 +27,6 @@ int main() {
   check(ring.push(Item{4}) && ring.push(Item{5}), "Drained slots were not reusable.");
   check(ring.drain(drained, 8) == 4 && drained[0].value == 2 && drained[3].value == 5, "Wrapped drain lost order.");
   check(ring.take_dropped() == 1 && ring.dropped() == 0, "Dropped events were not consumed.");
-  std::puts("PASS Windows native event ring");
+  std::puts("PASS shared event ring");
   return 0;
 }
