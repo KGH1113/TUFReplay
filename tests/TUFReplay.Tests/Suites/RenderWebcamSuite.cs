@@ -207,6 +207,54 @@ internal static class RenderWebcamSuite
     decoder.Advance(5_500_000);
     Assert(decoder.CurrentTimeUs == 1_900_000, "A jump past the end lost the last frame: " + decoder.CurrentTimeUs);
     Console.WriteLine("PASS FFmpeg hands each camera time its frame, also after a jump back");
+    AdvancesWithoutWaiting(ffmpeg, video);
+  }
+
+  // Replays in the game ask every frame and must never wait for FFmpeg.
+  private static void AdvancesWithoutWaiting(string ffmpeg, string video)
+  {
+    using var decoder = new WebcamFrameDecoder(ffmpeg, video, "scale=8:4:flags=lanczos", 8, 4, stopInBackground: true);
+    var call = Stopwatch.StartNew();
+    bool first = decoder.TryAdvance(450_000);
+    Assert(call.ElapsedMilliseconds < 50, "TryAdvance waited for FFmpeg: " + call.ElapsedMilliseconds + " ms.");
+    Assert(!first || decoder.CurrentTimeUs <= 450_000, "TryAdvance showed a frame after the time.");
+    WaitUntil(() =>
+    {
+      decoder.TryAdvance(450_000);
+      return decoder.Current != null && decoder.CurrentTimeUs == 400_000;
+    });
+    Assert(decoder.CurrentTimeUs == 400_000, "TryAdvance did not reach the 0.4 s frame: " + decoder.CurrentTimeUs);
+    AssertColor(decoder.Current, red: true, "a red frame without waiting");
+
+    // A jump back shows nothing until the new position decodes, never the frame from before.
+    call.Restart();
+    decoder.TryAdvance(150_000);
+    Assert(
+      call.ElapsedMilliseconds < 50,
+      "A seek waited for the old FFmpeg to stop: " + call.ElapsedMilliseconds + " ms."
+    );
+    Assert(
+      decoder.Current == null || decoder.CurrentTimeUs <= 150_000,
+      "A seek back kept showing the later frame: " + decoder.CurrentTimeUs
+    );
+    WaitUntil(() =>
+    {
+      decoder.TryAdvance(150_000);
+      return decoder.Current != null && decoder.CurrentTimeUs == 100_000;
+    });
+    Assert(decoder.CurrentTimeUs == 100_000, "The seek did not land on the 0.1 s frame: " + decoder.CurrentTimeUs);
+    Assert(decoder.Failure == null, "Decoding without waiting reported a failure: " + decoder.Failure);
+    Console.WriteLine("PASS a replay advances the camera without waiting for FFmpeg, also after a seek");
+  }
+
+  private static void WaitUntil(Func<bool> condition)
+  {
+    var elapsed = Stopwatch.StartNew();
+    while (!condition())
+    {
+      Assert(elapsed.Elapsed < TimeSpan.FromSeconds(10), "FFmpeg did not decode within 10 s.");
+      Thread.Sleep(5);
+    }
   }
 
   private static void AssertColor(byte[] pixels, bool red, string what)

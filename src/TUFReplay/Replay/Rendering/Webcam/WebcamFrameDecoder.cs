@@ -13,7 +13,8 @@ namespace TUFReplay.Replay.Rendering.Webcam;
 /// Decodes the webcam recording with FFmpeg into RGBA frames already cropped and scaled to their
 /// place in the video. Two threads read a few frames ahead into buffers that are reused, so a
 /// render allocates nothing per frame. The render asks for camera times in order; a jump back,
-/// or far ahead, starts FFmpeg again at that time.
+/// or far ahead, starts FFmpeg again at that time. Replays in the game use
+/// <see cref="TryAdvance"/>, which never waits for FFmpeg.
 /// </summary>
 internal sealed class WebcamFrameDecoder : IDisposable
 {
@@ -32,12 +33,23 @@ internal sealed class WebcamFrameDecoder : IDisposable
   private readonly string _path;
   private readonly string _filter;
   private readonly int _frameBytes;
+  private readonly bool _stopInBackground;
   private Session _session;
   private Frame _current;
   private Frame _next;
 
-  public WebcamFrameDecoder(string ffmpeg, string path, string filter, int width, int height)
+  // stopInBackground: a replay in the game must not wait on its main thread for an old FFmpeg
+  // to exit when it seeks.
+  public WebcamFrameDecoder(
+    string ffmpeg,
+    string path,
+    string filter,
+    int width,
+    int height,
+    bool stopInBackground = false
+  )
   {
+    _stopInBackground = stopInBackground;
     _ffmpeg = ffmpeg ?? throw new ArgumentNullException(nameof(ffmpeg));
     _path = path ?? throw new ArgumentNullException(nameof(path));
     _filter = filter ?? throw new ArgumentNullException(nameof(filter));
@@ -52,11 +64,22 @@ internal sealed class WebcamFrameDecoder : IDisposable
   /// <summary>The shown frame's camera time in microseconds.</summary>
   public long CurrentTimeUs => _current?.TimeUs ?? 0;
 
+  /// <summary>Why FFmpeg stopped early, once it has; otherwise null.</summary>
+  public string Failure => _session?.Failure;
+
+  /// <summary>
+  /// Like <see cref="Advance"/>, with only the frames FFmpeg has already decoded: the shown frame
+  /// stays until a later one is ready. True when the shown frame changed.
+  /// </summary>
+  public bool TryAdvance(double sourceUs) => Advance(sourceUs, TimeSpan.Zero, throwOnFailure: false);
+
   /// <summary>
   /// Moves to the last frame at or before <paramref name="sourceUs"/>, or the first frame when
   /// none comes before it. True when the shown frame changed.
   /// </summary>
-  public bool Advance(double sourceUs)
+  public bool Advance(double sourceUs) => Advance(sourceUs, FrameWait, throwOnFailure: true);
+
+  private bool Advance(double sourceUs, TimeSpan wait, bool throwOnFailure)
   {
     Frame previous = null;
     if (
@@ -70,7 +93,7 @@ internal sealed class WebcamFrameDecoder : IDisposable
     bool changed = false;
     while (true)
     {
-      _next ??= _session.Take(FrameWait);
+      _next ??= _session.Take(wait);
       if (_next == null || _next.TimeUs > sourceUs)
         break;
       _session.Release(_current);
@@ -85,17 +108,18 @@ internal sealed class WebcamFrameDecoder : IDisposable
       _next = null;
       changed = true;
     }
-    // A jump past the last frame keeps the frame shown before it.
-    if (_current == null && previous != null && _session.Failure == null)
+    // A jump past the last frame keeps the frame shown before it. Without waiting, the new
+    // position may simply not be decoded yet; that shows nothing rather than the old frame.
+    if (_current == null && previous != null && _session.Failure == null && _session.Finished)
       _current = previous;
-    if (_current == null && _session.Failure != null)
+    if (_current == null && _session.Failure != null && throwOnFailure)
       throw new IOException("FFmpeg could not decode the webcam recording: " + _session.Failure);
     return changed;
   }
 
   private void Restart(double sourceUs)
   {
-    _session?.Dispose();
+    StopSession();
     _current = null;
     _next = null;
     _session = new Session(_ffmpeg, _path, _filter, _frameBytes, Math.Max(0, sourceUs - SeekLeadUs));
@@ -103,10 +127,21 @@ internal sealed class WebcamFrameDecoder : IDisposable
 
   public void Dispose()
   {
-    _session?.Dispose();
+    StopSession();
     _session = null;
     _current = null;
     _next = null;
+  }
+
+  private void StopSession()
+  {
+    Session session = _session;
+    if (session == null)
+      return;
+    if (_stopInBackground)
+      ThreadPool.QueueUserWorkItem(_ => session.Dispose());
+    else
+      session.Dispose();
   }
 
   private sealed class Frame
@@ -188,6 +223,9 @@ internal sealed class WebcamFrameDecoder : IDisposable
     /// <summary>Why FFmpeg stopped early, once it has; otherwise null.</summary>
     public string Failure { get; private set; }
 
+    /// <summary>Every frame of this run has been taken: the recording ended.</summary>
+    public bool Finished => _ready.IsCompleted;
+
     /// <summary>The next frame, or null at the end of the recording.</summary>
     public Frame Take(TimeSpan wait)
     {
@@ -203,7 +241,8 @@ internal sealed class WebcamFrameDecoder : IDisposable
       {
         return null;
       }
-      if (!_ready.IsCompleted)
+      // A caller that does not wait asks again on its next frame.
+      if (!_ready.IsCompleted && wait > TimeSpan.Zero)
         Failure ??= "no frame came within " + wait.TotalSeconds + " s";
       return null;
     }
