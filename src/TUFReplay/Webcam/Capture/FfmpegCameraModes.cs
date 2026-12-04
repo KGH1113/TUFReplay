@@ -9,12 +9,26 @@ using TUFReplay.Webcam.Models;
 
 namespace TUFReplay.Webcam.Capture;
 
+// The FFmpeg input a camera is read through, which names a mode's format differently.
+internal enum FfmpegCameraInputKind
+{
+  DirectShow,
+  V4l2,
+}
+
 internal sealed class FfmpegCameraMode
 {
   public FfmpegCameraMode(int width, int height, double frameRate, string format, bool compressed)
     : this(width, height, FfmpegCameraFrameRate.Create(frameRate), format, compressed) { }
 
-  public FfmpegCameraMode(int width, int height, FfmpegCameraFrameRate frameRate, string format, bool compressed)
+  public FfmpegCameraMode(
+    int width,
+    int height,
+    FfmpegCameraFrameRate frameRate,
+    string format,
+    bool compressed,
+    FfmpegCameraInputKind input = FfmpegCameraInputKind.DirectShow
+  )
   {
     if (frameRate == null)
       throw new ArgumentNullException(nameof(frameRate));
@@ -25,6 +39,7 @@ internal sealed class FfmpegCameraMode
     IntervalTicks = frameRate.IntervalTicks;
     Format = format;
     Compressed = compressed;
+    Input = input;
   }
 
   public int Width { get; }
@@ -34,6 +49,7 @@ internal sealed class FfmpegCameraMode
   public long IntervalTicks { get; }
   public string Format { get; }
   public bool Compressed { get; }
+  public FfmpegCameraInputKind Input { get; }
 
   public IEnumerable<string> InputArguments()
   {
@@ -41,7 +57,10 @@ internal sealed class FfmpegCameraMode
     yield return Width.ToString(CultureInfo.InvariantCulture) + "x" + Height.ToString(CultureInfo.InvariantCulture);
     yield return "-framerate";
     yield return FrameRateArgument;
-    yield return Compressed ? "-vcodec" : "-pixel_format";
+    // v4l2 takes a codec or a pixel format through the same option.
+    yield return Input == FfmpegCameraInputKind.V4l2 ? "-input_format"
+    : Compressed ? "-vcodec"
+    : "-pixel_format";
     yield return Format;
   }
 
@@ -167,7 +186,19 @@ internal static class FfmpegCameraModes
           modes.Add(mode);
       }
     }
+    return Order(modes, profile);
+  }
+
+  // The order modes are tried in, for both the DirectShow listing and the V4L2 ioctls.
+  public static IReadOnlyList<FfmpegCameraMode> Order(IEnumerable<FfmpegCameraMode> modes, WebcamCaptureProfile profile)
+  {
+    if (modes == null)
+      throw new ArgumentNullException(nameof(modes));
+    if (profile == null)
+      throw new ArgumentNullException(nameof(profile));
+    var seen = new HashSet<string>(StringComparer.Ordinal);
     return modes
+      .Where(mode => mode != null && seen.Add(ModeKey(mode)))
       // A working low-rate native mode must not hide a smoother mode that needs
       // scaling. Try the requested rate first, then 30 fps for a 60 fps profile.
       .OrderBy(mode => FrameRatePriority(mode, profile))

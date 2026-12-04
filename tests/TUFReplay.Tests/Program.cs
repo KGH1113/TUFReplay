@@ -18,10 +18,18 @@ internal static class Program
         ManagedRendererSuite.RunAll(root);
         return 0;
       }
-      // Linux devices and the system SQLite, without the macOS test natives.
+      // Linux devices, the system SQLite and the Linux camera relay, without the macOS test natives.
       if (args.Length == 1 && args[0] == "--linux")
       {
         LinuxNativeInputSuite.RunAll(requireDevices: true);
+        FfmpegCameraModeSuite.RunAll();
+        FfmpegCameraFrameRateSuite.RunAll();
+        CameraEncoderSuite.RunAll();
+        FfmpegCameraRecordingSuite.RunAll(root);
+        Mp4CameraDurationSuite.RunAll(root);
+        RenderWebcamSuite.RunAll(root);
+        LinuxWebcamSuite.RunAll(root);
+        Console.WriteLine("TUFReplay Linux tests passed.");
         return 0;
       }
       NativeSqliteLoader.Initialize();
@@ -33,6 +41,7 @@ internal static class Program
       CameraEncoderSuite.RunAll();
       FfmpegCameraRecordingSuite.RunAll(root);
       Mp4CameraDurationSuite.RunAll(root);
+      LinuxWebcamSuite.RunAll(root);
       ManagedFfmpegSuite.RunAll(root);
       ManagedRendererSuite.RunAll(root);
       WebcamCropSuite.RunAll();

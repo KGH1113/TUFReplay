@@ -14,6 +14,7 @@ namespace TUFReplay.Webcam.Capture;
 internal sealed class FfmpegWebcamCaptureBackend : IWebcamCaptureBackend
 {
   private readonly string _executable;
+  private readonly IFfmpegCameraInput _input;
   private FfmpegCameraSession _session;
   private FfmpegCameraRecording _recording;
   private FfmpegCameraEncoder _encoderOverride;
@@ -25,42 +26,13 @@ internal sealed class FfmpegWebcamCaptureBackend : IWebcamCaptureBackend
   public CameraPreviewBuffer Preview => _session?.Preview;
   public string CaptureWarning { get; private set; }
 
-  public FfmpegWebcamCaptureBackend(string managedExecutable)
+  public FfmpegWebcamCaptureBackend(string managedExecutable, IFfmpegCameraInput input)
   {
     _executable = managedExecutable;
+    _input = input ?? throw new ArgumentNullException(nameof(input));
   }
 
-  public async Task<List<WebcamDevice>> ListDevicesAsync()
-  {
-    using var process = FfmpegCameraProcess.Create(
-      _executable,
-      new[] { "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy" }
-    );
-    var output = new List<string>();
-    process.ErrorDataReceived += (_, args) =>
-    {
-      if (args.Data != null)
-        lock (output)
-          if (output.Count < 400)
-            output.Add(args.Data);
-    };
-    if (!process.Start())
-      throw new IOException(
-        "TUFReplay's FFmpeg could not start. Retry installation in the game and check your security software."
-      );
-    process.BeginErrorReadLine();
-    await Task.Run(() =>
-    {
-      if (!process.WaitForExit(10000))
-      {
-        process.Kill();
-        throw new IOException("Camera discovery timed out. Reconnect the camera and try again.");
-      }
-      process.WaitForExit();
-    });
-    lock (output)
-      return FfmpegCameraDevices.Parse(output);
-  }
+  public Task<List<WebcamDevice>> ListDevicesAsync() => _input.ListDevicesAsync(_executable);
 
   public async Task ArmAsync(string deviceId, WebcamCaptureProfile profile, string recordingDirectory = null)
   {
@@ -74,7 +46,7 @@ internal sealed class FfmpegWebcamCaptureBackend : IWebcamCaptureBackend
     _encoderOverride = null;
     _recordingDirectory = recordingDirectory ?? Path.GetTempPath();
     Directory.CreateDirectory(_recordingDirectory);
-    IReadOnlyList<FfmpegCameraMode> modes = await FfmpegCameraModes.DiscoverAsync(_executable, _deviceId, profile, Log);
+    IReadOnlyList<FfmpegCameraMode> modes = await _input.DiscoverModesAsync(_executable, _deviceId, profile, Log);
     // Try smooth supported modes, then the driver's default, before accepting a
     // slow raw fallback. Bound both the number of attempts and total wait time.
     var startup = Stopwatch.StartNew();
@@ -84,7 +56,7 @@ internal sealed class FfmpegWebcamCaptureBackend : IWebcamCaptureBackend
       int remainingMs = (int)Math.Max(0, 30000 - startup.ElapsedMilliseconds);
       if (remainingMs == 0)
         break;
-      var session = new FfmpegCameraSession(_executable, _deviceId, profile, mode);
+      var session = new FfmpegCameraSession(_executable, _deviceId, profile, mode, input: _input);
       try
       {
         await session.WaitUntilReadyAsync(Math.Min(10000, remainingMs));

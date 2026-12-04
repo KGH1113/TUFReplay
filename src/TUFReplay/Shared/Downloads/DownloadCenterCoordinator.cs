@@ -54,7 +54,7 @@ internal static class DownloadCenterCoordinator
           && OrbitRenderClient.SupportsBitrateKbps
       ),
       Ffmpeg = IpcDtoMapper.Map(FfmpegInstallCoordinator.Status()),
-      CameraNeedsFfmpeg = RuntimeInformation.IsOSPlatform(OSPlatform.Windows),
+      CameraNeedsFfmpeg = TUFReplay.Webcam.Capture.FfmpegCameraInputs.IsSupported,
     };
   }
 

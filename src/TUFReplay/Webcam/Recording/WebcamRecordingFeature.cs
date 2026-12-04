@@ -54,8 +54,11 @@ public sealed class WebcamRecordingFeature
         return _armed;
     }
   }
-  public bool Supported =>
-    RuntimeInformation.IsOSPlatform(OSPlatform.OSX) || RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+
+  // Windows and Linux capture through TUFReplay's FFmpeg; macOS through its helper app.
+  private static bool UsesFfmpeg => !RuntimeInformation.IsOSPlatform(OSPlatform.OSX) && FfmpegCameraInputs.IsSupported;
+
+  public bool Supported => RuntimeInformation.IsOSPlatform(OSPlatform.OSX) || FfmpegCameraInputs.IsSupported;
 
   public void Enable()
   {
@@ -144,7 +147,7 @@ public sealed class WebcamRecordingFeature
         CaptureLocked = _recording || _finalizing > 0,
         Backend =
           RuntimeInformation.IsOSPlatform(OSPlatform.OSX) ? "avfoundation"
-          : RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "ffmpeg"
+          : FfmpegCameraInputs.IsSupported ? "ffmpeg"
           : "unsupported",
         Status =
           !settings.WebcamEnabled ? "off"
@@ -263,7 +266,7 @@ public sealed class WebcamRecordingFeature
       {
         try
         {
-          if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+          if (UsesFfmpeg)
             await TUFReplay.Shared.Media.FfmpegInstallCoordinator.EnsureAvailableAsync(armToken);
           if (!_active || generation != _generation)
             return;
@@ -521,10 +524,7 @@ public sealed class WebcamRecordingFeature
       {
         try
         {
-          if (
-            RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
-            && !TUFReplay.Shared.Media.FfmpegInstallCoordinator.Status().Available
-          )
+          if (UsesFfmpeg && !TUFReplay.Shared.Media.FfmpegInstallCoordinator.Status().Available)
             return;
           EnsureBackend();
           List<WebcamDevice> devices = await _backend.ListDevicesAsync();
@@ -550,10 +550,13 @@ public sealed class WebcamRecordingFeature
       return;
     if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
       _backend = new MacOsWebcamCaptureBackend();
-    else if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-      _backend = new FfmpegWebcamCaptureBackend(TUFReplay.Shared.Media.FfmpegInstallCoordinator.Status().Path);
+    else if (UsesFfmpeg)
+      _backend = new FfmpegWebcamCaptureBackend(
+        TUFReplay.Shared.Media.FfmpegInstallCoordinator.Status().Path,
+        FfmpegCameraInputs.ForCurrentPlatform()
+      );
     else
-      throw new PlatformNotSupportedException("Camera recording is available on macOS and Windows.");
+      throw new PlatformNotSupportedException("Camera recording is available on macOS, Windows and Linux.");
   }
 
   private void Cleanup(bool retentionChanged = false)

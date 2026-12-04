@@ -10,7 +10,8 @@ using TUFReplay.Webcam.Timing;
 
 namespace TUFReplay.Webcam.Capture;
 
-// One DirectShow process stays open from camera enable until camera disable. The
+// One capture process (DirectShow on Windows, v4l2 on Linux) stays open from camera enable
+// until camera disable. The
 // native relay drains its frames and timestamps even when neither a run nor the
 // live overlay is active; raw frames never enter managed memory.
 internal sealed class FfmpegCameraSession : ICameraRelaySource, IDisposable
@@ -81,7 +82,8 @@ internal sealed class FfmpegCameraSession : ICameraRelaySource, IDisposable
     string deviceId,
     WebcamCaptureProfile profile,
     FfmpegCameraMode mode = null,
-    CameraRelayLibrary relay = null
+    CameraRelayLibrary relay = null,
+    IFfmpegCameraInput input = null
   )
   {
     _profile = profile;
@@ -99,15 +101,8 @@ internal sealed class FfmpegCameraSession : ICameraRelaySource, IDisposable
       "-copyts",
       "-use_wallclock_as_timestamps",
       "1",
-      "-f",
-      "dshow",
-      "-rtbufsize",
-      "32M",
-      "-threads",
-      "2",
     };
-    if (mode != null)
-      arguments.AddRange(mode.InputArguments());
+    arguments.AddRange((input ?? new DirectShowCameraInput()).InputArguments(deviceId, mode));
     string limiter =
       mode == null || mode.FrameRate > profile.FrameRate + 0.01
         ? "select='isnan(prev_selected_t)+gte(t-prev_selected_t,"
@@ -117,8 +112,6 @@ internal sealed class FfmpegCameraSession : ICameraRelaySource, IDisposable
     arguments.AddRange(
       new[]
       {
-        "-i",
-        "video=" + deviceId,
         "-an",
         "-vf",
         limiter

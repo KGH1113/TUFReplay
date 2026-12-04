@@ -12,6 +12,7 @@ internal static unsafe class LinuxLibc
 
   public const int OpenReadOnly = 0x0;
   public const int OpenWriteOnly = 0x1;
+  public const int OpenReadWrite = 0x2;
   public const int OpenNonBlocking = 0x800;
   public const int OpenCloseOnExec = 0x80000;
 
@@ -85,6 +86,9 @@ internal static unsafe class LinuxLibc
 
   [DllImport(Library, EntryPoint = "inotify_add_watch", SetLastError = true)]
   public static extern int InotifyAddWatch(int fd, [MarshalAs(UnmanagedType.LPStr)] string path, uint mask);
+
+  [DllImport(Library, EntryPoint = "readlink", SetLastError = true)]
+  public static extern IntPtr ReadLink([MarshalAs(UnmanagedType.LPStr)] string path, byte* buffer, UIntPtr size);
 
   [DllImport(Library, EntryPoint = "access", SetLastError = true)]
   public static extern int Access([MarshalAs(UnmanagedType.LPStr)] string path, int mode);
