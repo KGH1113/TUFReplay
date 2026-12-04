@@ -21,9 +21,9 @@ web/.env
 .DS_Store
 
 # Xcode local state and build products
-native/capture/mac/**/xcuserdata/
-native/capture/mac/**/*.xcuserstate
-native/capture/mac/DerivedData/
+native/mac-helper/**/xcuserdata/
+native/mac-helper/**/*.xcuserstate
+native/mac-helper/DerivedData/
 
 # Verified bundled IPC binaries are source dependencies.
 !vendor/adofai-ipc-runtime/*.dll

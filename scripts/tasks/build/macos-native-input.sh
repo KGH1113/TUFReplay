@@ -13,9 +13,9 @@ require_command lipo
 require_command codesign
 require_command nm
 
-source_root="$TUFREPLAY_PROJECT_ROOT/native/input/mac"
-include_dir="$source_root/include"
-implementation="$source_root/src/tufreplay_input.mm"
+source_root="$TUFREPLAY_PROJECT_ROOT/native/mac-input"
+shared_dir="$TUFREPLAY_PROJECT_ROOT/native/shared"
+implementation="$source_root/tufreplay_input.mm"
 core_test="$source_root/tests/input_core_tests.cpp"
 mkdir -p "$TUFREPLAY_MAC_INPUT_BUILD_OUTPUT"
 
@@ -31,8 +31,8 @@ xcrun clang++ \
   -mmacosx-version-min=12.0 \
   -dynamiclib \
   -install_name @rpath/libTUFReplayInput.dylib \
-  -I"$include_dir" \
-  -I"$source_root/src" \
+  -I"$source_root" \
+  -I"$shared_dir" \
   "$implementation" \
   -framework CoreFoundation \
   -framework CoreGraphics \
@@ -45,8 +45,8 @@ xcrun clang++ \
   -Wextra \
   -Werror \
   -mmacosx-version-min=12.0 \
-  -I"$include_dir" \
-  -I"$source_root/src" \
+  -I"$source_root" \
+  -I"$shared_dir" \
   "$core_test" \
   -o "$TUFREPLAY_MAC_INPUT_TEST"
 
@@ -54,8 +54,8 @@ xcrun clang++ \
 xcrun clang++ \
   -std=c++17 -fobjc-arc -O2 -Wall -Wextra -Werror \
   -mmacosx-version-min=12.0 \
-  -I"$include_dir" -I"$source_root/src" \
-  "$source_root/tests/event_tap_tests.mm" \
+  -I"$source_root" -I"$shared_dir" \
+  "$source_root/tests/event_tap_tests.mm" "$implementation" \
   -framework CoreFoundation -framework CoreGraphics \
   -o "$TUFREPLAY_MAC_INPUT_BUILD_OUTPUT/event-tap-tests"
 "$TUFREPLAY_MAC_INPUT_BUILD_OUTPUT/event-tap-tests"
