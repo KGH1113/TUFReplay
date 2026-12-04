@@ -29,11 +29,14 @@ internal static class LinuxNativeInputSuite
     LinuxCodesNameUnityKeys();
     PlatformConversionReachesLinuxAndBack();
     ReplayDeviceSkipsSystemKeys();
+    PermissionNoticeCopiesTheFix();
     if (!RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
     {
       Console.WriteLine("TUFReplay Linux input mapping tests passed (device tests need Linux).");
       return;
     }
+    // Before creating a device: udev hands a new node to the input group a moment later.
+    Assert(LinuxInputAccess.CanReadInputDevices(), "The test host cannot read /dev/input; add it to the input group.");
     if (!LinuxUinputDevice.TryCreate("TUFReplay test input", out LinuxUinputDevice device, out string failure))
     {
       if (requireDevices)
@@ -202,6 +205,47 @@ internal static class LinuxNativeInputSuite
     Assert(!LinuxUinputDevice.IsEmittable(LinuxNativeInputKey.Escape), "The replay device could press Escape.");
     Assert(!LinuxUinputDevice.IsEmittable(116), "The replay device could press Power.");
     Assert(!LinuxUinputDevice.IsEmittable(115), "The replay device could press Volume Up.");
+  }
+
+  private static void PermissionNoticeCopiesTheFix()
+  {
+    LinuxInputPermissionCopy both = LinuxInputPermissionNotice.Create(true, "uinput_permission_denied", false);
+    Assert(
+      both.Commands.Contains("usermod -aG input")
+        && both.Commands.Contains(LinuxInputPermissionNotice.UinputRule)
+        && both.Commands.Contains("udevadm trigger")
+        && !both.Commands.Contains("modprobe"),
+      "The notice did not copy the input group and uinput commands."
+    );
+    Assert(
+      both.Message.Contains("sign out")
+        && both.Message.EndsWith("Reason: input_group_missing, uinput_permission_denied"),
+      "The notice did not say to sign in again or name its reasons."
+    );
+
+    LinuxInputPermissionCopy record = LinuxInputPermissionNotice.Create(true, null, true);
+    Assert(
+      record.Commands == "sudo usermod -aG input \"$USER\"" && record.ActionLabel == "명령어 복사",
+      "Missing only the input group copied more than the usermod command."
+    );
+    Assert(record.Title == "키 입력을 녹화할 수 없어요", "The Korean notice did not name the recording problem.");
+
+    LinuxInputPermissionCopy module = LinuxInputPermissionNotice.Create(false, "uinput_missing", false);
+    Assert(
+      module.Commands.Contains("modprobe uinput") && !module.Commands.Contains("usermod"),
+      "A missing uinput module was not loaded, or the group was added needlessly."
+    );
+    Assert(!module.Message.Contains("sign out"), "Granting uinput alone asked to sign in again.");
+
+    LinuxInputPermissionCopy broken = LinuxInputPermissionNotice.Create(
+      false,
+      "uinput_setup_failed: UI_DEV_CREATE",
+      false
+    );
+    Assert(
+      broken.Commands == null && broken.ActionLabel == null && broken.Message.Contains("game log"),
+      "A uinput setup failure offered commands that would not fix it."
+    );
   }
 
   private static void RunDeviceRoundTrip(LinuxUinputDevice device)
