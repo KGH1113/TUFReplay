@@ -515,13 +515,23 @@ internal sealed unsafe class LinuxEvdevInputEventSource : INativeInputEventSourc
     }
   }
 
+  // The first libc call loads the library and builds its stub, about 200 us, which would put
+  // every recorded time half of that early. Pair the clocks after it, keeping the tightest pair.
   private void CaptureClockOrigin()
   {
-    long before = Stopwatch.GetTimestamp();
-    long nowNs = LinuxLibc.MonotonicNowNs();
-    long after = Stopwatch.GetTimestamp();
-    _originNs = nowNs;
-    _originTicks = before + (after - before) / 2;
+    LinuxLibc.MonotonicNowNs();
+    long tightest = long.MaxValue;
+    for (int i = 0; i < 8; i++)
+    {
+      long before = Stopwatch.GetTimestamp();
+      long nowNs = LinuxLibc.MonotonicNowNs();
+      long after = Stopwatch.GetTimestamp();
+      if (after - before >= tightest)
+        continue;
+      tightest = after - before;
+      _originNs = nowNs;
+      _originTicks = before + (after - before) / 2;
+    }
   }
 
   private void CloseAllLocked()

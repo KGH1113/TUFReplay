@@ -30,6 +30,8 @@ internal static unsafe class LinuxLibc
   public const short PollInvalid = 0x20;
 
   public const int ClockMonotonic = 1;
+  public const int TimerAbsoluteTime = 1;
+  public const int SetTimerSlack = 29;
 
   public const uint InotifyAttrib = 0x4;
   public const uint InotifyMovedTo = 0x80;
@@ -89,6 +91,13 @@ internal static unsafe class LinuxLibc
 
   [DllImport(Library, EntryPoint = "clock_gettime", SetLastError = true)]
   public static extern int ClockGetTime(int clock, out TimeSpec time);
+
+  // Returns the error number itself (EINTR when a signal interrupts it), not -1.
+  [DllImport(Library, EntryPoint = "clock_nanosleep")]
+  public static extern int ClockNanosleep(int clock, int flags, ref TimeSpec request, IntPtr remaining);
+
+  [DllImport(Library, EntryPoint = "prctl", SetLastError = true)]
+  public static extern int Prctl(int option, ulong argument2, ulong argument3, ulong argument4, ulong argument5);
 
   public static long MonotonicNowNs()
   {

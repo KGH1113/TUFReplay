@@ -18,6 +18,8 @@ internal static class LinuxNativeInputSuite
   private const int KeyS = 31;
   private const int KeyD = 32;
   private const int KeySpace = 57;
+  private const int KeyLeftShift = 42;
+  private const int TimingKeys = 400;
   private static readonly TimeSpan EventTimeout = TimeSpan.FromSeconds(2);
 
   internal static void RunAll(bool requireDevices = false)
@@ -256,6 +258,8 @@ internal static class LinuxNativeInputSuite
       );
       Assert(escape.Emitted == 0, "The emitter pressed Escape.");
 
+      ReplayKeysLandOnTheirDeadlines(emitter, received);
+
       int devices = source.DeviceCount;
       AssertIgnoredDeviceIsSkipped(source, received, devices);
       AssertHotplug(source, received, devices);
@@ -267,6 +271,96 @@ internal static class LinuxNativeInputSuite
       source.Stop();
     }
     Assert(!source.IsRunning && source.DeviceCount == 0, "The evdev source kept running after Stop.");
+  }
+
+  // The kernel stamps a uinput key when it is written, which is the time SkyHook hands
+  // ADOFAI. So the stamp minus the scheduled time is exactly how late a replay presses it.
+  private static void ReplayKeysLandOnTheirDeadlines(
+    INativeInputEmitter emitter,
+    ConcurrentQueue<NativeInputTransition> received
+  )
+  {
+    LateStats managed = MeasureLateness(new ManagedReplayDeadlineWaiter(null), emitter, received);
+    LateStats linux = MeasureLateness(new LinuxReplayDeadlineWaiter(), emitter, received);
+    Console.WriteLine("Replay keys late by, over " + TimingKeys + " keys (us):");
+    Console.WriteLine("  managed-coarse-yield-spin  " + managed);
+    Console.WriteLine("  linux-clock-nanosleep-spin " + linux);
+    Assert(
+      linux.P99 <= 100 && linux.Max <= 1000 && linux.Min >= -5,
+      "Replay keys missed their deadlines with clock_nanosleep: " + linux
+    );
+  }
+
+  private static LateStats MeasureLateness(
+    IReplayDeadlineWaiter waiter,
+    INativeInputEmitter emitter,
+    ConcurrentQueue<NativeInputTransition> received
+  )
+  {
+    long[] deadlines = new long[TimingKeys];
+    Exception failure = null;
+    // Like the replay pump: its own thread, above normal priority, 2-5 ms between keys.
+    var thread = new Thread(() =>
+    {
+      try
+      {
+        var random = new Random(1113);
+        using var wake = new AutoResetEvent(false);
+        var emission = new NativeInputEmission[1];
+        long next = Stopwatch.GetTimestamp() + Stopwatch.Frequency / 100;
+        for (int i = 0; i < TimingKeys; i++)
+        {
+          deadlines[i] = next;
+          waiter.WaitUntil(next, wake, StopwatchReplayMonotonicClock.Instance);
+          emission[0] = new NativeInputEmission(KeyLeftShift, i % 2 == 0);
+          if (!emitter.EmitBatch(emission, 0, 1).Complete(1))
+            throw new InvalidOperationException("uinput write failed during the timing test.");
+          next += Stopwatch.Frequency * (2_000 + random.Next(3_000)) / 1_000_000;
+        }
+      }
+      catch (Exception exception)
+      {
+        failure = exception;
+      }
+    })
+    {
+      IsBackground = true,
+      Priority = ThreadPriority.AboveNormal,
+      Name = "TUFReplay timing test",
+    };
+    thread.Start();
+    thread.Join();
+    waiter.Dispose();
+    if (failure != null)
+      throw failure;
+
+    List<NativeInputTransition> keys = Take(received, TimingKeys);
+    double[] lateUs = new double[TimingKeys];
+    for (int i = 0; i < TimingKeys; i++)
+    {
+      Assert(keys[i].Key == KeyLeftShift && keys[i].Down == (i % 2 == 0), "Timing test keys arrived out of order.");
+      lateUs[i] = (keys[i].CaptureTimestampTicks - deadlines[i]) * 1_000_000d / Stopwatch.Frequency;
+    }
+    Array.Sort(lateUs);
+    return new LateStats(lateUs[0], lateUs[TimingKeys / 2], lateUs[TimingKeys * 99 / 100], lateUs[TimingKeys - 1]);
+  }
+
+  private readonly struct LateStats
+  {
+    public readonly double Min;
+    public readonly double P50;
+    public readonly double P99;
+    public readonly double Max;
+
+    public LateStats(double min, double p50, double p99, double max)
+    {
+      Min = min;
+      P50 = p50;
+      P99 = p99;
+      Max = max;
+    }
+
+    public override string ToString() => $"min={Min:F0} p50={P50:F0} p99={P99:F0} max={Max:F0}";
   }
 
   private static void AssertIgnoredDeviceIsSkipped(
