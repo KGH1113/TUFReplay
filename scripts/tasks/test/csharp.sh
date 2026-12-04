@@ -24,7 +24,7 @@ TUFREPLAY_SQLITE_NATIVE_LIBRARY="$sqlite_library" \
 TUFREPLAY_MAC_INPUT_LIBRARY="$TUFREPLAY_MAC_INPUT_LIBRARY" \
 TUFREPLAY_CAMERA_NATIVE_LIBRARY="$camera_library" \
 DOTNET_ROOT="$DOTNET_ROOT" DOTNET_ROOT_ARM64="$DOTNET_ROOT_ARM64" \
-  "$DOTNET_EXE" run --project "$TUFREPLAY_PROJECT_ROOT/TUFReplay.Tests/TUFReplay.Tests.csproj" \
+  "$DOTNET_EXE" run --project "$TUFREPLAY_PROJECT_ROOT/tests/TUFReplay.Tests/TUFReplay.Tests.csproj" \
     -p:TUFReplayDll="$TUFREPLAY_BUILD_OUTPUT/TUFReplay.dll" \
     -p:AdofaiIpcBundle="$ADOFAI_IPC_BUNDLE" \
     -p:TUFReplayBootstrapDll="$TUFREPLAY_BOOTSTRAP_BUILD_OUTPUT/TUFReplay.SdkLauncher.dll" \

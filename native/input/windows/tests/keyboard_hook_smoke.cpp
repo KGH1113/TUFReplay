@@ -1,4 +1,4 @@
-// Real-desktop smoke test for TUFReplayNative.dll. Run it in an interactive
+// Real-desktop smoke test for the keyboard hook in TUFReplayNative.dll. Run it in an interactive
 // session: it installs the low-level keyboard hook, injects key transitions with
 // SendInput, and reports how long the hook took to see them.
 #define WIN32_LEAN_AND_MEAN
@@ -16,7 +16,6 @@ using Create = void *(*)();
 using Start = int32_t (*)(void *);
 using Action = void (*)(void *);
 using WaitDequeue = int32_t (*)(void *, tufreplay_win_key_event *, int32_t, int32_t);
-using Transport = int32_t (*)(const uint16_t *);
 
 template <typename T>
 T bind(HMODULE module, const char *name) {
@@ -44,13 +43,10 @@ int wmain(int argc, wchar_t **argv) {
   auto start = bind<Start>(module, "tufreplay_win_input_start");
   auto destroy = bind<Action>(module, "tufreplay_win_input_destroy");
   auto wait = bind<WaitDequeue>(module, "tufreplay_win_input_wait_dequeue");
-  auto transport = bind<Transport>(module, "tufreplay_win_audio_capture_transport");
-  if (!abi || !create || !start || !destroy || !wait || !transport || abi() != TUFREPLAY_WIN_NATIVE_ABI_VERSION) {
+  if (!abi || !create || !start || !destroy || !wait || abi() != TUFREPLAY_WIN_NATIVE_ABI_VERSION) {
     std::printf("FAIL exports or ABI\n");
     return 1;
   }
-
-  std::printf("audio default capture transport=%d\n", transport(nullptr));
 
   void *context = create();
   int32_t error = start(context);

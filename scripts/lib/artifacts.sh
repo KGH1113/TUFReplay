@@ -20,10 +20,10 @@ source "$TUFREPLAY_ARTIFACTS_LIB_DIR/build-metadata.sh"
 copy_launcher_payload() {
   local destination="$1"
   local version launcher
-  version="$(tufreplay_resolve_build_version "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Info.json")"
+  version="$(tufreplay_resolve_build_version "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json")"
   launcher="$destination/Runtime/launchers/$version"
 
-  require_file "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Info.json"
+  require_file "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json"
   require_file "$TUFREPLAY_PROJECT_ROOT/LICENSE"
   require_file "$TUFREPLAY_PROJECT_ROOT/THIRD_PARTY_NOTICES.md"
   require_file "$TUFREPLAY_BOOTSTRAP_BUILD_OUTPUT/TUFReplay.SdkLauncher.dll"
@@ -31,7 +31,7 @@ copy_launcher_payload() {
   # shellcheck disable=SC1090
 
   mkdir -p "$launcher"
-  cp "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Info.json" "$destination/"
+  cp "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json" "$destination/"
   cp "$TUFREPLAY_PROJECT_ROOT/LICENSE" "$destination/"
   cp "$TUFREPLAY_PROJECT_ROOT/THIRD_PARTY_NOTICES.md" "$destination/"
   cp "$TUFREPLAY_BOOTSTRAP_BUILD_OUTPUT/TUFReplay.SdkLauncher.dll" "$launcher/"
@@ -41,14 +41,14 @@ copy_launcher_payload() {
 copy_runtime_core() {
   local destination="$1"
 
-  require_file "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Info.json"
+  require_file "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json"
   require_file "$TUFREPLAY_PROJECT_ROOT/LICENSE"
   require_file "$TUFREPLAY_PROJECT_ROOT/THIRD_PARTY_NOTICES.md"
   require_file "$TUFREPLAY_BUILD_OUTPUT/TUFReplay.dll"
   require_file "$TUFREPLAY_UPDATE_ENGINE_BUILD_OUTPUT/TUFReplay.UpdateEngine.dll"
 
   mkdir -p "$destination"
-  cp "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Info.json" "$destination/"
+  cp "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json" "$destination/"
   cp "$TUFREPLAY_PROJECT_ROOT/LICENSE" "$destination/"
   cp "$TUFREPLAY_PROJECT_ROOT/THIRD_PARTY_NOTICES.md" "$destination/"
   cp "$TUFREPLAY_BUILD_OUTPUT/TUFReplay.dll" "$destination/"
@@ -79,7 +79,7 @@ copy_runtime_dependencies() {
 copy_assets() {
   local destination="$1"
   local requirement="${2:-required}"
-  local source="$TUFREPLAY_PROJECT_ROOT/TUFReplay/Assets"
+  local source="$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Assets"
   local target="$destination/Assets"
 
   if [ "$requirement" = "required" ]; then

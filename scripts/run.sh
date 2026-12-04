@@ -101,7 +101,7 @@ case "$command_name" in
     source "$SCRIPTS_DIR/lib/context.sh"
     format_action="format"
     if [[ "$command_name" == "source-check" ]]; then format_action="check"; fi
-    exec "$DOTNET_EXE" csharpier "$format_action" "$TUFREPLAY_PROJECT_ROOT/TUFReplay" "$TUFREPLAY_PROJECT_ROOT/TUFReplay.Tests"
+    exec "$DOTNET_EXE" csharpier "$format_action" "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay" "$TUFREPLAY_PROJECT_ROOT/tests/TUFReplay.Tests"
     ;;
   check)
     exec "$SCRIPTS_DIR/workflows/check-scripts.sh"
