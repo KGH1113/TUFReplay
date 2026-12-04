@@ -1,12 +1,12 @@
-// CameraCore: reads the FFmpeg capture process's frames and showinfo log, keeps the
+// Relay: reads the FFmpeg capture process's frames and showinfo log, keeps the
 // latest frame, publishes throttled previews, and hands frames to the run's Recording.
 #include <algorithm>
 #include <chrono>
 #include <cstring>
 #include <new>
 
-#include "camera_core.hpp"
-#include "capture_log.hpp"
+#include "relay/relay.hpp"
+#include "formats/capture_log.hpp"
 
 namespace tufreplay::camera {
 namespace {
@@ -18,7 +18,7 @@ constexpr int64_t kPreviewIntervalNs = 1'000'000'000LL / 30;
 constexpr int32_t kPreviewStopTimeoutMs = 2000;
 } // namespace
 
-CameraCore::CameraCore(const tufreplay_camera_config &config)
+Relay::Relay(const tufreplay_camera_config &config)
     : max_width_(config.max_width), max_height_(config.max_height), clock_unix_us_(config.clock_unix_us),
       clock_ticks_(config.clock_ticks), frequency_(config.ticks_frequency),
       pool_capacity_(config.pool_capacity > 0 ? config.pool_capacity : 8),
@@ -29,24 +29,24 @@ CameraCore::CameraCore(const tufreplay_camera_config &config)
   preview_max_height_ = config.preview_max_height;
 }
 
-CameraCore::~CameraCore() {
+Relay::~Relay() {
   preview_frames_.dispose();
   close_handle(frame_handle_);
   close_handle(log_handle_);
 }
 
 // Returns 0 or the stage that failed (see tufreplay_camera_last_create_error).
-int32_t CameraCore::open(const tufreplay_camera_config &config) {
+int32_t Relay::open(const tufreplay_camera_config &config) {
   if (max_width_ < 2 || max_height_ < 2 || frequency_ <= 0) return 1;
   if (!duplicate_handle(config.frame_handle, &frame_handle_)) return 2;
   if (!duplicate_handle(config.log_handle, &log_handle_)) return 2;
   if (!preview_path_.empty() && !preview_.open(preview_path_.c_str(), preview_max_width_, preview_max_height_))
     return 3;
-  bool started = start_thread(log_thread_, &CameraCore::run_log) && start_thread(frame_thread_, &CameraCore::run_frames);
+  bool started = start_thread(log_thread_, &Relay::run_log) && start_thread(frame_thread_, &Relay::run_frames);
   return started ? 0 : 4;
 }
 
-int32_t CameraCore::wait_ready(int32_t timeout_ms) {
+int32_t Relay::wait_ready(int32_t timeout_ms) {
   std::unique_lock<std::mutex> lock(state_gate_);
   auto settled = [this] { return ready_ || error_ != TUFREPLAY_CAMERA_ERROR_NONE; };
   if (timeout_ms < 0)
@@ -57,7 +57,7 @@ int32_t CameraCore::wait_ready(int32_t timeout_ms) {
   return ready_ ? 1 : 0;
 }
 
-void CameraCore::get_state(tufreplay_camera_state *state) {
+void Relay::get_state(tufreplay_camera_state *state) {
   std::lock_guard<std::mutex> lock(state_gate_);
   state->ready = ready_ ? 1 : 0;
   state->error = error_;
@@ -69,7 +69,7 @@ void CameraCore::get_state(tufreplay_camera_state *state) {
   state->previews_published = previews_published_.load();
 }
 
-int32_t CameraCore::diagnostics(char *destination, int32_t capacity) {
+int32_t Relay::diagnostics(char *destination, int32_t capacity) {
   std::lock_guard<std::mutex> lock(state_gate_);
   std::string joined;
   for (const std::string &line : diagnostics_) {
@@ -82,7 +82,7 @@ int32_t CameraCore::diagnostics(char *destination, int32_t capacity) {
   return static_cast<int32_t>(count);
 }
 
-void CameraCore::stop() {
+void Relay::stop() {
   std::shared_ptr<Recording> sink;
   Frame *latest = nullptr;
   {
@@ -106,21 +106,21 @@ void CameraCore::stop() {
   if (preview_thread_.wait(kPreviewStopTimeoutMs)) preview_.close();
 }
 
-bool CameraCore::wait_readers(int32_t timeout_ms) {
+bool Relay::wait_readers(int32_t timeout_ms) {
   int64_t deadline = monotonic_ns() + static_cast<int64_t>(timeout_ms) * 1'000'000;
   if (!log_thread_.wait(timeout_ms)) return false;
   int64_t remaining = std::max<int64_t>(0, (deadline - monotonic_ns()) / 1'000'000);
   return frame_thread_.wait(static_cast<int32_t>(remaining));
 }
 
-std::shared_ptr<Recording> CameraCore::prepare(int32_t frame_rate, int32_t queue_capacity) {
+std::shared_ptr<Recording> Relay::prepare(int32_t frame_rate, int32_t queue_capacity) {
   std::lock_guard<std::mutex> lock(sink_gate_);
   if (disposed_ || pool_ == nullptr || error_snapshot() != TUFREPLAY_CAMERA_ERROR_NONE) return nullptr;
   return std::make_shared<Recording>(shared_from_this(), pool_, width_snapshot_, height_snapshot_, frame_rate,
     frequency_, static_cast<size_t>(queue_capacity > 0 ? queue_capacity : 3));
 }
 
-bool CameraCore::begin(const std::shared_ptr<Recording> &recording, int64_t boundary, int64_t now) {
+bool Relay::begin(const std::shared_ptr<Recording> &recording, int64_t boundary, int64_t now) {
   std::lock_guard<std::mutex> lock(sink_gate_);
   if (disposed_ || error_snapshot() != TUFREPLAY_CAMERA_ERROR_NONE || !recording->start(boundary)) return false;
   sink_ = recording;
@@ -129,30 +129,30 @@ bool CameraCore::begin(const std::shared_ptr<Recording> &recording, int64_t boun
   return true;
 }
 
-void CameraCore::detach(const Recording *recording) {
+void Relay::detach(const Recording *recording) {
   std::lock_guard<std::mutex> lock(sink_gate_);
   if (sink_.get() == recording) sink_.reset();
 }
 
-void CameraCore::thread_entry(void *opaque) {
+void Relay::thread_entry(void *opaque) {
   std::unique_ptr<ThreadArgument> argument(static_cast<ThreadArgument *>(opaque));
-  ((*argument->core).*(argument->run))();
+  ((*argument->relay).*(argument->run))();
 }
 
-bool CameraCore::start_thread(WorkerThread &thread, void (CameraCore::*run)()) {
+bool Relay::start_thread(WorkerThread &thread, void (Relay::*run)()) {
   auto *argument = new (std::nothrow) ThreadArgument{shared_from_this(), run};
   if (argument == nullptr) return false;
-  if (thread.start(&CameraCore::thread_entry, argument)) return true;
+  if (thread.start(&Relay::thread_entry, argument)) return true;
   delete argument;
   return false;
 }
 
-int32_t CameraCore::error_snapshot() {
+int32_t Relay::error_snapshot() {
   std::lock_guard<std::mutex> lock(state_gate_);
   return error_;
 }
 
-void CameraCore::fail(int32_t error) {
+void Relay::fail(int32_t error) {
   {
     std::lock_guard<std::mutex> lock(state_gate_);
     if (error_ == TUFREPLAY_CAMERA_ERROR_NONE) error_ = error;
@@ -166,13 +166,13 @@ void CameraCore::fail(int32_t error) {
   if (sink != nullptr) sink->fail_capture();
 }
 
-void CameraCore::record_diagnostic(const char *line, size_t length) {
+void Relay::record_diagnostic(const char *line, size_t length) {
   std::lock_guard<std::mutex> lock(state_gate_);
   diagnostics_.emplace_back(line, std::min(length, kDiagnosticLineLength));
   while (diagnostics_.size() > kDiagnosticLines) diagnostics_.pop_front();
 }
 
-void CameraCore::handle_log_line(const char *line, size_t length) {
+void Relay::handle_log_line(const char *line, size_t length) {
   CaptureLogLine parsed = parse_capture_log_line(line, length);
   switch (parsed.kind) {
     case CaptureLogLine::Kind::TimeBase: {
@@ -221,7 +221,7 @@ void CameraCore::handle_log_line(const char *line, size_t length) {
 }
 
 // Always drains stderr until the process exits, so FFmpeg never blocks on it.
-void CameraCore::run_log() {
+void Relay::run_log() {
   lower_current_thread_priority();
   std::string line;
   char buffer[4096];
@@ -250,7 +250,7 @@ void CameraCore::run_log() {
   timestamp_changed_.notify_all();
 }
 
-bool CameraCore::take_timestamp(FrameInfo *info) {
+bool Relay::take_timestamp(FrameInfo *info) {
   std::unique_lock<std::mutex> lock(timestamp_gate_);
   timestamp_changed_.wait_for(lock, std::chrono::milliseconds(timestamp_timeout_ms_),
     [this] { return !timestamps_.empty() || timestamps_completed_; });
@@ -260,7 +260,7 @@ bool CameraCore::take_timestamp(FrameInfo *info) {
   return true;
 }
 
-bool CameraCore::read_exact(uint8_t *destination, size_t length) {
+bool Relay::read_exact(uint8_t *destination, size_t length) {
   size_t read = 0;
   while (read < length) {
     int64_t count = read_some(frame_handle_, destination + read, length - read);
@@ -270,12 +270,12 @@ bool CameraCore::read_exact(uint8_t *destination, size_t length) {
   return true;
 }
 
-bool CameraCore::disposed() {
+bool Relay::disposed() {
   std::lock_guard<std::mutex> lock(sink_gate_);
   return disposed_;
 }
 
-void CameraCore::run_frames() {
+void Relay::run_frames() {
   lower_current_thread_priority();
   Frame *frame = nullptr;
   std::shared_ptr<FramePool> pool;
@@ -345,23 +345,23 @@ void CameraCore::run_frames() {
 }
 
 // Called under the sink gate once the capture size is known.
-void CameraCore::start_preview(int32_t width, int32_t height) {
+void Relay::start_preview(int32_t width, int32_t height) {
   if (!preview_.is_open()) return;
   FrameSize target = fit_size(width, height, preview_.max_width(), preview_.max_height());
   if (target.width < 1 || !converter_.configure(width, height, target.width, target.height)) return;
   rgba_.assign(converter_.target_bytes(), 0);
-  if (!start_thread(preview_thread_, &CameraCore::run_preview)) rgba_.clear();
+  if (!start_thread(preview_thread_, &Relay::run_preview)) rgba_.clear();
 }
 
 // Never waits on the conversion worker; at most one pending frame, 30 per second.
-void CameraCore::submit_preview(Frame *frame) {
+void Relay::submit_preview(Frame *frame) {
   if (rgba_.empty() || !preview_.should_publish()) return;
   int64_t now = monotonic_ns();
   if (last_preview_ns_ != 0 && now - last_preview_ns_ < kPreviewIntervalNs) return;
   if (preview_frames_.submit(frame)) last_preview_ns_ = now;
 }
 
-void CameraCore::run_preview() {
+void Relay::run_preview() {
   lower_current_thread_priority();
   Frame *frame = nullptr;
   while ((frame = preview_frames_.take()) != nullptr) {

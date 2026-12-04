@@ -20,13 +20,13 @@ mkdir -p "$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT"
 common_flags=(-std=c++17 -O2 -Wall -Wextra -Werror)
 
 camera_sources=(
-  "$camera_root/camera_api.cpp"
-  "$camera_root/camera_core.cpp"
-  "$camera_root/capture_log.cpp"
-  "$camera_root/matroska_writer.cpp"
+  "$camera_root/api.cpp"
   "$camera_root/platform.cpp"
-  "$camera_root/preview.cpp"
-  "$camera_root/recording.cpp"
+  "$camera_root/relay/relay.cpp"
+  "$camera_root/relay/recording.cpp"
+  "$camera_root/formats/capture_log.cpp"
+  "$camera_root/formats/matroska_writer.cpp"
+  "$camera_root/frames/preview.cpp"
 )
 
 # The event ring and camera relay core are platform independent; test them on
@@ -35,7 +35,7 @@ camera_sources=(
 zig c++ "${common_flags[@]}" -I"$shared_root" "$shared_root/tests/event_ring_tests.cpp" \
   -o "$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT/event-ring-tests"
 "$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT/event-ring-tests"
-zig c++ "${common_flags[@]}" -I"$camera_root" "$camera_root/tests/camera_core_tests.cpp" \
+zig c++ "${common_flags[@]}" -I"$camera_root" "$camera_root/tests/camera_relay_tests.cpp" \
   "${camera_sources[@]}" -o "$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT/camera-core-tests"
 "$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT/camera-core-tests"
 zig c++ "${common_flags[@]}" -I"$camera_root" -fvisibility=hidden -shared \

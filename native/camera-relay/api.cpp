@@ -1,14 +1,14 @@
-// The tufreplay_camera.h C ABI over CameraCore and Recording.
+// The tufreplay_camera.h C ABI over Relay and Recording.
 #include <memory>
 #include <new>
 
-#include "camera_core.hpp"
+#include "relay/relay.hpp"
 #include "tufreplay_camera.h"
 
 namespace tufreplay::camera {
 namespace {
 struct CameraHandle {
-  std::shared_ptr<CameraCore> core;
+  std::shared_ptr<Relay> relay;
 };
 
 struct RecordingHandle {
@@ -17,7 +17,7 @@ struct RecordingHandle {
 } // namespace
 } // namespace tufreplay::camera
 
-using tufreplay::camera::CameraCore;
+using tufreplay::camera::Relay;
 using tufreplay::camera::CameraHandle;
 using tufreplay::camera::RecordingHandle;
 
@@ -33,14 +33,14 @@ void *tufreplay_camera_create(const tufreplay_camera_config *config) {
   t_create_error = 1;
   t_create_system_error = 0;
   if (config == nullptr) return nullptr;
-  auto core = std::make_shared<CameraCore>(*config);
-  t_create_error = core->open(*config);
+  auto relay = std::make_shared<Relay>(*config);
+  t_create_error = relay->open(*config);
   if (t_create_error != 0) {
     t_create_system_error = tufreplay::camera::last_system_error();
-    core->stop();
+    relay->stop();
     return nullptr;
   }
-  return new (std::nothrow) CameraHandle{std::move(core)};
+  return new (std::nothrow) CameraHandle{std::move(relay)};
 }
 
 int32_t tufreplay_camera_last_create_error(int32_t *system_error) {
@@ -50,31 +50,31 @@ int32_t tufreplay_camera_last_create_error(int32_t *system_error) {
 
 int32_t tufreplay_camera_wait_ready(void *camera, int32_t timeout_ms) {
   auto *handle = static_cast<CameraHandle *>(camera);
-  return handle == nullptr ? -1 : handle->core->wait_ready(timeout_ms);
+  return handle == nullptr ? -1 : handle->relay->wait_ready(timeout_ms);
 }
 
 void tufreplay_camera_get_state(void *camera, tufreplay_camera_state *state) {
   auto *handle = static_cast<CameraHandle *>(camera);
-  if (handle != nullptr && state != nullptr) handle->core->get_state(state);
+  if (handle != nullptr && state != nullptr) handle->relay->get_state(state);
 }
 
 int32_t tufreplay_camera_get_diagnostics(void *camera, char *destination, int32_t capacity) {
   auto *handle = static_cast<CameraHandle *>(camera);
-  return handle == nullptr ? 0 : handle->core->diagnostics(destination, capacity);
+  return handle == nullptr ? 0 : handle->relay->diagnostics(destination, capacity);
 }
 
 void tufreplay_camera_stop(void *camera) {
   auto *handle = static_cast<CameraHandle *>(camera);
-  if (handle != nullptr) handle->core->stop();
+  if (handle != nullptr) handle->relay->stop();
 }
 
 int32_t tufreplay_camera_destroy(void *camera, int32_t timeout_ms) {
   auto *handle = static_cast<CameraHandle *>(camera);
   if (handle == nullptr) return 1;
-  handle->core->stop();
+  handle->relay->stop();
   // Reader threads own a reference and end when the process exits; a reader that
   // is still blocked keeps the relay alive instead of reading freed memory.
-  bool ended = handle->core->wait_readers(timeout_ms);
+  bool ended = handle->relay->wait_readers(timeout_ms);
   delete handle;
   return ended ? 1 : 0;
 }
@@ -82,7 +82,7 @@ int32_t tufreplay_camera_destroy(void *camera, int32_t timeout_ms) {
 void *tufreplay_camera_recording_prepare(void *camera, int32_t frame_rate, int32_t queue_capacity) {
   auto *handle = static_cast<CameraHandle *>(camera);
   if (handle == nullptr || frame_rate < 1) return nullptr;
-  auto recording = handle->core->prepare(frame_rate, queue_capacity);
+  auto recording = handle->relay->prepare(frame_rate, queue_capacity);
   if (recording == nullptr) return nullptr;
   return new (std::nothrow) RecordingHandle{std::move(recording)};
 }

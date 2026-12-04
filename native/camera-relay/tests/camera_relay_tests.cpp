@@ -12,10 +12,10 @@
 #include <unistd.h>
 #include <vector>
 
-#include "capture_log.hpp"
-#include "frames.hpp"
-#include "matroska_writer.hpp"
-#include "preview.hpp"
+#include "formats/capture_log.hpp"
+#include "frames/frames.hpp"
+#include "formats/matroska_writer.hpp"
+#include "frames/preview.hpp"
 #include "tufreplay_camera.h"
 
 using namespace tufreplay::camera;
@@ -565,6 +565,6 @@ int main() {
   preview_target_uses_the_shared_layout();
   relay_pairs_timestamps_with_frames_and_records_from_the_boundary();
   failed_output_reports_an_encoder_failure();
-  std::puts("PASS Windows native camera relay core");
+  std::puts("PASS camera relay");
   return 0;
 }

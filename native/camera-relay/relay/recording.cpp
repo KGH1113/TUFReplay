@@ -1,7 +1,8 @@
 // Recording: one run's encoder stream, written as Matroska on its own thread.
 #include <new>
 
-#include "camera_core.hpp"
+#include "relay/recording.hpp"
+#include "relay/relay.hpp"
 
 namespace tufreplay::camera {
 
@@ -20,7 +21,7 @@ int32_t Recording::set_output(OsHandle handle) {
 }
 
 int32_t Recording::begin(int64_t boundary, int64_t now) {
-  return core_ != nullptr && core_->begin(shared_from_this(), boundary, now) ? TUFREPLAY_CAMERA_ERROR_NONE
+  return relay_ != nullptr && relay_->begin(shared_from_this(), boundary, now) ? TUFREPLAY_CAMERA_ERROR_NONE
                                                                             : TUFREPLAY_CAMERA_ERROR_STOPPED;
 }
 
@@ -64,7 +65,7 @@ void Recording::run_writer() {
 }
 
 void Recording::detach() {
-  if (core_ != nullptr) core_->detach(this);
+  if (relay_ != nullptr) relay_->detach(this);
 }
 
 void Recording::seal() {
