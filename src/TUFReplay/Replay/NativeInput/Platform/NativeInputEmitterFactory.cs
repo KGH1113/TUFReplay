@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using TUFReplay.Shared.NativeInput;
 
 namespace TUFReplay.Replay.NativeInput;
 
@@ -16,6 +17,13 @@ public static class NativeInputEmitterFactory
 
     if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
       return new WindowsNativeInputEmitter();
+
+    if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+    {
+      if (LinuxReplayInputDevice.TryGet(out LinuxUinputDevice device, out string failure))
+        return new LinuxUinputNativeInputEmitter(device);
+      Main.Instance?.Log("[Replay/Input] Replay keys cannot be pressed. reason=" + failure);
+    }
 
     return new NoopNativeInputEmitter();
   }

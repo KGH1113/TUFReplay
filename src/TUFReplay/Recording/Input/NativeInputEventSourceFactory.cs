@@ -16,6 +16,8 @@ internal static class NativeInputEventSourceFactory
     }
     if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
       return new MacOsCGEventInputEventSource();
+    if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+      return new LinuxEvdevInputEventSource();
     return new UnsupportedNativeInputEventSource();
   }
 }

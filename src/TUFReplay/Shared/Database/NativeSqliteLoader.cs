@@ -35,14 +35,19 @@ public static class NativeSqliteLoader
     if (!string.IsNullOrEmpty(configuredPath) && File.Exists(configuredPath))
       return configuredPath;
 
-    string bundledPath = Path.Combine(Main.Instance.PayloadPath, GetBundledLibraryFileName());
-    if (File.Exists(bundledPath))
-      return bundledPath;
+    string payloadPath = Main.Instance?.PayloadPath;
+    if (!string.IsNullOrEmpty(payloadPath))
+    {
+      string bundledPath = Path.Combine(payloadPath, GetBundledLibraryFileName());
+      if (File.Exists(bundledPath))
+        return bundledPath;
+    }
 
     if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
       return "/usr/lib/libsqlite3.dylib";
+    // The unversioned libsqlite3.so comes only with the -dev package.
     if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-      return "libsqlite3.so";
+      return "libsqlite3.so.0";
     if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
       return "sqlite3.dll";
 
@@ -109,12 +114,15 @@ public static class NativeSqliteLoader
     private const int RtldNow = 2;
     private readonly IntPtr _handle;
 
+    // glibc ships only libdl.so.2 (no libdl.so without -dev), and Mono has no "libdl" map.
+    private static readonly bool Linux = RuntimeInformation.IsOSPlatform(OSPlatform.Linux);
+
     public DlOpenFunctionPointer(string libraryPath)
     {
-      _handle = dlopen(libraryPath, RtldNow);
+      _handle = Linux ? LinuxDlopen(libraryPath, RtldNow) : dlopen(libraryPath, RtldNow);
       if (_handle == IntPtr.Zero)
       {
-        IntPtr error = dlerror();
+        IntPtr error = Linux ? LinuxDlerror() : dlerror();
         string message = error == IntPtr.Zero ? "unknown dlopen error" : Marshal.PtrToStringAnsi(error);
         throw new DllNotFoundException(libraryPath + ": " + message);
       }
@@ -122,7 +130,7 @@ public static class NativeSqliteLoader
 
     public IntPtr GetFunctionPointer(string name)
     {
-      return dlsym(_handle, name);
+      return Linux ? LinuxDlsym(_handle, name) : dlsym(_handle, name);
     }
 
     [DllImport("libdl")]
@@ -133,5 +141,14 @@ public static class NativeSqliteLoader
 
     [DllImport("libdl")]
     private static extern IntPtr dlerror();
+
+    [DllImport("libdl.so.2", EntryPoint = "dlopen")]
+    private static extern IntPtr LinuxDlopen(string path, int mode);
+
+    [DllImport("libdl.so.2", EntryPoint = "dlsym")]
+    private static extern IntPtr LinuxDlsym(IntPtr handle, string symbol);
+
+    [DllImport("libdl.so.2", EntryPoint = "dlerror")]
+    private static extern IntPtr LinuxDlerror();
   }
 }

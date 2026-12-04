@@ -5,6 +5,8 @@ if [ "${TUFREPLAY_MANIFESTS_LOADED:-0}" = "1" ]; then
 fi
 TUFREPLAY_MANIFESTS_LOADED=1
 
+# Read by the scripts that source this file.
+# shellcheck disable=SC2034
 TUFREPLAY_RUNTIME_DLLS=(
   ElementUI.Core.dll
   ElementUI.UGUI.dll

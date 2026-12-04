@@ -18,6 +18,12 @@ internal static class Program
         ManagedRendererSuite.RunAll(root);
         return 0;
       }
+      // Linux devices and the system SQLite, without the macOS test natives.
+      if (args.Length == 1 && args[0] == "--linux")
+      {
+        LinuxNativeInputSuite.RunAll(requireDevices: true);
+        return 0;
+      }
       NativeSqliteLoader.Initialize();
       MicrophonePermissionWarningSuite.RunAll();
       MicrophoneCalibrationSuite.RunAll(root);
@@ -45,6 +51,7 @@ internal static class Program
       RenderWebcamSuite.RunAll(root);
       ActivityChartDownloadSuite.RunAll();
       ReplayNativeInputSuite.RunAll();
+      LinuxNativeInputSuite.RunAll();
       ElementAttemptsSuite.RunAll();
       CGEventCaptureRegressionSuite.RunAll();
       PerformanceRegressionSuite.RunAll(root);

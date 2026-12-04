@@ -259,9 +259,27 @@ internal static class RenderBundleSuite
       mac.ToString().Contains("0,Return,1,0") && mac.ToString().Contains("1,LeftCommand,1,1"),
       "macOS native keys used host platform codes."
     );
+    using var linux = new StringWriter();
+    RenderBundleCsv.WriteInputs(
+      linux,
+      new[]
+      {
+        new RecordedInput(0, 30, RecordInputFlags.Down),
+        new RecordedInput(1, 28, RecordInputFlags.Down),
+        new RecordedInput(2, 125, RecordInputFlags.Down),
+        new RecordedInput(3, 0x110, RecordInputFlags.Down),
+      },
+      "linux",
+      3
+    );
+    Assert(
+      linux.ToString().Replace("\r", "")
+        == "timeUs,key,down,sequence\n0,A,1,0\n1,Return,1,1\n2,LeftWindows,1,2\n3,Mouse0,1,3\n",
+      "Linux evdev codes did not name their Unity keys."
+    );
     AssertLayoutKeys();
     Error(
-      () => RenderBundleCsv.WriteInputs(new StringWriter(), new[] { new RecordedInput(0, 0x41, 0) }, "linux", 1),
+      () => RenderBundleCsv.WriteInputs(new StringWriter(), new[] { new RecordedInput(0, 0x41, 0) }, "freebsd", 1),
       "render_input_key_unsupported",
       "key",
       2,

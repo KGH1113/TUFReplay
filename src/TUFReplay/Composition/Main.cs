@@ -224,6 +224,8 @@ public sealed class Main
     {
       FeatureRegistry.Initialize();
       MacOsInputMonitoringAccess.InitializeAtGameStart();
+      LinuxReplayInputDevice.InitializeAtGameStart();
+      LinuxInputAccess.InitializeAtGameStart();
       Application.focusChanged += ReplaySessionService.OnApplicationFocusChanged;
       _enabled = true;
       NativeInputUmmWindowInterlock.SynchronizeWithManagerWindow();

@@ -204,7 +204,7 @@
       "input_tap_disabled": "This run was saved, but macOS disabled input capture during recording. Replay is unavailable because inputs may be missing. Check Input Monitoring permission and record again.",
       "input_event_delayed": "This run was saved, but inputs reached the recorder more than one second late. Replay is unavailable because input timing could not be verified. Restart the game before recording again.",
       "input_source_stopped": "This run was saved, but input capture stopped during recording. Replay is unavailable because inputs may be missing. Restart the game before recording again.",
-      "input_permission_denied": "This run was saved without complete inputs, so replay is unavailable. Allow A Dance of Fire and Ice in macOS Input Monitoring, then restart the game and record again.",
+      "input_permission_denied": "This run was saved without complete inputs, so replay is unavailable. Give A Dance of Fire and Ice access to keyboard input (macOS: Input Monitoring, Linux: the input group), then restart the game and record again.",
       "input_start_failed": "This run was saved, but input capture could not start. Replay is unavailable. Restart the game and check the game log if it repeats.",
       "input_read_failed": "This run was saved, but some input states could not be read. Replay is unavailable because the recording is incomplete. Restart the game before recording again.",
       "unsupported_engine": "This run uses an unsupported replay engine.",

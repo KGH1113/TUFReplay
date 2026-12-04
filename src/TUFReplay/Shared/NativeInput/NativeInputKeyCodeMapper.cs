@@ -129,6 +129,136 @@ internal static class NativeInputKeyCodeMapper
     MacVirtualKeyCodes
   );
 
+  // evdev codes from linux/input-event-codes.h. Menu is KEY_COMPOSE, the PC Application key.
+  private static readonly Dictionary<LogicalKeyboardKey, ushort> LinuxKeyCodes = new Dictionary<
+    LogicalKeyboardKey,
+    ushort
+  >
+  {
+    { LogicalKeyboardKey.Escape, 1 },
+    { LogicalKeyboardKey.Alpha1, 2 },
+    { LogicalKeyboardKey.Alpha2, 3 },
+    { LogicalKeyboardKey.Alpha3, 4 },
+    { LogicalKeyboardKey.Alpha4, 5 },
+    { LogicalKeyboardKey.Alpha5, 6 },
+    { LogicalKeyboardKey.Alpha6, 7 },
+    { LogicalKeyboardKey.Alpha7, 8 },
+    { LogicalKeyboardKey.Alpha8, 9 },
+    { LogicalKeyboardKey.Alpha9, 10 },
+    { LogicalKeyboardKey.Alpha0, 11 },
+    { LogicalKeyboardKey.Minus, 12 },
+    { LogicalKeyboardKey.Equal, 13 },
+    { LogicalKeyboardKey.Backspace, 14 },
+    { LogicalKeyboardKey.Tab, 15 },
+    { LogicalKeyboardKey.Q, 16 },
+    { LogicalKeyboardKey.W, 17 },
+    { LogicalKeyboardKey.E, 18 },
+    { LogicalKeyboardKey.R, 19 },
+    { LogicalKeyboardKey.T, 20 },
+    { LogicalKeyboardKey.Y, 21 },
+    { LogicalKeyboardKey.U, 22 },
+    { LogicalKeyboardKey.I, 23 },
+    { LogicalKeyboardKey.O, 24 },
+    { LogicalKeyboardKey.P, 25 },
+    { LogicalKeyboardKey.LeftBrace, 26 },
+    { LogicalKeyboardKey.RightBrace, 27 },
+    { LogicalKeyboardKey.Enter, 28 },
+    { LogicalKeyboardKey.LControl, 29 },
+    { LogicalKeyboardKey.A, 30 },
+    { LogicalKeyboardKey.S, 31 },
+    { LogicalKeyboardKey.D, 32 },
+    { LogicalKeyboardKey.F, 33 },
+    { LogicalKeyboardKey.G, 34 },
+    { LogicalKeyboardKey.H, 35 },
+    { LogicalKeyboardKey.J, 36 },
+    { LogicalKeyboardKey.K, 37 },
+    { LogicalKeyboardKey.L, 38 },
+    { LogicalKeyboardKey.Semicolon, 39 },
+    { LogicalKeyboardKey.Apostrophe, 40 },
+    { LogicalKeyboardKey.Grave, 41 },
+    { LogicalKeyboardKey.LShift, 42 },
+    { LogicalKeyboardKey.BackSlash, 43 },
+    { LogicalKeyboardKey.Z, 44 },
+    { LogicalKeyboardKey.X, 45 },
+    { LogicalKeyboardKey.C, 46 },
+    { LogicalKeyboardKey.V, 47 },
+    { LogicalKeyboardKey.B, 48 },
+    { LogicalKeyboardKey.N, 49 },
+    { LogicalKeyboardKey.M, 50 },
+    { LogicalKeyboardKey.Comma, 51 },
+    { LogicalKeyboardKey.Dot, 52 },
+    { LogicalKeyboardKey.Slash, 53 },
+    { LogicalKeyboardKey.RShift, 54 },
+    { LogicalKeyboardKey.KeypadAsterisk, 55 },
+    { LogicalKeyboardKey.LAlt, 56 },
+    { LogicalKeyboardKey.Space, 57 },
+    { LogicalKeyboardKey.CapsLock, 58 },
+    { LogicalKeyboardKey.F1, 59 },
+    { LogicalKeyboardKey.F2, 60 },
+    { LogicalKeyboardKey.F3, 61 },
+    { LogicalKeyboardKey.F4, 62 },
+    { LogicalKeyboardKey.F5, 63 },
+    { LogicalKeyboardKey.F6, 64 },
+    { LogicalKeyboardKey.F7, 65 },
+    { LogicalKeyboardKey.F8, 66 },
+    { LogicalKeyboardKey.F9, 67 },
+    { LogicalKeyboardKey.F10, 68 },
+    { LogicalKeyboardKey.NumLock, 69 },
+    { LogicalKeyboardKey.ScrollLock, 70 },
+    { LogicalKeyboardKey.Keypad7, 71 },
+    { LogicalKeyboardKey.Keypad8, 72 },
+    { LogicalKeyboardKey.Keypad9, 73 },
+    { LogicalKeyboardKey.KeypadMinus, 74 },
+    { LogicalKeyboardKey.Keypad4, 75 },
+    { LogicalKeyboardKey.Keypad5, 76 },
+    { LogicalKeyboardKey.Keypad6, 77 },
+    { LogicalKeyboardKey.KeypadPlus, 78 },
+    { LogicalKeyboardKey.Keypad1, 79 },
+    { LogicalKeyboardKey.Keypad2, 80 },
+    { LogicalKeyboardKey.Keypad3, 81 },
+    { LogicalKeyboardKey.Keypad0, 82 },
+    { LogicalKeyboardKey.KeypadDot, 83 },
+    { LogicalKeyboardKey.F11, 87 },
+    { LogicalKeyboardKey.F12, 88 },
+    { LogicalKeyboardKey.KeypadEnter, 96 },
+    { LogicalKeyboardKey.RControl, 97 },
+    { LogicalKeyboardKey.KeypadSlash, 98 },
+    { LogicalKeyboardKey.PrintScreen, 99 },
+    { LogicalKeyboardKey.RAlt, 100 },
+    { LogicalKeyboardKey.Home, 102 },
+    { LogicalKeyboardKey.ArrowUp, 103 },
+    { LogicalKeyboardKey.PageUp, 104 },
+    { LogicalKeyboardKey.ArrowLeft, 105 },
+    { LogicalKeyboardKey.ArrowRight, 106 },
+    { LogicalKeyboardKey.End, 107 },
+    { LogicalKeyboardKey.ArrowDown, 108 },
+    { LogicalKeyboardKey.PageDown, 109 },
+    { LogicalKeyboardKey.Insert, 110 },
+    { LogicalKeyboardKey.Delete, 111 },
+    { LogicalKeyboardKey.PauseBreak, 119 },
+    { LogicalKeyboardKey.Super, 125 },
+    { LogicalKeyboardKey.RSuper, 126 },
+    { LogicalKeyboardKey.Menu, 127 },
+    { LogicalKeyboardKey.F13, 183 },
+    { LogicalKeyboardKey.F14, 184 },
+    { LogicalKeyboardKey.F15, 185 },
+    { LogicalKeyboardKey.F16, 186 },
+    { LogicalKeyboardKey.F17, 187 },
+    { LogicalKeyboardKey.F18, 188 },
+    { LogicalKeyboardKey.F19, 189 },
+    { LogicalKeyboardKey.F20, 190 },
+    { LogicalKeyboardKey.F21, 191 },
+    { LogicalKeyboardKey.F22, 192 },
+    { LogicalKeyboardKey.F23, 193 },
+    { LogicalKeyboardKey.F24, 194 },
+    { LogicalKeyboardKey.Mouse0, 0x110 },
+    { LogicalKeyboardKey.Mouse1, 0x111 },
+    { LogicalKeyboardKey.Mouse2, 0x112 },
+    { LogicalKeyboardKey.Mouse3, 0x113 },
+    { LogicalKeyboardKey.Mouse4, 0x114 },
+  };
+  private static readonly Dictionary<ushort, LogicalKeyboardKey> LinuxKeyLabels = CreateLinuxKeyLabels();
+
   public static List<RecordedInput> NormalizeForPlayback(
     List<RecordedInput> inputs,
     ReplayMetadata meta,
@@ -144,13 +274,14 @@ internal static class NativeInputKeyCodeMapper
       currentPlatform != "unsupported"
       && !string.Equals(meta.inputNativePlatform, currentPlatform, StringComparison.OrdinalIgnoreCase)
     )
-      return ConvertNativePlatform(inputs, meta.inputNativePlatform, out dropped);
+      return ConvertNativePlatform(inputs, meta.inputNativePlatform, currentPlatform, out dropped);
     return inputs;
   }
 
-  private static List<RecordedInput> ConvertNativePlatform(
+  internal static List<RecordedInput> ConvertNativePlatform(
     List<RecordedInput> inputs,
     string sourcePlatform,
+    string targetPlatform,
     out int dropped
   )
   {
@@ -160,7 +291,7 @@ internal static class NativeInputKeyCodeMapper
     {
       if (
         !TryGetSourceLogicalKey(sourcePlatform, input, out LogicalKeyboardKey label)
-        || !TryConvertLogicalKey(label, out int currentKey)
+        || !TryConvertLogicalKey(targetPlatform, label, out int currentKey)
       )
       {
         dropped++;
@@ -168,7 +299,7 @@ internal static class NativeInputKeyCodeMapper
       }
 
       RecordInputFlags flags = input.Flags & ~RecordInputFlags.ExtendedKey;
-      if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) && WindowsNativeInputKey.IsExtendedLabel(label))
+      if (IsPlatform(targetPlatform, "windows") && WindowsNativeInputKey.IsExtendedLabel(label))
         flags |= RecordInputFlags.ExtendedKey;
       converted.Add(new RecordedInput(input.TimeUs, currentKey, flags));
     }
@@ -181,9 +312,11 @@ internal static class NativeInputKeyCodeMapper
     int nativeKey = input.Key;
     if (nativeKey < 0 || nativeKey > ushort.MaxValue)
       return false;
-    if (string.Equals(sourcePlatform, "macos", StringComparison.OrdinalIgnoreCase))
+    if (IsPlatform(sourcePlatform, "macos"))
       return MacVirtualKeyLabels.TryGetValue((ushort)nativeKey, out label);
-    if (!string.Equals(sourcePlatform, "windows", StringComparison.OrdinalIgnoreCase))
+    if (IsPlatform(sourcePlatform, "linux"))
+      return LinuxKeyLabels.TryGetValue((ushort)nativeKey, out label);
+    if (!IsPlatform(sourcePlatform, "windows"))
       return false;
     if (nativeKey == 0x0D && input.ExtendedKey)
     {
@@ -222,8 +355,10 @@ internal static class NativeInputKeyCodeMapper
 
   /// <summary>Whether recordings from <paramref name="sourcePlatform"/> can name their keys at all.</summary>
   public static bool IsSupportedSourcePlatform(string sourcePlatform) =>
-    string.Equals(sourcePlatform, "windows", StringComparison.OrdinalIgnoreCase)
-    || string.Equals(sourcePlatform, "macos", StringComparison.OrdinalIgnoreCase);
+    IsPlatform(sourcePlatform, "windows") || IsPlatform(sourcePlatform, "macos") || IsPlatform(sourcePlatform, "linux");
+
+  private static bool IsPlatform(string platform, string name) =>
+    string.Equals(platform, name, StringComparison.OrdinalIgnoreCase);
 
   // A neutral export must resolve the recording's platform, never the host's
   // current platform. False means no Unity key names this key; callers decide
@@ -522,6 +657,24 @@ internal static class NativeInputKeyCodeMapper
     return result;
   }
 
+  // Korean keyboards put Hangul (KEY_HANGEUL) and Hanja (KEY_HANJA) where Right Alt and Right
+  // Ctrl sit, as Windows reports VK_HANGUL/VK_HANJA for those keys. Source side only, so a
+  // label converted back to Linux still names KEY_RIGHTALT and KEY_RIGHTCTRL.
+  private static Dictionary<ushort, LogicalKeyboardKey> CreateLinuxKeyLabels()
+  {
+    Dictionary<ushort, LogicalKeyboardKey> labels = CreateReverseMap(LinuxKeyCodes);
+    labels[122] = LogicalKeyboardKey.RAlt;
+    labels[123] = LogicalKeyboardKey.RControl;
+    return labels;
+  }
+
+  /// <summary>The evdev codes that name a <see cref="LogicalKeyboardKey"/>.</summary>
+  internal static IEnumerable<int> LinuxMappedKeyCodes()
+  {
+    foreach (ushort code in LinuxKeyCodes.Values)
+      yield return code;
+  }
+
   /// <summary>
   /// The Unity key of an input already normalized for playback on this machine
   /// (<see cref="NormalizeForPlayback"/>), so its native key is this platform's.
@@ -538,16 +691,32 @@ internal static class NativeInputKeyCodeMapper
       return "macos";
     if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
       return "windows";
+    if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+      return "linux";
     return "unsupported";
   }
 
-  public static bool TryConvertLogicalKey(LogicalKeyboardKey label, out int nativeKeyCode)
+  public static bool TryConvertLogicalKey(LogicalKeyboardKey label, out int nativeKeyCode) =>
+    TryConvertLogicalKey(CurrentPlatform(), label, out nativeKeyCode);
+
+  internal static bool TryConvertLogicalKey(string targetPlatform, LogicalKeyboardKey label, out int nativeKeyCode)
   {
     nativeKeyCode = 0;
     if (label == LogicalKeyboardKey.Unknown)
       return false;
 
-    if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+    if (IsPlatform(targetPlatform, "linux"))
+    {
+      if (LinuxKeyCodes.TryGetValue(label, out ushort linuxKeyCode))
+      {
+        nativeKeyCode = linuxKeyCode;
+        return true;
+      }
+
+      return false;
+    }
+
+    if (IsPlatform(targetPlatform, "macos"))
     {
       if (MacVirtualKeyCodes.TryGetValue(label, out ushort macKeyCode))
       {
@@ -558,7 +727,7 @@ internal static class NativeInputKeyCodeMapper
       return false;
     }
 
-    if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+    if (IsPlatform(targetPlatform, "windows"))
     {
       if (label == LogicalKeyboardKey.KeypadEnter)
       {
