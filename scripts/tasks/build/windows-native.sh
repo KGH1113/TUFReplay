@@ -6,6 +6,8 @@ TASK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$TASK_DIR/../../lib/context.sh"
 # shellcheck source=../../lib/guards.sh
 source "$TASK_DIR/../../lib/guards.sh"
+# shellcheck source=../../lib/camera-relay.sh
+source "$TASK_DIR/../../lib/camera-relay.sh"
 
 # Cross-compiles TUFReplayNative.dll for x86_64 Windows with zig, on macOS or Linux:
 # the keyboard hook and audio endpoint query (native/windows) and the camera relay
@@ -13,21 +15,13 @@ source "$TASK_DIR/../../lib/guards.sh"
 require_command zig
 
 windows_root="$TUFREPLAY_PROJECT_ROOT/native/windows"
-camera_root="$TUFREPLAY_PROJECT_ROOT/native/camera-relay"
+camera_root="$TUFREPLAY_CAMERA_RELAY_ROOT"
 shared_root="$TUFREPLAY_PROJECT_ROOT/native/shared"
 mkdir -p "$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT"
 
 common_flags=(-std=c++17 -O2 -Wall -Wextra -Werror)
 
-camera_sources=(
-  "$camera_root/api.cpp"
-  "$camera_root/platform.cpp"
-  "$camera_root/relay/relay.cpp"
-  "$camera_root/relay/recording.cpp"
-  "$camera_root/formats/capture_log.cpp"
-  "$camera_root/formats/matroska_writer.cpp"
-  "$camera_root/frames/preview.cpp"
-)
+camera_sources=("${TUFREPLAY_CAMERA_RELAY_SOURCES[@]}")
 
 # The event ring and camera relay core are platform independent; test them on
 # the build host. The camera relay also builds as a host library that the C#

@@ -44,6 +44,9 @@ jobs:
       - name: Build Windows native library
         run: ./scripts/run.sh windows-native
 
+      - name: Build Linux native library
+        run: ./scripts/run.sh linux-native
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
