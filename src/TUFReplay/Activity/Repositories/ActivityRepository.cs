@@ -9,11 +9,15 @@ namespace TUFReplay.Activity.Repositories;
 
 public static class ActivityRepository
 {
-  // A clear is a full run from the first tile. A No-Fail run counts when nothing in it would have
-  // ended a normal run: no Miss and no Overload. Shared by counts and run locks.
+  // A clear is a full run from the first tile at the level's own speed or faster. A No-Fail run
+  // counts when nothing in it would have ended a normal run: no Miss and no Overload. Shared by
+  // counts and run locks; same rule as RunRecord.IsClear, so a run without both pitches counts
+  // as full speed (coalesce turns the NULL comparison into "not slower").
   internal const string ClearRunCondition =
     "lower(r.result) IN ('cleared','completed') AND r.start_tile=0 "
-    + "AND (r.no_fail_mode=0 OR (r.judgment_miss=0 AND r.judgment_overload=0))";
+    + "AND (r.no_fail_mode=0 OR (r.judgment_miss=0 AND r.judgment_overload=0)) "
+    + "AND NOT coalesce(r.level_pitch_percent>0 AND r.effective_pitch>0 "
+    + "AND r.effective_pitch*100<r.level_pitch_percent*0.9999,0)";
 
   private const string Select =
     @"SELECT l.id,l.level_id,l.app_session_id,g.tuf_level_id,l.opened_at_utc,l.closed_at_utc,g.level_tile_count,

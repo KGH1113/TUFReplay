@@ -138,7 +138,7 @@ describe("activity data", () => {
     expect(tileProgressPercent(-1, 4896)).toBe(0);
   });
 
-  test("counts a full run from tile zero, including No-Fail runs without a death", () => {
+  test("counts a full run from tile zero at the level's speed, including No-Fail runs without a death", () => {
     const qualified = run("qualified", 0, 100, "cleared");
     const checkpoint = run("checkpoint", 40, 100, "cleared");
     const noFail = { ...run("no-fail", 0, 100, "completed"), noFailMode: true };
@@ -166,6 +166,14 @@ describe("activity data", () => {
         judgmentCounts: { ...noFailOverload.judgmentCounts, Overload: 1 },
       }),
     ).toBe(false);
+    expect(
+      [
+        { ...qualified, effectivePitch: 0.75 },
+        { ...qualified, levelPitchPercent: 90, effectivePitch: Math.fround(0.9) },
+        { ...qualified, effectivePitch: 1.2 },
+        { ...qualified, levelPitchPercent: null, effectivePitch: null },
+      ].map(isClearRun),
+    ).toEqual([false, true, true, true]);
     expect(aggregateRunMarkers([qualified, checkpoint, noFail, roundedOnly])).toEqual([
       { id: "floor-0", floorIndex: 0, count: 3, clearCount: 2, bestLastFloorIndex: 100 },
       { id: "floor-40", floorIndex: 40, count: 1, clearCount: 0, bestLastFloorIndex: 100 },

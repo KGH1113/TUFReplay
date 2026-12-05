@@ -77,6 +77,9 @@ internal static class RunRecordManagementSuite
       NewRun("no-fail-clean", "level-closed", 4, 0, "cleared", noFail: true),
       NewRun("no-fail-miss", "level-closed", 5, 0, "cleared", noFail: true, misses: 1),
       NewRun("no-fail-overload", "level-closed", 6, 0, "cleared", noFail: true, overloads: 1),
+      NewRun("slowed", "level-closed", 7, 0, "cleared", levelPitch: 100, effectivePitch: 0.75f),
+      NewRun("level-pitch", "level-closed", 8, 0, "cleared", levelPitch: 90, effectivePitch: 0.9f),
+      NewRun("sped-up", "level-closed", 9, 0, "cleared", levelPitch: 100, effectivePitch: 1.2f),
     };
     foreach (RunRecord run in runs)
     {
@@ -86,8 +89,8 @@ internal static class RunRecordManagementSuite
 
     string[] clears = runs.Where(run => run.IsClear).Select(run => run.Id).ToArray();
     Assert(
-      clears.SequenceEqual(new[] { "clear", "legacy-completed", "no-fail-clean" }),
-      "Only full runs from tile zero, and No-Fail runs without a death, should be clears."
+      clears.SequenceEqual(new[] { "clear", "legacy-completed", "no-fail-clean", "level-pitch", "sped-up" }),
+      "Only full runs from tile zero at the level's speed or faster, and No-Fail runs without a death, should be clears."
     );
     LevelSessionOverview overview = ActivityRepository.GetLevelSessionOverview("level-closed");
     Assert(
@@ -280,7 +283,9 @@ VALUES('level-closed','level','app-closed','2026-10-23T00:00:00Z','2026-10-23T04
     string result,
     bool noFail = false,
     int misses = 0,
-    int overloads = 0
+    int overloads = 0,
+    int? levelPitch = null,
+    float? effectivePitch = null
   )
   {
     bool reachedEnd = result != "failed";
@@ -295,6 +300,8 @@ VALUES('level-closed','level','app-closed','2026-10-23T00:00:00Z','2026-10-23T04
       LastTile = reachedEnd ? 100 : 40,
       Result = result,
       NoFailMode = noFail,
+      LevelPitchPercent = levelPitch,
+      EffectivePitch = effectivePitch,
       JudgmentCounts = new JudgmentCounts { Miss = misses, Overload = overloads },
     };
   }

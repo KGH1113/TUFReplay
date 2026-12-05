@@ -49,8 +49,9 @@ public class RunRecord
   public TUFReplay.Replay.Models.ReplayArtifact ReplayArtifact;
 
   /// <summary>
-  /// A full run from tile zero; a No-Fail run counts only without a Miss or Overload.
-  /// Same rule as <c>ActivityRepository.ClearRunCondition</c> and the web's <c>runOutcome</c>.
+  /// A full run from tile zero at the level's own speed or faster; a No-Fail run counts only
+  /// without a Miss or Overload. Same rule as <c>ActivityRepository.ClearRunCondition</c> and the
+  /// web's <c>runOutcome</c>.
   /// </summary>
   public bool IsClear =>
     (
@@ -58,7 +59,16 @@ public class RunRecord
       || string.Equals(Result, "completed", System.StringComparison.OrdinalIgnoreCase)
     )
     && StartTile == 0
-    && (!NoFailMode || (JudgmentCounts != null && JudgmentCounts.Miss == 0 && JudgmentCounts.Overload == 0));
+    && (!NoFailMode || (JudgmentCounts != null && JudgmentCounts.Miss == 0 && JudgmentCounts.Overload == 0))
+    && !PlayedSlowerThanLevel;
+
+  /// <summary>
+  /// Played below the level's pitch, like Ctrl+Space at 75% or a slower speed trial. Float pitches
+  /// miss by a hair, so only a drop past 0.01% counts. A run without both pitches counts as full
+  /// speed: a clear wrongly left unlocked would lose its recordings.
+  /// </summary>
+  private bool PlayedSlowerThanLevel =>
+    TUFReplay.Replay.Models.RecordedSpeedMultiplier.From(LevelPitchPercent, EffectivePitch, null) < 0.9999f;
 
   /// <summary>Mod states captured for this run, saved in the same transaction.</summary>
   internal TUFReplay.ModApi.Models.CapturedRunStates RunStates;
