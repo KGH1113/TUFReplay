@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
-using TUFReplay.Recording.Input;
 using TUFReplay.Shared.Capture;
 using TUFReplay.Webcam.Models;
 using TUFReplay.Webcam.Repositories;
@@ -14,7 +13,7 @@ internal sealed class MacOsWebcamCaptureBackend : IWebcamCaptureBackend
 {
   private readonly MacOsCaptureHelperConnection _helper = new MacOsCaptureHelperConnection();
   private WebcamRecording _run;
-  private MacOsMachTimeConverter _clock;
+  private MacOsHostTimeConverter _clock;
   private WebcamCaptureProfile _profile;
   public CameraPreviewBuffer Preview { get; private set; }
   public string CaptureWarning => null;
@@ -50,7 +49,7 @@ internal sealed class MacOsWebcamCaptureBackend : IWebcamCaptureBackend
 
   public Task BeginAsync(string runId, string path, long maxBytes, long startTimestampTicks = 0)
   {
-    _clock = MacOsMachTimeConverter.CaptureSystemClock();
+    _clock = MacOsHostTimeConverter.CaptureSystemClock();
     _helper.Send(
       new JObject
       {
@@ -58,8 +57,8 @@ internal sealed class MacOsWebcamCaptureBackend : IWebcamCaptureBackend
         ["runId"] = runId,
         ["path"] = path,
         ["maxBytes"] = maxBytes,
-        ["startHostTime"] =
-          startTimestampTicks > 0 ? (JToken)_clock.ToMachTimestamp(startTimestampTicks) : JValue.CreateNull(),
+        ["startHostTimeNs"] =
+          startTimestampTicks > 0 ? (JToken)_clock.ToHostNanoseconds(startTimestampTicks) : JValue.CreateNull(),
       }
     );
     _run = new WebcamRecording
@@ -87,11 +86,11 @@ internal sealed class MacOsWebcamCaptureBackend : IWebcamCaptureBackend
     try
     {
       JObject response = _helper.Send(new JObject { ["command"] = "cameraEnd" });
-      ulong firstHost = (ulong?)response["firstFrameHostTime"] ?? 0;
+      ulong firstHostNs = (ulong?)response["firstFrameHostTimeNs"] ?? 0;
       recording.DurationUs = (long?)response["durationUs"] ?? 0;
-      if (firstHost == 0 || recording.DurationUs <= 0)
+      if (firstHostNs == 0 || recording.DurationUs <= 0)
         throw new IOException("The camera did not deliver any frames. Check that another app is not using it.");
-      recording.CaptureStartTimestampTicks = _clock.ToStopwatchTicks(firstHost);
+      recording.CaptureStartTimestampTicks = _clock.ToStopwatchTicks(firstHostNs);
       recording.DeviceId = (string)response["deviceId"];
       recording.SizeLimited = (bool?)response["sizeLimited"] ?? false;
       recording.Width = (int?)response["width"] ?? recording.Width;

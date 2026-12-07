@@ -65,16 +65,27 @@ enum MicrophoneCaptureSelfTest {
   }
 
   private static func verifyCaptureClock() throws {
-    let hostTicks: UInt64 = 9_007_199_254_740_993
-    let response = CaptureEndResponse(frameCount: 480, deviceId: nil, firstSampleHostTime: hostTicks)
+    let hostNs: UInt64 = 9_007_199_254_740_993
+    let response = CaptureEndResponse(frameCount: 480, deviceId: nil, firstSampleHostTimeNs: hostNs)
     let json = try JsonLineCodec.encode(response)
-    struct TimestampResponse: Decodable { let firstSampleHostTime: UInt64 }
+    struct TimestampResponse: Decodable { let firstSampleHostTimeNs: UInt64 }
     let decoded = try JSONDecoder().decode(TimestampResponse.self, from: Data(json.utf8))
-    guard decoded.firstSampleHostTime == hostTicks else {
+    guard decoded.firstSampleHostTimeNs == hostNs else {
       throw CaptureError.message("First-sample host timestamp lost precision in the end response.")
+    }
+    guard let hostTime = HostClock.time(nanoseconds: hostNs), HostClock.nanoseconds(hostTime) == hostNs else {
+      throw CaptureError.message("Host nanoseconds did not survive the CoreMedia round trip.")
     }
 
     let hostClock = CMClockGetHostTimeClock()
+    // The game reads CLOCK_UPTIME_RAW for the same instant. This must hold
+    // natively and under Rosetta, where mach_absolute_time units differ.
+    let uptimeBefore = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+    let hostNow = HostClock.nanoseconds(CMClockGetTime(hostClock))
+    let uptimeAfter = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+    guard let hostNow, hostNow + 1_000 >= uptimeBefore, hostNow <= uptimeAfter + 1_000 else {
+      throw CaptureError.message("CoreMedia host time is not CLOCK_UPTIME_RAW nanoseconds.")
+    }
     var timebase: CMTimebase?
     guard CMTimebaseCreateWithSourceClock(
       allocator: kCFAllocatorDefault, sourceClock: hostClock, timebaseOut: &timebase
@@ -91,18 +102,20 @@ enum MicrophoneCaptureSelfTest {
       ) == noErr else {
         throw CaptureError.message("Could not set the synthetic capture epoch.")
       }
-      guard let firstHost = CaptureBufferTiming.firstSampleHostTime(
+      guard let firstHost = CaptureBufferTiming.firstSampleHostTimeNs(
         presentationTime: captureAnchor, skippedFrames: 480, sampleRate: 48_000, clock: timebase
       ) else {
         throw CaptureError.message("Capture sample timestamp conversion failed.")
       }
-      let actual = CMClockMakeHostTimeFromSystemUnits(firstHost)
+      guard let actual = HostClock.time(nanoseconds: firstHost) else {
+        throw CaptureError.message("Capture sample host nanoseconds were out of range.")
+      }
       let expected = CMTimeAdd(hostAnchor, CMTime(value: 1, timescale: 100))
       guard abs(CMTimeGetSeconds(CMTimeSubtract(actual, expected))) < 0.000_001 else {
         throw CaptureError.message("Capture clock epoch or trimmed samples shifted the host timestamp.")
       }
     }
-    guard CaptureBufferTiming.firstSampleHostTime(
+    guard CaptureBufferTiming.firstSampleHostTimeNs(
       presentationTime: .invalid, skippedFrames: 0, sampleRate: 48_000, clock: hostClock
     ) == nil else {
       throw CaptureError.message("An invalid sample timestamp was accepted.")

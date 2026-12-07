@@ -112,7 +112,7 @@ final class WebcamCaptureService: NSObject, AVCaptureVideoDataOutputSampleBuffer
   private var firstTime: CMTime = .invalid
   private var lastTime: CMTime = .invalid
   private var nextFrameTime: CMTime = .invalid
-  private var firstFrameHostTime: UInt64 = 0
+  private var firstFrameHostTimeNs: UInt64 = 0
   private var maxDuration: Double = 0
   private var maxFileBytes: Int64 = 0
   private var lastSizeCheck: CMTime = .invalid
@@ -281,9 +281,9 @@ final class WebcamCaptureService: NSObject, AVCaptureVideoDataOutputSampleBuffer
     }
   }
 
-  func begin(path: String, maxBytes: Int64, startHostTime: UInt64? = nil) throws {
-    let requestedBoundary = startHostTime.map { CMClockMakeHostTimeFromSystemUnits($0) }
-      ?? CMClockGetTime(CMClockGetHostTimeClock())
+  func begin(path: String, maxBytes: Int64, startHostTimeNs: UInt64? = nil) throws {
+    let requestedStart = startHostTimeNs.flatMap { HostClock.time(nanoseconds: $0) }
+    let requestedBoundary = requestedStart ?? CMClockGetTime(CMClockGetHostTimeClock())
 
     guard session?.isRunning == true else {
       throw CaptureError.message("The camera is warming up. Wait a moment before starting the next run.")
@@ -316,7 +316,7 @@ final class WebcamCaptureService: NSObject, AVCaptureVideoDataOutputSampleBuffer
       firstTime = .invalid
       lastTime = .invalid
       nextFrameTime = .invalid
-      firstFrameHostTime = 0
+      firstFrameHostTimeNs = 0
       captureError = nil
       sizeLimited = false
       maxFileBytes = maxBytes - 1024 * 1024
@@ -330,7 +330,7 @@ final class WebcamCaptureService: NSObject, AVCaptureVideoDataOutputSampleBuffer
       // away and waiting for camera latency again. Preserve its original PTS.
       if let sample = initial.0, initial.1.isValid {
         if Self.canReuseLatestSample(hostTime: initial.1, boundary: CMClockGetTime(CMClockGetHostTimeClock()),
-          minimumHostTime: startHostTime == nil ? .invalid : requestedBoundary) {
+          minimumHostTime: requestedStart ?? .invalid) {
           boundaryHostTime = initial.1
           append(sample, pts: CMSampleBufferGetPresentationTimeStamp(sample), hostTime: initial.1)
         }
@@ -420,7 +420,7 @@ final class WebcamCaptureService: NSObject, AVCaptureVideoDataOutputSampleBuffer
     }
     if !firstTime.isValid {
       firstTime = pts
-      firstFrameHostTime = CMClockConvertHostTimeToSystemUnits(hostTime)
+      firstFrameHostTimeNs = HostClock.nanoseconds(hostTime) ?? 0
 
     }
     lastTime = pts
@@ -435,7 +435,7 @@ final class WebcamCaptureService: NSObject, AVCaptureVideoDataOutputSampleBuffer
       if firstTime.isValid { input?.markAsFinished() }
       let duration = firstTime.isValid
         ? max(1, Int64((CMTimeGetSeconds(CMTimeSubtract(lastTime, firstTime)) + 1 / Double(profile.frameRate)) * 1_000_000)) : 0
-      let result = (prepared, captureError, firstFrameHostTime, duration, sizeLimited, profile.width, profile.height, destination)
+      let result = (prepared, captureError, firstFrameHostTimeNs, duration, sizeLimited, profile.width, profile.height, destination)
       activeWriter = nil
       destination = nil
       prepareNextWriter()
@@ -447,7 +447,7 @@ final class WebcamCaptureService: NSObject, AVCaptureVideoDataOutputSampleBuffer
       else if let path = state.7 { try prepared.finish(destination: path) }
     }
 
-    return CameraEndResponse(deviceId: deviceId, firstFrameHostTime: state.2, durationUs: state.3, sizeLimited: state.4,
+    return CameraEndResponse(deviceId: deviceId, firstFrameHostTimeNs: state.2, durationUs: state.3, sizeLimited: state.4,
       width: state.5, height: state.6)
   }
 

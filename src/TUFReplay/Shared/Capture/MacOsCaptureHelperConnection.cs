@@ -13,6 +13,8 @@ namespace TUFReplay.Shared.Capture;
 // on the recording worker; permission prompts and file finalization never block Unity.
 internal sealed class MacOsCaptureHelperConnection : IDisposable
 {
+  // Version 4 carries host times as CLOCK_UPTIME_RAW nanoseconds.
+  internal const int ProtocolVersion = 4;
   private TcpClient _client;
   private StreamReader _reader;
   private StreamWriter _writer;
@@ -105,7 +107,7 @@ internal sealed class MacOsCaptureHelperConnection : IDisposable
       string line = _reader.ReadLine();
       var handshake = line == null ? null : JObject.Parse(line);
 
-      if ((string)handshake?["token"] != token || (int?)handshake?["protocolVersion"] != 3)
+      if ((string)handshake?["token"] != token || (int?)handshake?["protocolVersion"] != ProtocolVersion)
         throw new IOException("The camera helper is incompatible. Reinstall TUFReplay.");
     }
     finally

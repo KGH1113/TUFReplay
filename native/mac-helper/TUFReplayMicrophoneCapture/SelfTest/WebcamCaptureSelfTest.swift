@@ -170,9 +170,9 @@ enum WebcamCaptureSelfTest {
       throw CaptureError.message("Synthetic camera H.264 video did not decode all frames.")
     }
     let command = try JSONDecoder().decode(CommandRequest.self,
-      from: Data(#"{"command":"cameraBegin","path":"test.mp4","maxBytes":134217728,"startHostTime":9007199254740993}"#.utf8))
+      from: Data(#"{"command":"cameraBegin","path":"test.mp4","maxBytes":134217728,"startHostTimeNs":9007199254740993}"#.utf8))
     guard command.command == CommandName.cameraBegin.rawValue, command.maxBytes == 134217728,
-      command.startHostTime == 9_007_199_254_740_993 else {
+      command.startHostTimeNs == 9_007_199_254_740_993 else {
       throw CaptureError.message("Camera command protocol validation failed.")
     }
     let armCommand = try JSONDecoder().decode(CommandRequest.self,
@@ -180,11 +180,11 @@ enum WebcamCaptureSelfTest {
     guard armCommand.command == CommandName.cameraArm.rawValue, armCommand.recordingDirectory == "/tmp/camera-recordings" else {
       throw CaptureError.message("The camera standby recording directory was not preserved by the protocol.")
     }
-    let response = CameraEndResponse(deviceId: "camera", firstFrameHostTime: 9_007_199_254_740_993, durationUs: 400_000,
+    let response = CameraEndResponse(deviceId: "camera", firstFrameHostTimeNs: 9_007_199_254_740_993, durationUs: 400_000,
       sizeLimited: false, width: profile.width, height: profile.height)
-    struct Timestamp: Decodable { let firstFrameHostTime: UInt64 }
+    struct Timestamp: Decodable { let firstFrameHostTimeNs: UInt64 }
     let decoded = try JSONDecoder().decode(Timestamp.self, from: Data(try JsonLineCodec.encode(response).utf8))
-    guard decoded.firstFrameHostTime == response.firstFrameHostTime else {
+    guard decoded.firstFrameHostTimeNs == response.firstFrameHostTimeNs else {
       throw CaptureError.message("The camera host timestamp lost precision.")
     }
   }

@@ -9,7 +9,7 @@ struct CaptureBufferSlice {
 }
 
 enum CaptureBufferTiming {
-  static func firstSampleHostTime(
+  static func firstSampleHostTimeNs(
     presentationTime: CMTime,
     skippedFrames: Int,
     sampleRate: Int,
@@ -24,7 +24,7 @@ enum CaptureBufferTiming {
     guard hostTime.isValid, !hostTime.isIndefinite,
       CMTimeGetSeconds(hostTime).isFinite, CMTimeGetSeconds(hostTime) > 0
     else { return nil }
-    return CMClockConvertHostTimeToSystemUnits(hostTime)
+    return HostClock.nanoseconds(hostTime)
   }
 
   // A lost buffer would pull every later sample earlier, and an overlapping one
@@ -105,7 +105,7 @@ final class MicrophoneCaptureService: NSObject, AVCaptureAudioDataOutputSampleBu
   private var writer: PcmWaveFileWriter?
   private var beginTime: CMTime = .invalid
   private var latestPresentationEndTime: CMTime = .invalid
-  private var firstSampleHostTime: UInt64 = 0
+  private var firstSampleHostTimeNs: UInt64 = 0
   private var nextWrittenPresentationTime: CMTime = .invalid
   private var activeDeviceId: String?
 
@@ -205,7 +205,7 @@ final class MicrophoneCaptureService: NSObject, AVCaptureAudioDataOutputSampleBu
     defer { lock.unlock() }
     try finishWriterLocked()
     writer = try PcmWaveFileWriter(path: path)
-    firstSampleHostTime = 0
+    firstSampleHostTimeNs = 0
     nextWrittenPresentationTime = .invalid
     // Keep the run boundary on the delivered sample timeline. The first written
     // sample supplies its own host timestamp, independently of when begin arrived
@@ -220,7 +220,7 @@ final class MicrophoneCaptureService: NSObject, AVCaptureAudioDataOutputSampleBu
     return CaptureEndResponse(
       frameCount: frameCount,
       deviceId: activeDeviceId,
-      firstSampleHostTime: firstSampleHostTime
+      firstSampleHostTimeNs: firstSampleHostTimeNs
     )
   }
 
@@ -284,14 +284,14 @@ final class MicrophoneCaptureService: NSObject, AVCaptureAudioDataOutputSampleBu
       // written sample while that clock is live; callback and IPC latency do not
       // change its position on the game's monotonic clock.
       guard let clock = session?.masterClock,
-        let hostTime = CaptureBufferTiming.firstSampleHostTime(
+        let hostTime = CaptureBufferTiming.firstSampleHostTimeNs(
           presentationTime: presentationTime,
           skippedFrames: slice.skippedFrames,
           sampleRate: PcmWaveFile.sampleRate,
           clock: clock
         )
       else { return }
-      firstSampleHostTime = hostTime
+      firstSampleHostTimeNs = hostTime
       let bytesPerFrame = length / sampleCount
       if slice.skippedFrames > 0 {
         data = Data(data.dropFirst(slice.skippedFrames * bytesPerFrame))

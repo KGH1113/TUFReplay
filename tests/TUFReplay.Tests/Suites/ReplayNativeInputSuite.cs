@@ -32,6 +32,7 @@ using TUFReplay.Replay.Preparation;
 using TUFReplay.Replay.Sessions;
 using TUFReplay.Replay.Timeline;
 using TUFReplay.Replay.Transport;
+using TUFReplay.Shared.Capture;
 using TUFReplay.Shared.Database;
 using TUFReplay.Shared.NativeInput;
 using TUFReplay.Shared.Settings;
@@ -1115,49 +1116,71 @@ internal static class ReplayNativeInputSuite
   private static void TestMacOsTimestampConversion()
   {
     long origin = 123_456;
-    var converter = new MacOsMachTimeConverter(1_000_000, origin, 1, 1);
-    long mapped = converter.ToStopwatchTicks(1_001_000_000);
+    long second = System.Diagnostics.Stopwatch.Frequency;
+    var converter = new MacOsHostTimeConverter(1_000_000, origin);
     Assert(
-      Math.Abs(mapped - (origin + System.Diagnostics.Stopwatch.Frequency)) <= 1,
-      "Mach absolute time did not map to Stopwatch ticks."
+      Math.Abs(converter.ToStopwatchTicks(1_001_000_000) - (origin + second)) <= 1,
+      "Host nanoseconds did not map to Stopwatch ticks."
     );
-    Assert(converter.ToNanoseconds(1_001_000_000) == 1_001_000_000, "Mach nanosecond conversion changed.");
+    Assert(
+      converter.ToHostNanoseconds(origin + second) == 1_001_000_000,
+      "Stopwatch ticks did not map to host nanoseconds."
+    );
   }
 
   private static void TestMicrophoneHostTimestampConversion()
   {
     long frequency = System.Diagnostics.Stopwatch.Frequency;
-    foreach (var scale in new[] { (Numerator: 1u, Denominator: 1u), (Numerator: 125u, Denominator: 3u) })
-    {
-      const ulong hostOrigin = 9_007_199_254_740_993UL;
-      ulong second = (ulong)(1_000_000_000d * scale.Denominator / scale.Numerator);
-      var before = new MacOsMachTimeConverter(hostOrigin, frequency * 20, scale.Numerator, scale.Denominator);
-      var after = new MacOsMachTimeConverter(
-        hostOrigin + second * 10,
-        frequency * 30,
-        scale.Numerator,
-        scale.Denominator
-      );
-      ulong firstSample = hostOrigin + second;
-      Assert(before.ToMachTimestamp(frequency * 21) == firstSample, "Camera boundary lost host timestamp precision.");
-      Assert(
-        after.ToMachTimestamp(frequency * 21) == firstSample,
-        "Camera boundary shifted with delayed IPC delivery."
-      );
-      Assert(
-        Math.Abs(before.ToStopwatchTicks(firstSample) - frequency * 21) <= 1,
-        "First sample clock mapping changed."
-      );
-      Assert(
-        Math.Abs(before.ToStopwatchTicks(firstSample) - after.ToStopwatchTicks(firstSample)) <= 1,
-        "Helper response latency shifted the first sample timestamp."
-      );
-    }
+    const ulong hostOrigin = 9_007_199_254_740_993UL;
+    const ulong second = 1_000_000_000UL;
+    var before = new MacOsHostTimeConverter(hostOrigin, frequency * 20);
+    var after = new MacOsHostTimeConverter(hostOrigin + second * 10, frequency * 30);
+    ulong firstSample = hostOrigin + second;
+    Assert(before.ToHostNanoseconds(frequency * 21) == firstSample, "Camera boundary lost host timestamp precision.");
+    Assert(
+      after.ToHostNanoseconds(frequency * 21) == firstSample,
+      "Camera boundary shifted with delayed IPC delivery."
+    );
+    Assert(Math.Abs(before.ToStopwatchTicks(firstSample) - frequency * 21) <= 1, "First sample clock mapping changed.");
+    Assert(
+      Math.Abs(before.ToStopwatchTicks(firstSample) - after.ToStopwatchTicks(firstSample)) <= 1,
+      "Helper response latency shifted the first sample timestamp."
+    );
     if (System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.OSX))
     {
-      // Exercise the actual host clock ABI without opening any input device.
-      Assert(MacOsMachTimeConverter.CaptureSystemClock() != null, "macOS host clock could not be sampled.");
+      // The helper may run natively while ADOFAI runs under Rosetta, so host
+      // times must be nanoseconds, never this process's mach_absolute_time units.
+      MacOsHostTimeConverter clock = MacOsHostTimeConverter.CaptureSystemClock();
+      ulong hostNow = clock.ToHostNanoseconds(System.Diagnostics.Stopwatch.GetTimestamp());
+      ulong machNow = MacOsMachClock.Nanoseconds();
+      ulong difference = hostNow > machNow ? hostNow - machNow : machNow - hostNow;
+      Assert(difference < 50_000_000UL, "macOS host time is not in mach nanoseconds. difference=" + difference);
     }
+  }
+
+  private static class MacOsMachClock
+  {
+    public static ulong Nanoseconds()
+    {
+      Assert(
+        MachTimebaseInfo(out MachTimebase timebase) == 0 && timebase.Denominator != 0,
+        "mach_timebase_info failed."
+      );
+      return (ulong)((System.Numerics.BigInteger)MachAbsoluteTime() * timebase.Numerator / timebase.Denominator);
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct MachTimebase
+    {
+      public uint Numerator;
+      public uint Denominator;
+    }
+
+    [System.Runtime.InteropServices.DllImport("/usr/lib/libSystem.B.dylib", EntryPoint = "mach_absolute_time")]
+    private static extern ulong MachAbsoluteTime();
+
+    [System.Runtime.InteropServices.DllImport("/usr/lib/libSystem.B.dylib", EntryPoint = "mach_timebase_info")]
+    private static extern int MachTimebaseInfo(out MachTimebase info);
   }
 
   private static void TestMacOsNativeShimAbi()

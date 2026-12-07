@@ -12,7 +12,7 @@ struct CommandRequest: Decodable {
   let maxBytes: Int64?
   let previewPath: String?
   let recordingDirectory: String?
-  let startHostTime: UInt64?
+  let startHostTimeNs: UInt64?
 }
 
 enum CommandName: String {
@@ -34,7 +34,8 @@ enum CommandName: String {
 struct ConnectionHandshake: Encodable {
   let token: String
   let processId: Int32
-  let protocolVersion = 3
+  // Version 4 carries host times as CLOCK_UPTIME_RAW nanoseconds.
+  let protocolVersion = 4
 }
 
 enum MicrophoneAuthorizationStatus: String, CaseIterable, Encodable {
@@ -73,7 +74,7 @@ struct CaptureEndResponse: Encodable {
   let sampleRate = PcmWaveFile.sampleRate
   let channels = PcmWaveFile.channels
   let deviceId: String?
-  let firstSampleHostTime: UInt64
+  let firstSampleHostTimeNs: UInt64
 }
 
 struct SelfTestResponse: Encodable {
@@ -100,7 +101,7 @@ struct CameraDevicesResponse: Encodable {
 struct CameraEndResponse: Encodable {
   let ok = true
   let deviceId: String?
-  let firstFrameHostTime: UInt64
+  let firstFrameHostTimeNs: UInt64
   let durationUs: Int64
   let sizeLimited: Bool
   let width: Int

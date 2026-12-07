@@ -95,7 +95,7 @@ final class JsonLineCommandServer {
       guard let path = request.path, let maxBytes = request.maxBytes else {
         throw CaptureError.message("Missing video path or storage limit.")
       }
-      try camera.begin(path: path, maxBytes: maxBytes, startHostTime: request.startHostTime)
+      try camera.begin(path: path, maxBytes: maxBytes, startHostTimeNs: request.startHostTimeNs)
       try transport.write(EmptyResponse())
     case .cameraEnd:
       let result = try camera.end()
