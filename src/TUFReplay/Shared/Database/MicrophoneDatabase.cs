@@ -24,11 +24,14 @@ public static class MicrophoneDatabase
     EnsureSchema(connection);
   }
 
+  // Not pooled, for the reason given at Database.OpenConnection.
   public static SqliteConnection OpenConnection()
   {
     if (string.IsNullOrWhiteSpace(DbPath))
       throw new InvalidOperationException("The microphone database is not initialized.");
-    var connection = new SqliteConnection("Data Source=" + DbPath + ";Default Timeout=" + BusyTimeoutSeconds);
+    var connection = new SqliteConnection(
+      "Data Source=" + DbPath + ";Default Timeout=" + BusyTimeoutSeconds + ";Pooling=False"
+    );
     connection.Open();
     using SqliteCommand command = connection.CreateCommand();
     command.CommandText =

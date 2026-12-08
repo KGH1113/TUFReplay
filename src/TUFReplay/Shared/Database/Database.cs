@@ -38,10 +38,15 @@ public static class Database
     MicrophoneRecordingRepository.DeleteOrphans();
   }
 
+  // Not pooled. When requests arrive together and no idle connection is left, Microsoft.Data.Sqlite's
+  // pool takes back connections it thinks were leaked, and it can take one that another thread is
+  // opening or closing right then. That connection is then used by two threads at once. macOS's system
+  // SQLite has no per-connection lock, so that crashes ADOFAI inside SQLite. Opening a connection
+  // costs about 0.6 ms more without the pool; database work runs off the main thread.
   public static SqliteConnection OpenConnection()
   {
     SqliteConnection connection = new SqliteConnection(
-      "Data Source=" + DbPath + ";Default Timeout=" + BusyTimeoutSeconds
+      "Data Source=" + DbPath + ";Default Timeout=" + BusyTimeoutSeconds + ";Pooling=False"
     );
     connection.Open();
     using SqliteCommand command = connection.CreateCommand();
