@@ -26,6 +26,8 @@ export interface LocalMessagePeer {
 export interface LocalMessageSession {
   state: SessionState;
   onState(listener: (state: SessionState) => void): Dispose;
+  /** Looks for the game now instead of at the next automatic reconnection attempt. */
+  checkConnection?(): void;
 }
 
 export interface LocalAppChannels {

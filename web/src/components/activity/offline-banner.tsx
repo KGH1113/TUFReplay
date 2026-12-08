@@ -1,15 +1,17 @@
 import { Loading03Icon, WifiDisconnected01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useTranslation } from "react-i18next";
+import { ReconnectButton } from "@/components/activity/connection-status";
 import type { ConnectionStatus } from "@/models/activity/activity-model";
-import { Button } from "@/shared/ui/button";
 
 /** Shown above saved history while the game is unreachable, so read-only controls make sense. */
 export function OfflineBanner({
   status,
+  reconnecting,
   onRetry,
 }: {
   status: ConnectionStatus;
+  reconnecting: boolean;
   onRetry: () => void;
 }) {
   const { t } = useTranslation("activity");
@@ -38,10 +40,14 @@ export function OfflineBanner({
         </span>{" "}
         <span className="text-muted-foreground">{t("offline.body")}</span>
       </p>
-      {connecting ? null : (
-        <Button size="xs" variant="secondary" onClick={onRetry}>
-          {t("connection.retry")}
-        </Button>
+      {connecting && !reconnecting ? null : (
+        <ReconnectButton
+          label={t("connection.retry")}
+          pending={reconnecting}
+          onPress={onRetry}
+          size="xs"
+          variant="secondary"
+        />
       )}
     </div>
   );

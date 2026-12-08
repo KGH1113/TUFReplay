@@ -83,9 +83,16 @@ export async function getAdofaiIpcClients(): Promise<LocalAppChannels> {
             : "disconnected";
     for (const listener of states) listener(state);
   });
+  // The SDK throws once the registration is disposed; a closed page has nothing to look for.
+  const checkConnection = () => {
+    if (closed) return;
+    try {
+      app.checkConnection();
+    } catch {}
+  };
   if (typeof window !== "undefined" && typeof document !== "undefined") {
     observeBrowserConnection({
-      checkConnection: () => app.checkConnection(),
+      checkConnection,
       dispose() {
         closed = true;
         app.dispose();
@@ -116,6 +123,7 @@ export async function getAdofaiIpcClients(): Promise<LocalAppChannels> {
           states.delete(listener);
         };
       },
+      checkConnection,
     },
   };
 }
@@ -198,6 +206,11 @@ export function createLazyAppChannels(
         return () => {
           states.delete(listener);
         };
+      },
+      // Before a connection exists, looking for the game is the first connection attempt.
+      checkConnection() {
+        if (current) current.session?.checkConnection?.();
+        else void get().catch(() => {});
       },
     },
   };

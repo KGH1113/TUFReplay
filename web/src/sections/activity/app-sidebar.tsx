@@ -29,6 +29,7 @@ export function AppSidebar({
   downloadCenter,
   mobileOpen,
   onMobileOpenChange,
+  reconnecting,
   onRetry,
   onSelectLevel,
   onDeleteDay,
@@ -43,6 +44,7 @@ export function AppSidebar({
   downloadCenter: DownloadCenterControl;
   mobileOpen: boolean;
   onMobileOpenChange: (open: boolean) => void;
+  reconnecting: boolean;
   onRetry: () => void;
   onSelectLevel: (date: string, levelGroupId: string) => void;
   onDeleteDay: (day: ActivityDay, keepClears: boolean) => Promise<DayDeleteOutcome>;
@@ -82,7 +84,7 @@ export function AppSidebar({
             </p>
             <ConnectionStatusText status={status} mockEnabled={mockEnabled} />
           </div>
-          <ConnectionRetryButton status={status} onRetry={onRetry} />
+          <ConnectionRetryButton status={status} reconnecting={reconnecting} onRetry={onRetry} />
         </div>
         <DayList
           days={days}

@@ -80,6 +80,8 @@
     "updateDescription": "얼불춤을 완전히 종료한 다음 다시 실행하여 TUFReplay를 업데이트하세요.",
     "retryAfterRestarting": "재시작 후 다시 연결",
     "retry": "다시 연결",
+    "notFoundTitle": "얼불춤을 찾지 못했어요",
+    "notFoundDescription": "얼불춤이 켜져 있고 UnityModManager에서 TUFReplay가 켜져 있는지 확인해 주세요. 켜지면 자동으로 연결돼요.",
     "reload": "페이지 새로고침",
     "clientUpdateTitle": "웹사이트 업데이트 필요",
     "clientUpdateDescription": "게임의 TUFReplay가 이 페이지보다 최신이에요.",
