@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { ActivityEmptyState, MainAreaState } from "@/components/activity/activity-empty-state";
 import { AutoSubmissionBuildNotice } from "@/components/activity/auto-submission-build-notice";
 import { ConnectionStatePanel } from "@/components/activity/connection-state-panel";
@@ -24,7 +26,21 @@ export function ActivityPage() {
   const downloadCenter = useDownloadCenter(activity.status === "online");
   const render = useRenderLauncher(downloadCenter);
   const legacyReplayNotice = useLegacyReplayNotice(activity.status);
-  const retry = () => void actions.retry();
+  const { t } = useTranslation("activity");
+  // An update mismatch stops the connection for this page, so only reloading it reconnects.
+  const reconnect = () => {
+    if (activity.status === "incompatible") {
+      window.location.reload();
+      return;
+    }
+    void actions.reconnect().then((connected) => {
+      if (connected) return;
+      toast.warning(t("connection.notFoundTitle"), {
+        id: "reconnect",
+        description: t("connection.notFoundDescription"),
+      });
+    });
+  };
   const readOnly = activity.status !== "online";
   const selectedLevel = viewModel.selectedLevel;
 
@@ -48,13 +64,18 @@ export function ActivityPage() {
           downloadCenter={downloadCenter}
           mobileOpen={drawer.open}
           onMobileOpenChange={drawer.setOpen}
-          onRetry={retry}
+          reconnecting={activity.reconnecting}
+          onRetry={reconnect}
           onSelectLevel={actions.selectLevel}
           onDeleteDay={actions.deleteDay}
         />
         <main className="flex min-w-0 flex-1 flex-col">
           {activity.status !== "incompatible" && viewModel.days.length > 0 ? (
-            <OfflineBanner status={activity.status} onRetry={retry} />
+            <OfflineBanner
+              status={activity.status}
+              reconnecting={activity.reconnecting}
+              onRetry={reconnect}
+            />
           ) : null}
           <AutoSubmissionBuildNotice health={activity.health} />
           {activity.status === "incompatible" || (!selectedLevel && readOnly) ? (
@@ -63,7 +84,8 @@ export function ActivityPage() {
                 status={activity.status}
                 error={activity.error}
                 versionMismatch={activity.versionMismatch}
-                onRetry={retry}
+                reconnecting={activity.reconnecting}
+                onRetry={reconnect}
               />
             </MainAreaState>
           ) : !selectedLevel ? (

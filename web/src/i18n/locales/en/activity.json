@@ -80,6 +80,8 @@
     "updateDescription": "Fully quit ADOFAI, then start it again to update TUFReplay.",
     "retryAfterRestarting": "Retry after restarting",
     "retry": "Retry connection",
+    "notFoundTitle": "Couldn't find ADOFAI",
+    "notFoundDescription": "Check that ADOFAI is running and TUFReplay is enabled in UnityModManager. This page connects on its own once it is.",
     "reload": "Refresh this page",
     "clientUpdateTitle": "Website update required",
     "clientUpdateDescription": "TUFReplay in the game is newer than this page.",

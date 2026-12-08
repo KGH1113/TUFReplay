@@ -1,19 +1,21 @@
+import { ReconnectButton } from "@/components/activity/connection-status";
 import { useConnectionStatePanelViewModel } from "@/hooks/activity/use-connection-state-panel";
 import type { ConnectionStatus } from "@/models/activity/activity-model";
 import type { IpcVersionMismatchDirection } from "@/ports/local-message-peer";
 import { cn } from "@/shared/lib/cn";
-import { Button } from "@/shared/ui/button";
 import { DetailsToggle } from "@/shared/ui/details-toggle";
 
 /** What is wrong with the game connection, and the steps that fix it, in that order. */
 export function ConnectionStatePanel({
   status,
   error,
+  reconnecting = false,
   onRetry,
   versionMismatch = null,
 }: {
   status: ConnectionStatus;
   error: string;
+  reconnecting?: boolean;
   onRetry: () => void;
   versionMismatch?: IpcVersionMismatchDirection | null;
 }) {
@@ -70,10 +72,14 @@ export function ConnectionStatePanel({
           </ol>
         </div>
 
-        {!viewModel.connecting ? (
-          <Button className="mt-5" onClick={viewModel.primaryAction.onPress}>
-            {viewModel.primaryAction.label}
-          </Button>
+        {/* The button stays while the user's reconnection runs, so the panel keeps its height. */}
+        {!viewModel.connecting || reconnecting ? (
+          <ReconnectButton
+            label={viewModel.primaryAction.label}
+            pending={reconnecting}
+            onPress={viewModel.primaryAction.onPress}
+            className="mt-5"
+          />
         ) : null}
 
         <DetailsToggle label={viewModel.diagnosticLabel} className="mt-6">

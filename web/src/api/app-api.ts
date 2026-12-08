@@ -10,8 +10,15 @@ import type { ReplayApi } from "@/api/replay/replay-api";
 import type { RunApi } from "@/api/run/run-api";
 import type { WebcamApi } from "@/api/webcam/webcam-api";
 
+export interface ConnectionApi {
+  /** Looks for the game now; the result arrives through the connection events. */
+  check(): void;
+}
+
 export interface AppApi {
   events: AppEvents;
+  /** Missing in mock mode, which has no game connection. */
+  connection?: ConnectionApi;
   health: HealthApi;
   activity: ActivityApi;
   run: RunApi;
