@@ -270,7 +270,8 @@ public static class RecordingPatches
         break;
 
       case States.Won:
-        RecordingFeature.Instance.OnClearReached();
+        // The last tile's hit wins inside scrPlayer.Hit; its judgment is stored after the win.
+        RecordingFeature.Instance.OnClearReached(_pendingHitMarginCapture);
         break;
 
       case States.Fail:

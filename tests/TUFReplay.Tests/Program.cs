@@ -54,6 +54,7 @@ internal static class Program
       TufLevelIdSuite.RunAll(root);
       RunRecordManagementSuite.RunAll(root);
       FailedRunJudgmentSuite.RunAll(root);
+      RunEndSaveSuite.RunAll(root);
       MicrophoneDatabaseSuite.RunAll(root);
       DatabaseConcurrencySuite.RunAll(root);
       ReplayApiSuite.RunAll(root);

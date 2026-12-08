@@ -1,8 +1,10 @@
 using TUFReplay.Activity.Models;
+using TUFReplay.Activity.Tracking;
 using TUFReplay.Composition;
 using TUFReplay.ModApi.Models;
 using TUFReplay.ModApi.Recording;
 using TUFReplay.Recording.Activity;
+using TUFReplay.Replay.Models;
 
 namespace TUFReplay.Recording.Sessions;
 
@@ -63,6 +65,53 @@ public partial class RecordingFeature
     return Session.CompleteRunRecord(_currentRun, lastTile, result);
   }
 
+  // Asks for the end save once the run is cleared or failed. Inside scrPlayer.Hit it waits for
+  // OnHitPostfixCompleted, after that hit's judgment and any overload judgment are counted.
+  private void RequestEndSave(bool hitInProgress)
+  {
+    if (hitInProgress)
+      _endSavePending = true;
+    else
+      SaveEndedRun();
+  }
+
+  // Saves the run as it is the moment it is cleared or failed, so leaving its screen any way at
+  // all keeps it. SaveActivityRun completes this row when the screen ends.
+  private void SaveEndedRun()
+  {
+    _endSavePending = false;
+    if (_endSaveAttempted || _runSaved || _calibrationRun || _currentRun == null || !Session.IsRecording)
+      return;
+    _endSaveAttempted = true;
+
+    string result = _clearReached ? "cleared" : "failed";
+    int lastTile = _clearReached ? RecordingSession.GetLevelTileCount() : Session.GetLastReachedTile();
+    RunRecord row = _currentRun.Copy();
+    RecordedRunPayload ended = Session.SnapshotEndedRun(row, lastTile, result);
+    if (ended == null)
+      return;
+    // A run not worth saving yet is decided, and logged, with the whole run when its screen ends.
+    if (SkipReason(row, ended, result) != null)
+      return;
+
+    row.RunStates = _runStates?.Snapshot();
+    var microphone = FeatureRegistry.MicrophoneRecording;
+    _endedRun = _activity.SaveEndedRun(row, ended, () => microphone?.NotifyRunPersisted(row.Id));
+    _runPersistence = _endedRun.Saved;
+    Main.Instance?.Log(
+      "[Recording] Queued run as it ended. result="
+        + result
+        + ", startTile="
+        + row.StartTile
+        + ", lastTile="
+        + lastTile
+        + ", inputs="
+        + row.InputCount
+        + ", hitContexts="
+        + row.HitContextCount
+    );
+  }
+
   private bool SaveActivityRun(string result, int? lastTile)
   {
     if (_runSaved)
@@ -70,35 +119,28 @@ public partial class RecordingFeature
     if (_currentRun == null)
       return false;
 
+    _endSavePending = false;
     RunRecord run = _currentRun;
     var completed = Session.CompleteRunPayload(run, lastTile, result);
     _runSaved = true;
     CapturedRunStates runStates = CloseRunStates();
+    RecordingActivityTracker.EndedRunWrite ended = _endedRun;
+    _endedRun = null;
 
-    if (run.InputCount <= 0 && completed.GetInputFailureReason() == null)
+    // A run saved as it ended is only completed here.
+    string skipped = ended == null ? SkipReason(run, completed, result) : null;
+    if (skipped != null)
     {
-      Main.Instance.Log("[Recording] Skipped activity run without native input. result=" + result);
-      return false;
-    }
-
-    if (!run.LastTile.HasValue || run.LastTile.Value <= run.StartTile)
-    {
-      Main.Instance.Log(
-        "[Recording] Skipped activity run without forward progress. result="
-          + result
-          + ", startTile="
-          + run.StartTile
-          + ", lastTile="
-          + (run.LastTile.HasValue ? run.LastTile.Value.ToString() : "null")
-      );
+      Main.Instance?.Log("[Recording] Skipped activity run " + skipped);
       return false;
     }
 
     run.RunStates = runStates;
     var microphone = FeatureRegistry.MicrophoneRecording;
-    _runPersistence = _activity.SaveRun(
+    _runPersistence = _activity.FinishRun(
       run,
       completed,
+      ended,
       () => microphone?.NotifyRunPersisted(run.Id),
       exception =>
       {
@@ -107,8 +149,8 @@ public partial class RecordingFeature
       }
     );
 
-    Main.Instance.Log(
-      "[Recording] Queued activity run. result="
+    Main.Instance?.Log(
+      (ended != null ? "[Recording] Queued the rest of the run. result=" : "[Recording] Queued activity run. result=")
         + result
         + ", startTile="
         + run.StartTile
@@ -120,5 +162,20 @@ public partial class RecordingFeature
         + run.HitContextCount
     );
     return true;
+  }
+
+  // Why a run is not worth saving, or null.
+  private static string SkipReason(RunRecord run, RecordedRunPayload payload, string result)
+  {
+    if (run.InputCount <= 0 && payload.GetInputFailureReason() == null)
+      return "without native input. result=" + result;
+    if (!run.LastTile.HasValue || run.LastTile.Value <= run.StartTile)
+      return "without forward progress. result="
+        + result
+        + ", startTile="
+        + run.StartTile
+        + ", lastTile="
+        + (run.LastTile.HasValue ? run.LastTile.Value.ToString() : "null");
+    return null;
   }
 }

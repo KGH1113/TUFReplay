@@ -72,4 +72,10 @@ public class RunRecord
 
   /// <summary>Mod states captured for this run, saved in the same transaction.</summary>
   internal TUFReplay.ModApi.Models.CapturedRunStates RunStates;
+
+  /// <summary>
+  /// A separate record for the row saved when the run ends, so the writer thread fills it while
+  /// the game keeps completing this one.
+  /// </summary>
+  internal RunRecord Copy() => (RunRecord)MemberwiseClone();
 }

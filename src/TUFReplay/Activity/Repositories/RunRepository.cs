@@ -72,26 +72,64 @@ input_count,hit_context_count,replay_unavailable_reason,locked
     q.Parameters.AddWithValue("@locked", DbValue.Bool(r.Locked));
     q.ExecuteNonQuery();
 
-    ReplayArtifact artifact = r.ReplayArtifact;
-    if (artifact != null)
-    {
-      q.Parameters.Clear();
-      q.CommandText =
-        @"INSERT INTO replay_artifacts(
-run_id,engine_id,format_version,input_count,hit_context_count,input_csv,hit_context_csv,metadata_json
-) VALUES(@run,@engine,@format,@inputs,@hits,@inputCsv,@hitCsv,@metadata)";
-      q.Parameters.AddWithValue("@run", r.Id);
-      q.Parameters.AddWithValue("@engine", artifact.EngineId);
-      q.Parameters.AddWithValue("@format", artifact.FormatVersion);
-      q.Parameters.AddWithValue("@inputs", artifact.InputCount);
-      q.Parameters.AddWithValue("@hits", artifact.HitContextCount);
-      q.Parameters.AddWithValue("@inputCsv", ReplayArtifactStorage.Encode(artifact.InputCsv));
-      q.Parameters.AddWithValue("@hitCsv", ReplayArtifactStorage.Encode(artifact.HitContextCsv));
-      q.Parameters.AddWithValue("@metadata", artifact.MetadataJson ?? "{}");
-      q.ExecuteNonQuery();
-    }
+    if (r.ReplayArtifact != null)
+      WriteArtifact(q, r.Id, r.ReplayArtifact, replace: false);
     RunStateRepository.Insert(c, transaction, r.Id, r.RunStates);
     transaction.Commit();
+  }
+
+  /// <summary>
+  /// Adds what a run recorded after it ended, on its clear or fail screen, to the row saved when it
+  /// ended: its keys, end time, replay metadata and the mods' states and events. The result, tiles,
+  /// judgments and lock stay as saved then. Without a playable replay the one saved at the end is
+  /// kept. False when the row is gone, as when the player deleted it meanwhile.
+  /// </summary>
+  public static bool MergeEndedRun(RunRecord r)
+  {
+    ReplayArtifact artifact = r.ReplayArtifact;
+    using SqliteConnection c = DatabaseStore.OpenConnection();
+    using SqliteTransaction transaction = c.BeginTransaction();
+    using SqliteCommand q = c.CreateCommand();
+    q.Transaction = transaction;
+    q.CommandText =
+      artifact != null
+        ? "UPDATE runs SET ended_at_utc=@end,input_count=@inputs,hit_context_count=@hits,replay_unavailable_reason=NULL WHERE id=@id"
+        : "UPDATE runs SET ended_at_utc=@end WHERE id=@id";
+    q.Parameters.AddWithValue("@id", r.Id);
+    q.Parameters.AddWithValue("@end", DbValue.From(r.EndedAtUtc));
+    if (artifact != null)
+    {
+      q.Parameters.AddWithValue("@inputs", r.InputCount);
+      q.Parameters.AddWithValue("@hits", r.HitContextCount);
+    }
+    if (q.ExecuteNonQuery() == 0)
+      return false;
+
+    if (artifact != null)
+      WriteArtifact(q, r.Id, artifact, replace: true);
+    // States and events are written again whole; the ones saved at the end keep their keys.
+    RunStateRepository.Insert(c, transaction, r.Id, r.RunStates);
+    transaction.Commit();
+    return true;
+  }
+
+  private static void WriteArtifact(SqliteCommand q, string runId, ReplayArtifact artifact, bool replace)
+  {
+    q.Parameters.Clear();
+    q.CommandText =
+      (replace ? "INSERT OR REPLACE" : "INSERT")
+      + @" INTO replay_artifacts(
+run_id,engine_id,format_version,input_count,hit_context_count,input_csv,hit_context_csv,metadata_json
+) VALUES(@run,@engine,@format,@inputs,@hits,@inputCsv,@hitCsv,@metadata)";
+    q.Parameters.AddWithValue("@run", runId);
+    q.Parameters.AddWithValue("@engine", artifact.EngineId);
+    q.Parameters.AddWithValue("@format", artifact.FormatVersion);
+    q.Parameters.AddWithValue("@inputs", artifact.InputCount);
+    q.Parameters.AddWithValue("@hits", artifact.HitContextCount);
+    q.Parameters.AddWithValue("@inputCsv", ReplayArtifactStorage.Encode(artifact.InputCsv));
+    q.Parameters.AddWithValue("@hitCsv", ReplayArtifactStorage.Encode(artifact.HitContextCsv));
+    q.Parameters.AddWithValue("@metadata", artifact.MetadataJson ?? "{}");
+    q.ExecuteNonQuery();
   }
 
   public static int GetNextRunIndex(string id)
