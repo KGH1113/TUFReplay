@@ -55,6 +55,7 @@ internal static class Program
       RunRecordManagementSuite.RunAll(root);
       FailedRunJudgmentSuite.RunAll(root);
       MicrophoneDatabaseSuite.RunAll(root);
+      DatabaseConcurrencySuite.RunAll(root);
       ReplayApiSuite.RunAll(root);
       RenderHostSuite.RunAll(root);
       RenderWebcamSuite.RunAll(root);
