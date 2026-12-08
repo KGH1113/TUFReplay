@@ -83,13 +83,6 @@ export function bitrateForMegabytesPerMinute(megabytes: number) {
   return (megabytes * 1_000 * 8) / 60;
 }
 
-/** A number as people type it, with or without digit grouping; null when it is not one. */
-export function readTypedNumber(text: string): number | null {
-  const plain = text.replace(/[\s,]/g, "");
-  if (!/^\d+(\.\d*)?$|^\.\d+$/.test(plain)) return null;
-  return Number(plain);
-}
-
 /**
  * A bitrate kept in range and on the steps the renderer takes: every Kbps, or
  * whole Mbps for an OrbitRender that rounds to them.
