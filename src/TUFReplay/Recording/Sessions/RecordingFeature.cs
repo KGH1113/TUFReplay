@@ -35,6 +35,12 @@ public partial class RecordingFeature
 
   // An overload fails inside scrPlayer.Hit, and ADOFAI counts that hit's judgment after the fail.
   private bool _recaptureJudgmentsAfterHit;
+
+  // The run is saved the moment it is cleared or failed, then completed after its screen. A
+  // clear or fail inside scrPlayer.Hit waits for that hit's judgment.
+  private bool _endSavePending;
+  private bool _endSaveAttempted;
+  private RecordingActivityTracker.EndedRunWrite _endedRun;
   private bool _runSaved;
   private RunRecord _currentRun;
   private Task<bool> _runPersistence = Task.FromResult(false);
@@ -56,7 +62,7 @@ public partial class RecordingFeature
     Session = new RecordingSession();
   }
 
-  public void OnClearReached()
+  public void OnClearReached(bool hitInProgress)
   {
     if (!Session.IsRecording || _clearReached)
       return;
@@ -66,6 +72,7 @@ public partial class RecordingFeature
     ObserveMicrophoneWon();
     if (_calibrationRun)
       return;
+    RequestEndSave(hitInProgress);
     Main.Instance.Log("[Recording] Clear reached; input and microphone capture continue until editor return.");
   }
 
@@ -76,6 +83,8 @@ public partial class RecordingFeature
       _recaptureJudgmentsAfterHit = false;
       Session.CaptureFinalJudgments();
     }
+    if (_endSavePending)
+      SaveEndedRun();
 
     if (!_calibrationRun || !_clearReached || _runSaved || !Session.IsRecording)
       return;
@@ -93,7 +102,8 @@ public partial class RecordingFeature
 
   public void OnRunFailed(bool hitInProgress)
   {
-    if (!Session.IsRecording || _runSaved || _failed)
+    // A cleared run stays cleared.
+    if (!Session.IsRecording || _runSaved || _failed || _clearReached)
       return;
 
     _failed = true;
@@ -118,6 +128,7 @@ public partial class RecordingFeature
     _recaptureJudgmentsAfterHit = hitInProgress;
     ObserveWebcamFailure();
     ObserveMicrophoneFailure();
+    RequestEndSave(hitInProgress);
     Main.Instance.Log(
       "[Recording] Run failed; input, camera and microphone capture continue until editor return or retry."
     );
@@ -133,6 +144,19 @@ public partial class RecordingFeature
     Session.MarkTerminal();
     Session.StopInputCapture("failed");
     bool saved = SaveActivityRun("failed", Session.GetLastReachedTile());
+    EndMicrophoneRun(recording => RecordingMicrophoneDisposition.Complete(recording, saved), persistWebcam: saved);
+  }
+
+  // Completes a clear left without an editor return, as when another mod restarts the level from
+  // its clear screen, instead of dropping it with the next attempt's reset.
+  private void FinishClearedRun()
+  {
+    if (!_clearReached || _runSaved || _calibrationRun || !Session.IsRecording)
+      return;
+
+    Session.MarkTerminal();
+    Session.StopInputCapture("cleared");
+    bool saved = SaveActivityRun("cleared", RecordingSession.GetLevelTileCount());
     EndMicrophoneRun(recording => RecordingMicrophoneDisposition.Complete(recording, saved), persistWebcam: saved);
   }
 
@@ -310,7 +334,8 @@ public partial class RecordingFeature
     // A transient fail may have ended capture before an activity draft existed.
     // Reusing that payload would retain its terminal boundary and clamp the new
     // countdown's inputs to it, even though the later gameplay keeps recording.
-    if (!_runSaved && !_failed && !Session.Data.TerminalTimeUs.HasValue)
+    // A restart from the clear screen is a new run too.
+    if (!_runSaved && !_failed && !_clearReached && !Session.Data.TerminalTimeUs.HasValue)
       return true;
 
     int? tufLevelId = Session.TufLevelId;
@@ -396,13 +421,17 @@ public partial class RecordingFeature
 
   private void ResetRunState()
   {
-    // A retry can start directly from the fail screen without an editor return.
-    // Save the failed run before resetting IDs.
+    // A retry can start directly from the fail screen without an editor return, and a
+    // mod can restart from the clear screen. Save the run before resetting IDs.
     FinishFailedRun();
+    FinishClearedRun();
     DiscardPendingEditorRecording();
     _clearReached = false;
     _failed = false;
     _recaptureJudgmentsAfterHit = false;
+    _endSavePending = false;
+    _endSaveAttempted = false;
+    _endedRun = null;
     _runSaved = false;
     _currentRun = null;
     DiscardRunStates();

@@ -76,6 +76,16 @@ internal sealed class RunStateCapture
   /// <summary>Async captures still running, for tests.</summary>
   internal int PendingCount => Volatile.Read(ref _pending);
 
+  /// <summary>
+  /// What arrived so far, saved with the run the moment it ends. The capture stays open for the
+  /// clear or fail screen; <see cref="Close"/> returns these again with what came after.
+  /// </summary>
+  public CapturedRunStates Snapshot()
+  {
+    lock (_gate)
+      return new CapturedRunStates(_records.Values.ToArray(), _events.ToArray());
+  }
+
   /// <summary>Ends the capture and returns what arrived. Later results are dropped.</summary>
   public CapturedRunStates Close()
   {

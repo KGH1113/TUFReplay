@@ -212,7 +212,71 @@ public sealed class RecordingActivityTracker
     );
   }
 
-  public Task<bool> SaveRun(RunRecord run, RecordedRunPayload completed, Action persisted, Action<Exception> failed)
+  public Task<bool> SaveRun(RunRecord run, RecordedRunPayload completed, Action persisted, Action<Exception> failed) =>
+    FinishRun(run, completed, null, persisted, failed);
+
+  /// <summary>
+  /// Saves a run the moment it is cleared or failed, before its clear or fail screen, so however the
+  /// player leaves that screen the run is already kept. <paramref name="row"/> is a copy the writer
+  /// fills; <see cref="FinishRun"/> later adds what the screen recorded. <paramref name="persisted"/>
+  /// runs only when the row is written; a failed write is retried by <see cref="FinishRun"/>.
+  /// </summary>
+  public EndedRunWrite SaveEndedRun(RunRecord row, RecordedRunPayload ended, Action persisted)
+  {
+    if (row == null || ended == null)
+      throw new ArgumentNullException(row == null ? nameof(row) : nameof(ended));
+    _nextRunIndex = Math.Max(_nextRunIndex, row.RunIndex + 1);
+    var result = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var write = new EndedRunWrite(result.Task);
+    Action ensureLevel = _ensureLevel;
+    _writes.Enqueue(() =>
+    {
+      try
+      {
+        Recording.Sessions.RecordingPayloadBuilder.Apply(row, ended);
+        // A clear is saved locked, so its microphone and camera recordings, which finish
+        // saving after this row, are kept instead of expiring.
+        row.Locked = row.IsClear;
+        RetryLockedWrite(() =>
+        {
+          ensureLevel?.Invoke();
+          RunRepository.Save(row);
+        });
+        write.RowSaved = true;
+      }
+      catch (Exception exception)
+      {
+        Main.Instance?.LogException("Recording/ActivityPersistence", exception);
+        Main.Instance?.Log(
+          "[Recording] Saving the run as it ended failed; it is saved whole when its screen ends. runId=" + row.Id
+        );
+        result.TrySetResult(false);
+        return;
+      }
+      finally
+      {
+        row.ReplayArtifact = null;
+      }
+      result.TrySetResult(true);
+      persisted?.Invoke();
+      ActivityChanges.Notify(row.Id);
+    });
+    return write;
+  }
+
+  /// <summary>
+  /// Saves the run once it is over: after its clear or fail screen, or when the player leaves
+  /// mid-run. With <paramref name="ended"/> written, it adds what the screen recorded to that row and
+  /// keeps the row if this part fails. Otherwise it saves the whole run, and <paramref name="failed"/>
+  /// runs when that fails. The task is true when the run is in the database.
+  /// </summary>
+  public Task<bool> FinishRun(
+    RunRecord run,
+    RecordedRunPayload completed,
+    EndedRunWrite ended,
+    Action persisted,
+    Action<Exception> failed
+  )
   {
     if (run == null || completed == null)
       throw new ArgumentNullException(run == null ? nameof(run) : nameof(completed));
@@ -221,23 +285,34 @@ public sealed class RecordingActivityTracker
     Action ensureLevel = _ensureLevel;
     _writes.Enqueue(() =>
     {
+      // The writer is serial, so the end save has already run.
+      bool rowSaved = ended?.RowSaved == true;
+      bool kept = true;
       try
       {
         Recording.Sessions.RecordingPayloadBuilder.Apply(run, completed);
-        // A clear is saved locked, so its microphone and camera recordings, which finish
-        // saving after this row, are kept instead of expiring.
-        run.Locked = run.IsClear;
-        RetryLockedWrite(() =>
+        if (rowSaved)
+          RetryLockedWrite(() => kept = RunRepository.MergeEndedRun(run));
+        else
         {
-          ensureLevel?.Invoke();
-          RunRepository.Save(run);
-        });
+          run.Locked = run.IsClear;
+          RetryLockedWrite(() =>
+          {
+            ensureLevel?.Invoke();
+            RunRepository.Save(run);
+          });
+        }
       }
       catch (Exception exception)
       {
-        result.TrySetResult(false);
-        failed?.Invoke(exception);
-        throw;
+        if (!rowSaved)
+        {
+          result.TrySetResult(false);
+          failed?.Invoke(exception);
+          throw;
+        }
+        Main.Instance?.LogException("Recording/ActivityPersistence", exception);
+        Main.Instance?.Log("[Recording] Kept the run as it ended; its screen was not added. runId=" + run.Id);
       }
       finally
       {
@@ -245,11 +320,34 @@ public sealed class RecordingActivityTracker
         // write needs the serialized CSVs.
         run.ReplayArtifact = null;
       }
+      if (!kept)
+      {
+        // Deleted on the website while its screen was up: leave it deleted.
+        Main.Instance?.Log("[Recording] The run was deleted before its screen ended. runId=" + run.Id);
+        result.TrySetResult(false);
+        ActivityChanges.Notify();
+        return;
+      }
       result.TrySetResult(true);
       persisted?.Invoke();
       ActivityChanges.Notify(run.Id);
     });
     return result.Task;
+  }
+
+  /// <summary>The row <see cref="SaveEndedRun"/> writes, which <see cref="FinishRun"/> completes.</summary>
+  public sealed class EndedRunWrite
+  {
+    internal EndedRunWrite(Task<bool> saved)
+    {
+      Saved = saved;
+    }
+
+    /// <summary>True once the row is in the database.</summary>
+    public Task<bool> Saved { get; }
+
+    // Written and read on the serial writer only.
+    internal bool RowSaved;
   }
 
   private static void RetryLockedWrite(Action write)

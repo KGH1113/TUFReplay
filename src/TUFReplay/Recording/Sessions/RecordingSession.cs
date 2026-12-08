@@ -435,6 +435,43 @@ public class RecordingSession
     }
   }
 
+  /// <summary>
+  /// The run as it is the moment it is cleared or failed, saved before its clear or fail screen.
+  /// Fills <paramref name="row"/> like <see cref="CompleteRunPayload"/> but keeps recording: the
+  /// lists are copied, and the end time is now. X-Accuracy and judgments are final from here.
+  /// </summary>
+  public RecordedRunPayload SnapshotEndedRun(RunRecord row, int? lastTile, string result)
+  {
+    lock (_lock)
+    {
+      if (row == null || !IsRecording || _completed)
+        return null;
+
+      RefreshNoFailModeLocked();
+      RefreshPitchLocked();
+      if (!_finalJudgmentsCaptured)
+      {
+        CaptureJudgmentsLocked();
+        _finalJudgmentsCaptured = true;
+      }
+
+      RecordedRunPayload ended = Data.CompletedSnapshot();
+      ended.Inputs = new List<RecordedInput>(Data.Inputs);
+      ended.HitContexts = new List<RecordedHitContext>(Data.HitContexts);
+      // A capture failure so far must keep this row from saving an incomplete replay.
+      RecordInputTracker.CopyDiagnosticsTo(ended);
+      ended.TerminalTimeUs = Data.TerminalTimeUs ?? CurrentTimelineTimeUsLocked();
+      ended.EndedAtUtc = Data.EndedAtUtc ?? DateTime.UtcNow.ToString("O");
+
+      row.EndedAtUtc = ended.EndedAtUtc;
+      row.LastTile = lastTile;
+      row.Result = result ?? "unknown";
+      row.InputCount = ended.Inputs.Count;
+      row.HitContextCount = ended.HitContexts.Count;
+      return ended;
+    }
+  }
+
   public int GetLastReachedTile()
   {
     lock (_lock)
