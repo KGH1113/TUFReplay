@@ -1,8 +1,10 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/shared/lib/cn";
+import { settleTypedNumber } from "@/shared/lib/typed-number";
 import { Slider } from "@/shared/ui/slider";
 import { Switch } from "@/shared/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
+import { TypedSliderValue } from "@/shared/ui/typed-number";
 
 /** A named group of settings, with an optional note on the right of its name. */
 export function OptionGroup({
@@ -169,7 +171,7 @@ export function Segmented<T extends string>({
   );
 }
 
-/** A slider setting on one line, its value shown as it moves. */
+/** A slider setting on one line, its value shown as it moves and typed over when pressed. */
 export function SliderSetting({
   label,
   hint,
@@ -178,6 +180,7 @@ export function SliderSetting({
   max,
   step,
   format,
+  editValue,
   disabled,
   onChange,
 }: {
@@ -188,6 +191,8 @@ export function SliderSetting({
   max: number;
   step: number;
   format: (value: number) => string;
+  /** What to type over when the value is shown as a word, such as "" for "Unlimited". */
+  editValue?: (value: number) => string;
   disabled?: boolean;
   onChange: (value: number) => void;
 }) {
@@ -216,9 +221,19 @@ export function SliderSetting({
           onChange(next);
         }}
       />
-      <span className="w-24 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-        {format(draft)}
-      </span>
+      <TypedSliderValue
+        text={format(draft)}
+        value={draft}
+        editValue={editValue?.(draft)}
+        label={label}
+        disabled={disabled}
+        className="w-24 shrink-0 text-right text-xs tabular-nums text-muted-foreground"
+        onCommit={(typed) => {
+          const next = settleTypedNumber(typed, min, max, step);
+          setDraft(next);
+          onChange(next);
+        }}
+      />
     </SettingRow>
   );
 }

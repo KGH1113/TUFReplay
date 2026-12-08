@@ -20,6 +20,7 @@ import {
   CALIBRATION_TIMELINE_VISIBLE_MS,
   calibrationTimelineScale,
   clampCalibrationTimelineVisibleMs,
+  clampMicrophoneOffset,
   formatMicrophoneOffset,
   MIN_CALIBRATION_TIMELINE_VISIBLE_MS,
   zoomCalibrationTimelineVisibleMs,
@@ -27,6 +28,7 @@ import {
 import type { MicrophoneOffsetCalibrationData } from "@/models/calibration/microphone-offset-calibration-data";
 import { Button } from "@/shared/ui/button";
 import { DialogTitle } from "@/shared/ui/dialog";
+import { TypedSliderValue } from "@/shared/ui/typed-number";
 export function OffsetEditor({
   data,
   offsetMs,
@@ -144,9 +146,18 @@ export function OffsetEditor({
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             {t("calibration.offset")}
           </p>
-          <p className="mt-0.5 font-heading text-2xl font-semibold tabular-nums tracking-tight">
-            {formatMicrophoneOffset(draftOffsetMs)}
-          </p>
+          <TypedSliderValue
+            text={formatMicrophoneOffset(draftOffsetMs)}
+            value={Math.round(draftOffsetMs)}
+            label={t("calibration.offset")}
+            className="mt-0.5 block font-heading text-2xl font-semibold tabular-nums tracking-tight"
+            inputClassName="rounded-lg"
+            onCommit={(typed) => {
+              const next = clampMicrophoneOffset(typed);
+              onDraftOffset(next);
+              onCommitOffset(next);
+            }}
+          />
         </div>
       </header>
 

@@ -316,6 +316,7 @@ function PlaybackSettings({ control, update }: { control: Control; update: Updat
         format={(seconds) =>
           seconds === 31 ? t("ending.unlimited") : t("ending.seconds", { seconds })
         }
+        editValue={(seconds) => (seconds === 31 ? "" : String(seconds))}
         onChange={(seconds) =>
           update((current) => ({
             ...current,
