@@ -44,7 +44,7 @@ TUFReplay updates itself. Turn on **Receive beta updates** in the same settings 
 
 - **macOS**: allow A Dance of Fire and Ice in System Settings → Privacy & Security → **Input Monitoring**. For the microphone and camera, allow **TUFReplay Microphone Capture**.
 - **Windows camera**: needs FFmpeg. The web companion asks before downloading it.
-- **Linux**: camera recording is not supported.
+- **Linux**: recording keys needs read access to `/dev/input`; if your account is not in the `input` group, TUFReplay shows the commands to add it when the game starts. Camera recording needs FFmpeg. The web companion asks before downloading it.
 - **Videos**: need OrbitRender 2.9.0 or later; the web companion's **Downloads** installs it. Key viewers and overlays that use the API also appear in the video.
 - **TUF level IDs**: install TUFHelperLite or TUFHelper, and runs of levels downloaded with them are linked to their TUF level.
 
