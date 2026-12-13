@@ -42,6 +42,10 @@ public sealed class WebcamRecordingFeature
   private IWebcamCaptureBackend _runBackend;
   private int _runGeneration;
   private string _error;
+
+  // A camera that stays unavailable fails again on every level open; each failure is logged once
+  // until the camera works again or its settings change.
+  private string _loggedError;
   private System.Threading.Timer _retention;
 
   public WebcamRecordingStore Store { get; private set; }
@@ -211,6 +215,7 @@ public sealed class WebcamRecordingFeature
         _armed = false;
         _arming = false;
         _error = null;
+        _loggedError = null;
         _generation++;
         _armCancellation.Cancel();
       }
@@ -259,6 +264,7 @@ public sealed class WebcamRecordingFeature
       _armed = false;
       _arming = true;
       _error = null;
+      _loggedError = null;
     }
     Queue(
       "capture.arm",
@@ -374,7 +380,10 @@ public sealed class WebcamRecordingFeature
 
         await backend.BeginAsync(runId, Store.TemporaryPath(runId), maxBytes, startTimestampTicks);
         lock (_gate)
+        {
           _error = null;
+          _loggedError = null;
+        }
       }
     );
     return true;
@@ -597,19 +606,32 @@ public sealed class WebcamRecordingFeature
 
   private void SetError(Exception exception, string operation)
   {
+    bool repeated;
     lock (_gate)
     {
       _error = exception.Message;
+      repeated = string.Equals(_loggedError, exception.Message, StringComparison.Ordinal);
+      _loggedError = exception.Message;
       // Finalizing one video does not invalidate a healthy shared camera.
       if (operation != "capture.end")
         _armed = false;
     }
     NotifyStateChanged();
-    UnityMainThread.Post(() => Main.Instance?.LogException("Webcam", exception));
+    if (!repeated)
+      UnityMainThread.Post(() => LogFailure(operation, exception));
     if (Main.Settings?.WebcamEnabled == true)
       UnityMainThread.Post(() =>
         ReplayTimelineHud.ShowNotificationToast("Camera recording unavailable", exception.Message)
       );
+  }
+
+  // An unavailable or busy camera is an expected IOException, told in its message.
+  private static void LogFailure(string operation, Exception exception)
+  {
+    if (exception is IOException)
+      Main.Instance?.Log("[Webcam] " + operation + " failed: " + exception.Message);
+    else
+      Main.Instance?.LogException("Webcam", exception);
   }
 
   private static void CopyWebcamSettings(TUFReplaySetting source, TUFReplaySetting destination)

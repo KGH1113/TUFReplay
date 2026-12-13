@@ -98,18 +98,6 @@ public partial class RecordingFeature
     var microphone = FeatureRegistry.MicrophoneRecording;
     _endedRun = _activity.SaveEndedRun(row, ended, () => microphone?.NotifyRunPersisted(row.Id));
     _runPersistence = _endedRun.Saved;
-    Main.Instance?.Log(
-      "[Recording] Queued run as it ended. result="
-        + result
-        + ", startTile="
-        + row.StartTile
-        + ", lastTile="
-        + lastTile
-        + ", inputs="
-        + row.InputCount
-        + ", hitContexts="
-        + row.HitContextCount
-    );
   }
 
   private bool SaveActivityRun(string result, int? lastTile)
@@ -149,18 +137,6 @@ public partial class RecordingFeature
       }
     );
 
-    Main.Instance?.Log(
-      (ended != null ? "[Recording] Queued the rest of the run. result=" : "[Recording] Queued activity run. result=")
-        + result
-        + ", startTile="
-        + run.StartTile
-        + ", lastTile="
-        + (run.LastTile.HasValue ? run.LastTile.Value.ToString() : "null")
-        + ", inputs="
-        + run.InputCount
-        + ", hitContexts="
-        + run.HitContextCount
-    );
     return true;
   }
 

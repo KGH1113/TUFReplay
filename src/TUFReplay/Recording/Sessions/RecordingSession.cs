@@ -86,9 +86,6 @@ public class RecordingSession
     }
 
     RecordInputTracker.Reset();
-    Main.Instance.Log(
-      "[Recording] Prepared. tufLevelId=" + (tufLevelId?.ToString() ?? "null") + ", autoRecord=" + IsRecording
-    );
   }
 
   public void Stop()
@@ -117,7 +114,6 @@ public class RecordingSession
 
     RecordInputTracker.CopyDiagnosticsTo(Data);
     RecordInputTracker.Reset();
-    Main.Instance.Log("[Recording] Stopped. inputs=" + InputCount + ", hitContexts=" + HitContextCount);
   }
 
   public void StartInputCapture()
@@ -134,7 +130,6 @@ public class RecordingSession
     RecordInputTracker.StartCapture();
     lock (_lock)
       Data.InputCapture = RecordInputTracker.CaptureMode;
-    Main.Instance.Log("[Recording] Input capture started");
   }
 
   public void MarkGameplayStarted(bool timelineWasAdvancing)
@@ -157,8 +152,6 @@ public class RecordingSession
         _gameplayTimelineWasAdvancing = timelineWasAdvancing;
       }
     }
-
-    Main.Instance.Log("[Recording] Gameplay started. songPosition=" + Data.GameplayStartSongPosition);
   }
 
   public void MarkWonReached()
@@ -169,8 +162,6 @@ public class RecordingSession
         return;
       Data.WonTimeUs = EndGameplayTimelineLocked("won");
     }
-
-    Main.Instance.Log("[Recording] Won timeline anchored. wonTimeUs=" + Data.WonTimeUs);
   }
 
   // Input keeps recording on the fail screen until editor return or retry.
@@ -184,8 +175,6 @@ public class RecordingSession
       // The attempt ended at the death; the fail screen after it is not play time.
       Data.EndedAtUtc = DateTime.UtcNow.ToString("O");
     }
-
-    Main.Instance.Log("[Recording] Fail timeline anchored. failedTimeUs=" + Data.FailedTimeUs);
   }
 
   private long EndGameplayTimelineLocked(string reason)

@@ -121,7 +121,6 @@ public sealed partial class MicrophoneRecordingFeature
       MicrophoneRecordingRepository.Save(recording);
       Delete(recording.TempPath);
       Delete(MetadataPath(recording.TempPath));
-      Main.Instance?.Log("[Microphone] Recording saved. runId=" + recording.RunId);
       RunLocks.KeepMicrophoneRecordingIfLocked(recording.RunId);
     }
     catch (Exception exception)

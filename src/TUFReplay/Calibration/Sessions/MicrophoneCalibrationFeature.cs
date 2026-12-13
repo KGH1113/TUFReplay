@@ -58,12 +58,6 @@ public sealed class MicrophoneCalibrationFeature
 
   public MicrophoneCalibrationStatus Start()
   {
-    Main.Instance?.Log(
-      "[Calibration] Start requested. scene="
-        + ADOBase.sceneName
-        + ", editorPlayMode="
-        + (scnEditor.instance?.playMode == true)
-    );
     if (TUFReplaySettingStore.Current?.MicrophoneEnabled == false)
       return MicrophoneCalibrationState.Rejected(
         "microphone_disabled",
@@ -105,8 +99,6 @@ public sealed class MicrophoneCalibrationFeature
     {
       if (_level.IsEditorReady())
       {
-        Main.Instance?.Log("[Calibration] Captured loaded calibration gameplay hash.");
-        Main.Instance?.Log("[Calibration] Calibration level opened automatically.");
         _state.Update(MicrophoneCalibrationStates.WaitingForRun, "Play and clear the calibration level in ADOFAI.");
       }
       else if (_level.HasOpenTimedOut())
@@ -128,7 +120,6 @@ public sealed class MicrophoneCalibrationFeature
   {
     if (!Active)
       return;
-    Main.Instance?.Log("[Calibration] Recording microphone audio against native input timestamps.");
     _state.Update(MicrophoneCalibrationStates.Recording, "Recording the calibration run.");
   }
 
@@ -247,12 +238,12 @@ public sealed class MicrophoneCalibrationFeature
     }
   }
 
-  private void CompleteResult(string operationId, double durationMs, float[] inputWaveform, float[] microphoneWaveform)
-  {
-    int revision = _state.CompleteResult(operationId, durationMs, inputWaveform, microphoneWaveform);
-    if (revision > 0)
-      Main.Instance?.Log("[Calibration] Waveforms ready. durationMs=" + durationMs + ", revision=" + revision);
-  }
+  private void CompleteResult(
+    string operationId,
+    double durationMs,
+    float[] inputWaveform,
+    float[] microphoneWaveform
+  ) => _state.CompleteResult(operationId, durationMs, inputWaveform, microphoneWaveform);
 
   private void CleanupSession()
   {
@@ -268,7 +259,6 @@ public sealed class MicrophoneCalibrationFeature
     try
     {
       _state.Update(MicrophoneCalibrationStates.OpeningLevel, "Opening the calibration level automatically.");
-      Main.Instance?.Log("[Calibration] Opening packaged calibration level: " + _level.Path);
       _level.Open();
     }
     catch (Exception exception)
