@@ -29,6 +29,7 @@ required_symbols=(
   _tufreplay_input_clock_now_ns
   _tufreplay_input_is_running
   _tufreplay_input_get_stats
+  _tufreplay_input_take_late_events
 )
 symbols="$(nm -gU "$artifact_path")"
 for symbol in "${required_symbols[@]}"; do

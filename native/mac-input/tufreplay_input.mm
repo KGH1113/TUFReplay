@@ -39,22 +39,23 @@ CGEventRef on_event(CGEventTapProxy, CGEventType type, CGEventRef event, void *o
   if (event == nullptr) return event;
   const uint64_t timestamp = CGEventGetTimestamp(event); // Nanoseconds, not Mach ticks.
   const uint64_t flags = static_cast<uint64_t>(CGEventGetFlags(event));
-  context->core.observe_delay(timestamp, clock_now_ns(context->timebase));
+  const bool keyboard = type == kCGEventKeyDown || type == kCGEventKeyUp || type == kCGEventFlagsChanged;
+  const int64_t code = CGEventGetIntegerValueField(event, keyboard ? kCGKeyboardEventKeycode : kCGMouseEventButtonNumber);
+  context->core.observe_delay(
+    timestamp, clock_now_ns(context->timebase), static_cast<uint32_t>(type), static_cast<uint32_t>(code));
   bool queued = false;
-  if (type == kCGEventKeyDown || type == kCGEventKeyUp || type == kCGEventFlagsChanged) {
-    const int64_t key = CGEventGetIntegerValueField(event, kCGKeyboardEventKeycode);
-    if (key < 0 || key >= TUFREPLAY_INPUT_MOUSE_BASE) return event;
+  if (keyboard) {
+    if (code < 0 || code >= TUFREPLAY_INPUT_MOUSE_BASE) return event;
     queued = type == kCGEventFlagsChanged
-      ? context->core.apply_modifier(static_cast<uint32_t>(key), flags, timestamp)
-      : context->core.apply(static_cast<uint32_t>(key), type == kCGEventKeyDown, timestamp, flags);
+      ? context->core.apply_modifier(static_cast<uint32_t>(code), flags, timestamp)
+      : context->core.apply(static_cast<uint32_t>(code), type == kCGEventKeyDown, timestamp, flags);
   } else if (type < 64 && (event_mask() & CGEventMaskBit(type)) != 0) {
-    const int64_t button = CGEventGetIntegerValueField(event, kCGMouseEventButtonNumber);
-    if (button < 0 || button >= 32) return event;
+    if (code < 0 || code >= 32) return event;
     const bool down = type == kCGEventLeftMouseDown || type == kCGEventRightMouseDown || type == kCGEventOtherMouseDown;
-    queued = context->core.apply(TUFREPLAY_INPUT_MOUSE_BASE + static_cast<uint32_t>(button), down, timestamp, flags);
+    queued = context->core.apply(TUFREPLAY_INPUT_MOUSE_BASE + static_cast<uint32_t>(code), down, timestamp, flags);
   }
   signal_if_queued(context, queued);
-  // Never call managed code, take a lock, post an event, or wait for Unity.
+  // Never call managed code, wait for a lock, post an event, or wait for Unity.
   return event;
 }
 } // namespace tufreplay::input
@@ -208,5 +209,11 @@ uint32_t tufreplay_input_take_faults(void *opaque) {
 void tufreplay_input_get_stats(void *opaque, tufreplay_input_stats *stats) {
   auto *context = as_context(opaque);
   if (context != nullptr) context->core.get_stats(stats);
+}
+void tufreplay_input_take_late_events(void *opaque, tufreplay_input_late_events *late) {
+  if (late == nullptr) return;
+  auto *context = as_context(opaque);
+  if (context == nullptr) *late = tufreplay_input_late_events{};
+  else context->core.take_late_events(late);
 }
 } // extern "C"

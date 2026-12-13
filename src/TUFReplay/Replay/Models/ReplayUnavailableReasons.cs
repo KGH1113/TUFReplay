@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace TUFReplay.Replay.Models;
 
 public static class ReplayUnavailableReasons
@@ -15,4 +17,23 @@ public static class ReplayUnavailableReasons
   public const string UnsupportedEngine = "unsupported_engine";
   public const string UnsupportedFormat = "unsupported_format";
   public const string PayloadMissing = "payload_missing";
+
+  // Every reason above. The runs table allows exactly these (ActivitySchema), so a new reason
+  // goes here too, or a run with it cannot be saved.
+  public static readonly IReadOnlyList<string> All = new[]
+  {
+    LegacyEngine,
+    CaptureIncomplete,
+    InputQueueOverflow,
+    InputTapTimeout,
+    InputTapDisabled,
+    InputEventDelayed,
+    InputSourceStopped,
+    InputPermissionDenied,
+    InputStartFailed,
+    InputReadFailed,
+    UnsupportedEngine,
+    UnsupportedFormat,
+    PayloadMissing,
+  };
 }

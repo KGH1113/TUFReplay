@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
+using System.Text;
 using System.Threading;
 using TUFReplay.Recording.Input;
 using TUFReplay.Recording.Sessions;
@@ -13,6 +15,9 @@ namespace TUFReplay.Recording.Input;
 public static class RecordInputTracker
 {
   private const long UnixEpochTicks = 621355968000000000L;
+
+  // Late input is logged this many times per run at most; a stalled system can deliver a burst.
+  private const int MaxLateEventLogs = 3;
 
   private static readonly object StateLock = new object();
   private static INativeInputEventSource EventSource = NativeInputEventSourceFactory.CreatePrimary();
@@ -45,6 +50,7 @@ public static class RecordInputTracker
   private static long _captureStartTicks;
   private static long _captureWindowStartTicks;
   private static int _callbacksInFlight;
+  private static int _lateEventLogs;
 
   internal static long CaptureStartTimestampTicks => _capturing ? Interlocked.Read(ref _captureStartTicks) : 0;
 
@@ -81,6 +87,7 @@ public static class RecordInputTracker
     // Consume them before establishing this run's capture boundary.
     EventSource.ConsumeDroppedEvents();
     (EventSource as INativeInputCaptureHealth)?.ConsumeCaptureFailure();
+    (EventSource as INativeInputLateEvents)?.TryTakeLateEvents(out _);
 
     lock (StateLock)
     {
@@ -163,6 +170,7 @@ public static class RecordInputTracker
       _maxQueueDepth = 0;
       _sourceDiagnostics = default;
       _captureWindowStartTicks = 0;
+      _lateEventLogs = 0;
     }
   }
 
@@ -544,7 +552,10 @@ public static class RecordInputTracker
     {
       string failure = (EventSource as INativeInputCaptureHealth)?.ConsumeCaptureFailure();
       if (failure != null)
+      {
         MarkCaptureFailure(failure);
+        LogLateEvents();
+      }
       long dropped = EventSource.ConsumeDroppedEvents();
       if (dropped > 0)
       {
@@ -561,6 +572,42 @@ public static class RecordInputTracker
       MarkCaptureFailure(ReplayUnavailableReasons.InputReadFailed);
       Main.Instance?.Log("[Recording/Input] Could not inspect capture health: " + exception.Message);
     }
+  }
+
+  // Which events came late and by how much: the log is the only place that tells why a run was
+  // marked input_event_delayed.
+  private static void LogLateEvents()
+  {
+    if (!(EventSource is INativeInputLateEvents source) || !source.TryTakeLateEvents(out NativeInputLateEvents late))
+      return;
+    if (Interlocked.Increment(ref _lateEventLogs) > MaxLateEventLogs)
+      return;
+    Main.Instance?.Log(DescribeLateEvents(late, Interlocked.Read(ref _captureStartTicks)));
+  }
+
+  internal static string DescribeLateEvents(NativeInputLateEvents late, long captureStartTicks)
+  {
+    var text = new StringBuilder("[Recording/Input] ")
+      .Append(late.Count)
+      .Append(late.Count == 1 ? " input event" : " input events")
+      .Append(" reached TUFReplay over 1 s late.");
+    if (late.First.DelayNs <= 0)
+      return text.ToString();
+    AppendLateEvent(text.Append(late.Count == 1 ? " " : " First: "), late.First, captureStartTicks);
+    if (late.Count > 1 && late.Slowest.DelayNs > late.First.DelayNs)
+      AppendLateEvent(text.Append(" Slowest: "), late.Slowest, captureStartTicks);
+    return text.ToString();
+  }
+
+  private static void AppendLateEvent(StringBuilder text, NativeInputLateEvent late, long captureStartTicks)
+  {
+    double atSeconds = (late.CaptureTicks - captureStartTicks) / (double)Stopwatch.Frequency;
+    text.Append(late.Name)
+      .Append(" at ")
+      .Append(atSeconds.ToString("0.000", CultureInfo.InvariantCulture))
+      .Append(" s of the recording, ")
+      .Append((late.DelayNs / 1_000_000_000d).ToString("0.000", CultureInfo.InvariantCulture))
+      .Append(" s late.");
   }
 
   private static void MarkCaptureFailure(string reason)

@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using TUFReplay.Replay.Models;
 
 namespace TUFReplay.Activity.Migrations;
 
@@ -41,7 +42,34 @@ CREATE TABLE level_sessions (
   opened_at_utc TEXT NOT NULL,
   closed_at_utc TEXT
 );
-CREATE TABLE runs (
+"
+      + RunsTableSql("runs")
+      + @"CREATE TABLE replay_artifacts (
+  run_id TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+  engine_id TEXT NOT NULL,
+  format_version INTEGER NOT NULL,
+  input_count INTEGER NOT NULL,
+  hit_context_count INTEGER NOT NULL,
+  input_csv BLOB NOT NULL,
+  hit_context_csv BLOB NOT NULL,
+  metadata_json TEXT NOT NULL
+);
+CREATE INDEX idx_app_sessions_page ON app_sessions(started_at_utc DESC,id);
+CREATE INDEX idx_level_sessions_app ON level_sessions(app_session_id,opened_at_utc,id);
+CREATE INDEX idx_level_sessions_level ON level_sessions(level_id,opened_at_utc,id);
+CREATE INDEX idx_runs_level_index ON runs(level_session_id,run_index);
+CREATE INDEX idx_runs_start_tile ON runs(level_session_id,start_tile,run_index);
+PRAGMA application_id = 1414874706;
+PRAGMA user_version = 1;";
+    command.ExecuteNonQuery();
+  }
+
+  // The runs table as this build makes it. A rebuild makes it under another name first
+  // (EnsureRunReasons). Its CHECK allows every replay-unavailable reason the code can write.
+  private static string RunsTableSql(string name) =>
+    "CREATE TABLE "
+    + name
+    + @" (
   id TEXT PRIMARY KEY,
   level_session_id TEXT NOT NULL REFERENCES level_sessions(id),
   run_index INTEGER NOT NULL,
@@ -74,27 +102,11 @@ CREATE TABLE runs (
   replay_unavailable_reason TEXT,
   locked INTEGER NOT NULL DEFAULT 0,
   UNIQUE(level_session_id, run_index),
-  CHECK(replay_unavailable_reason IS NULL OR replay_unavailable_reason IN (
-    'legacy_engine','capture_incomplete','unsupported_engine','unsupported_format','payload_missing'
-  ))
+  CHECK(replay_unavailable_reason IS NULL OR replay_unavailable_reason IN ("
+    + ReasonList()
+    + @"))
 );
-CREATE TABLE replay_artifacts (
-  run_id TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
-  engine_id TEXT NOT NULL,
-  format_version INTEGER NOT NULL,
-  input_count INTEGER NOT NULL,
-  hit_context_count INTEGER NOT NULL,
-  input_csv BLOB NOT NULL,
-  hit_context_csv BLOB NOT NULL,
-  metadata_json TEXT NOT NULL
-);
-CREATE INDEX idx_app_sessions_page ON app_sessions(started_at_utc DESC,id);
-CREATE INDEX idx_level_sessions_app ON level_sessions(app_session_id,opened_at_utc,id);
-CREATE INDEX idx_level_sessions_level ON level_sessions(level_id,opened_at_utc,id);
-CREATE INDEX idx_runs_level_index ON runs(level_session_id,run_index);
-CREATE INDEX idx_runs_start_tile ON runs(level_session_id,start_tile,run_index);
-PRAGMA application_id = 1414874706;
-PRAGMA user_version = 1;";
-    command.ExecuteNonQuery();
-  }
+";
+
+  private static string ReasonList() => "'" + string.Join("','", ReplayUnavailableReasons.All) + "'";
 }
