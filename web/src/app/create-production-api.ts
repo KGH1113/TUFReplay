@@ -22,6 +22,7 @@ export function getProductionApi(): Promise<AppApi> {
     const clients = createLazyAppChannels();
     apiPromise = Promise.resolve({
       events: createAppEvents(clients),
+      connection: { check: () => clients.session?.checkConnection?.() },
       health: createHealthApi(clients),
       activity: createActivityApi(clients, createLocalTextDownloads()),
       run: createRunApi(clients),

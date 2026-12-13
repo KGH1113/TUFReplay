@@ -30,7 +30,7 @@ SOFTWARE.
 
 ## Calibration song
 
-`TUFReplay/Assets/calibration/calibration.ogg` is the TUF Helper main theme. It is not covered by TUFReplay's MIT License.
+`src/TUFReplay/Assets/calibration/calibration.ogg` is the TUF Helper main theme. It is not covered by TUFReplay's MIT License.
 
 ## MapleStory Typeface
 

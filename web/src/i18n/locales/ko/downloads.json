@@ -12,7 +12,7 @@
   "description": {
     "center": "카메라 녹화와 렌더링에 필요한 구성 요소를 설치해요.",
     "renderer": "녹화한 플레이를 영상으로 만들어 주는 모드예요.",
-    "ffmpeg": "TUFReplay가 Windows에서 카메라를 녹화할 때 사용하는 도구예요."
+    "ffmpeg": "TUFReplay가 Windows와 Linux에서 카메라를 녹화할 때 사용하는 도구예요."
   },
   "consent": {
     "renderer": "동의하면 TUFReplay가 GitHub의 공식 OrbitRender 배포 파일을 받아 게임의 Mods 폴더에 설치해요. Renderer는 별도의 GPL 라이선스를 따르는 확장 모드예요.",
@@ -101,7 +101,7 @@
     "title": "FFmpeg 설치",
     "ready": "사용할 준비가 됐어요",
     "restartHelp": "게임을 완전히 종료한 뒤 다시 열면 사용할 수 있어요.",
-    "readyHelp": "Windows 카메라 녹화에 사용할 준비가 됐어요. 게임을 다시 켤 필요는 없어요. 영상 렌더링은 OrbitRender에서 별도로 준비해 주세요.",
+    "readyHelp": "Windows와 Linux에서 카메라를 녹화할 준비가 됐어요. 게임을 다시 켤 필요는 없어요. 영상 렌더링은 OrbitRender에서 별도로 준비해 주세요.",
     "source": "배포처: {{source}}",
     "backgroundHelp": "다른 작업을 해도 괜찮아요. 이 창을 닫아도 설치는 계속돼요.",
     "installInfo": "설치 정보와 라이선스",

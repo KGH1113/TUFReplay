@@ -24,6 +24,8 @@ fi
 if command -v zig >/dev/null 2>&1; then
   run_task "Build Windows native library" "$TASKS_DIR/build/windows-native.sh"
   run_task "Validate Windows native library" "$TASKS_DIR/validate/windows-native-artifact.sh"
+  run_task "Build Linux native library" "$TASKS_DIR/build/linux-native.sh"
+  run_task "Validate Linux native library" "$TASKS_DIR/validate/linux-native-artifact.sh"
 else
   log_skip "Build Windows native library (install zig to build it)"
 fi

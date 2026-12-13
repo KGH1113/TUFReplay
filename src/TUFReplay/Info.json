@@ -1,0 +1,10 @@
+{
+  "Id": "TUFReplay",
+  "DisplayName": "TUFReplay",
+  "Author": "impl",
+  "Version": "1.4.0",
+  "BuildFlavor": "standard",
+  "AssemblyName": "TUFReplay.SdkLauncher.dll",
+  "EntryMethod": "TUFReplay.Bootstrap.Bootstrap.Load",
+  "HomePage": "https://tufreplay.impl1113.dev"
+}

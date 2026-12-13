@@ -19,7 +19,7 @@ if [ -e "$TUFREPLAY_PACKAGE_STAGE" ]; then
 fi
 mkdir -p "$TUFREPLAY_PACKAGE_STAGE"
 
-version="$(tufreplay_resolve_build_version "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Info.json")"
+version="$(tufreplay_resolve_build_version "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json")"
 runtime="$TUFREPLAY_PACKAGE_STAGE/Runtime/versions/$version"
 
 copy_launcher_payload "$TUFREPLAY_PACKAGE_STAGE"
@@ -27,6 +27,8 @@ copy_runtime_core "$runtime"
 copy_windows_sqlite "$runtime"
 copy_windows_native "$runtime" required
 "$TASK_DIR/../validate/windows-native-artifact.sh" "$runtime/TUFReplayNative.dll"
+copy_linux_native "$runtime" required
+"$TASK_DIR/../validate/linux-native-artifact.sh" "$runtime/libTUFReplayCamera.so"
 copy_assets "$runtime" required
 copy_mac_helper "$runtime" required
 copy_mac_native_input "$runtime" required
@@ -34,11 +36,11 @@ copy_mac_native_input "$runtime" required
 copy_runtime_dependencies "$runtime" required
 
 tufreplay_write_build_info \
-  "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Info.json" \
+  "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json" \
   "$TUFREPLAY_PACKAGE_STAGE/Info.json" \
   "$version" launcher
 tufreplay_write_build_info \
-  "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Info.json" \
+  "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json" \
   "$runtime/Info.json" \
   "$version"
 

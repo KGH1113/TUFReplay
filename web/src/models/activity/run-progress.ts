@@ -1,4 +1,5 @@
 import type { ActivityRun } from "@/models/activity/activity-model";
+import { playedSlowerThanLevel } from "@/models/activity/run-speed";
 
 export type RunOutcome = "clear" | "finished" | "failed" | "quit" | "unknown";
 
@@ -26,16 +27,27 @@ export function runEndPercent(run: ProgressRun) {
 }
 
 /**
- * A clear is a full run from tile zero. A No-Fail run counts too when nothing in it would have
- * ended a normal run (no Miss, no Overload). Reaching the end any other way is "finished", so
- * players can tell practice from a submittable clear.
+ * A clear is a full run from tile zero at the level's own speed or faster. A No-Fail run counts
+ * too when nothing in it would have ended a normal run (no Miss, no Overload). Reaching the end
+ * any other way, like a slowed-down run, is "finished", so players can tell practice from a
+ * submittable clear.
  */
 export function runOutcome(
-  run: Pick<ActivityRun, "result" | "startTile" | "noFailMode" | "judgmentCounts">,
+  run: Pick<
+    ActivityRun,
+    | "result"
+    | "startTile"
+    | "noFailMode"
+    | "judgmentCounts"
+    | "effectivePitch"
+    | "levelPitchPercent"
+  >,
 ): RunOutcome {
   const result = run.result.toLowerCase();
   if (result === "cleared" || result === "completed")
-    return run.startTile === 0 && survivedWithoutNoFail(run) ? "clear" : "finished";
+    return run.startTile === 0 && survivedWithoutNoFail(run) && !playedSlowerThanLevel(run)
+      ? "clear"
+      : "finished";
   if (result === "failed") return "failed";
   if (result === "aborted") return "quit";
   return "unknown";

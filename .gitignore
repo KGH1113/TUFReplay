@@ -21,9 +21,9 @@ web/.env
 .DS_Store
 
 # Xcode local state and build products
-TUFReplay.MicrophoneCapture.Mac/**/xcuserdata/
-TUFReplay.MicrophoneCapture.Mac/**/*.xcuserstate
-TUFReplay.MicrophoneCapture.Mac/DerivedData/
+native/mac-helper/**/xcuserdata/
+native/mac-helper/**/*.xcuserstate
+native/mac-helper/DerivedData/
 
 # Verified bundled IPC binaries are source dependencies.
 !vendor/adofai-ipc-runtime/*.dll

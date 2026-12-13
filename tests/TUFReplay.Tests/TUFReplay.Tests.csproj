@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AdofaiIpcBundle Condition="'$(AdofaiIpcBundle)' == ''"
+      >$(MSBuildThisFileDirectory)../../vendor/adofai-ipc-runtime</AdofaiIpcBundle>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="AdofaiIpc.Contracts">
+      <HintPath>$(AdofaiIpcBundle)/AdofaiIpc.Contracts.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="AdofaiIpc.Loader">
+      <HintPath>$(AdofaiIpcBundle)/AdofaiIpc.Loader.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="TUFReplay">
+      <HintPath>$(TUFReplayDll)</HintPath>
+    </Reference>
+    <Reference Include="TUFReplay.SdkLauncher">
+      <HintPath>$(TUFReplayBootstrapDll)</HintPath>
+    </Reference>
+    <Reference Include="TUFReplay.UpdateEngine">
+      <HintPath>$(TUFReplayUpdateEngineDll)</HintPath>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(AdofaiManaged)/Newtonsoft.Json.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(AdofaiManaged)/UnityEngine.CoreModule.dll</HintPath>
+    </Reference>
+    <!-- Canvas: ReplayApi providers hand render canvases to TUFReplay. -->
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>$(AdofaiManaged)/UnityEngine.UIModule.dll</HintPath>
+    </Reference>
+    <PackageReference Include="SQLitePCLRaw.provider.dynamic_cdecl" Version="2.1.12" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="8.0.*" />
+  </ItemGroup>
+</Project>

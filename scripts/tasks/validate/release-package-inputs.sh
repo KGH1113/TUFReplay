@@ -18,14 +18,14 @@ source "$TASK_DIR/../../lib/ipc-bundle.sh"
 require_command zip
 require_command shasum
 require_command python3
-tufreplay_resolve_build_version "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Info.json" >/dev/null
+tufreplay_resolve_build_version "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json" >/dev/null
 require_file "$DOTNET_EXE"
 require_dir "$ADOFAI_MANAGED"
 require_file "$UNITY_MOD_MANAGER_DLL"
 verify_ipc_bundle
 
-require_file "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Assets/calibration/level.adofai"
-require_file "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Assets/calibration/calibration.ogg"
-require_file "$TUFREPLAY_PROJECT_ROOT/TUFReplay/Assets/fonts/MAPLESTORY_OTF_BOLD.OTF"
+require_file "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Assets/calibration/level.adofai"
+require_file "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Assets/calibration/calibration.ogg"
+require_file "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Assets/fonts/MAPLESTORY_OTF_BOLD.OTF"
 
 sourcegear_sqlite3_version >/dev/null

@@ -283,6 +283,7 @@ export function useActivityPageViewModel() {
     },
     actions: {
       retry: activity.retry,
+      reconnect: activity.reconnect,
       selectLevel,
       selectMarker,
       toggleRun,

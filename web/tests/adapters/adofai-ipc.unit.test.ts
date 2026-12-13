@@ -50,4 +50,28 @@ describe("typed ADOFAI recorder adapter", () => {
     await channels.recorder.whenReady();
     expect(attempts).toBe(2);
   });
+  test("checking the connection starts the first attempt, then asks the live session", async () => {
+    let attempts = 0;
+    let checks = 0;
+    const channels = createLazyAppChannels(async () => {
+      attempts++;
+      return {
+        ...scriptedChannels(() => ({})),
+        session: {
+          state: "connected",
+          onState: () => () => {},
+          checkConnection: () => {
+            checks++;
+          },
+        },
+      };
+    });
+    channels.session?.checkConnection?.();
+    await channels.recorder.whenReady();
+    expect(attempts).toBe(1);
+    expect(checks).toBe(0);
+    channels.session?.checkConnection?.();
+    expect(attempts).toBe(1);
+    expect(checks).toBe(1);
+  });
 });

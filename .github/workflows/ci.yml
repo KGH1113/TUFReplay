@@ -28,7 +28,7 @@ jobs:
         run: dotnet tool restore
 
       - name: Check C# formatting
-        run: dotnet csharpier check TUFReplay TUFReplay.Tests
+        run: dotnet csharpier check src/TUFReplay tests/TUFReplay.Tests
 
       - name: Setup zig
         env:
@@ -43,6 +43,9 @@ jobs:
 
       - name: Build Windows native library
         run: ./scripts/run.sh windows-native
+
+      - name: Build Linux native library
+        run: ./scripts/run.sh linux-native
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2

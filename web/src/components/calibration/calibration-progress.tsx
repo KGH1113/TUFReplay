@@ -2,6 +2,7 @@ import { Loading03Icon, RefreshIcon, Tick02Icon, WaveSquareIcon } from "@hugeico
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useTranslation } from "react-i18next";
 import {
+  clampMicrophoneOffset,
   formatMicrophoneOffset,
   MAX_MICROPHONE_OFFSET_MS,
   MIN_MICROPHONE_OFFSET_MS,
@@ -10,6 +11,7 @@ import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/button";
 import { DialogTitle } from "@/shared/ui/dialog";
 import { Slider } from "@/shared/ui/slider";
+import { TypedSliderValue } from "@/shared/ui/typed-number";
 import type { MicrophoneOffsetCalibrationPhase } from "@/state/calibration/microphone-offset-reducer";
 
 export function TimingSettingsPanel({
@@ -121,9 +123,13 @@ function TimingRangeControl({
             <span id={labelId} className="text-sm font-medium">
               {label}
             </span>
-            <output aria-hidden="true" className="shrink-0 text-sm font-semibold tabular-nums">
-              {valueText}
-            </output>
+            <TypedSliderValue
+              text={valueText}
+              value={value}
+              label={label}
+              className="shrink-0 text-sm font-semibold tabular-nums"
+              onCommit={(typed) => onChange(clampMicrophoneOffset(typed))}
+            />
           </div>
           <p id={descriptionId} className="mt-0.5 text-xs text-muted-foreground">
             {description}

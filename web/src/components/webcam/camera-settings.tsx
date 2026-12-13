@@ -3,6 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { WebcamSettingsPatch, WebcamState } from "@/models/webcam/webcam-model";
+import { settleTypedNumber } from "@/shared/lib/typed-number";
 import { Button } from "@/shared/ui/button";
 import {
   Select,
@@ -14,6 +15,7 @@ import {
 } from "@/shared/ui/select";
 import { Slider } from "@/shared/ui/slider";
 import { Switch } from "@/shared/ui/switch";
+import { TypedSliderValue } from "@/shared/ui/typed-number";
 import { CameraCropEditor } from "./camera-crop-editor";
 import { CameraSettingHelp } from "./camera-setting-help";
 
@@ -180,6 +182,7 @@ export function CameraSettings({
           max={31}
           step={1}
           format={(count) => (count === 31 ? t("forever") : t("days", { count }))}
+          editValue={(count) => (count === 31 ? "" : String(count))}
           endLabels={[t("days", { count: 1 }), t("forever")]}
           disabled={captureDisabled}
           onCommit={(value) => onUpdate({ retentionDays: value === 31 ? 0 : value })}
@@ -294,6 +297,7 @@ function SettingSlider({
   description,
   value,
   format,
+  editValue,
   min,
   max,
   step,
@@ -305,6 +309,8 @@ function SettingSlider({
   description?: string;
   value: number;
   format: (value: number) => string;
+  /** What to type over when the value is shown as a word, such as "" for "Keep forever". */
+  editValue?: (value: number) => string;
   min: number;
   max: number;
   step: number;
@@ -325,9 +331,19 @@ function SettingSlider({
           <span className="font-medium">{label}</span>
           {description ? <CameraSettingHelp label={label}>{description}</CameraSettingHelp> : null}
         </div>
-        <span className="font-mono text-xs tabular-nums text-muted-foreground">
-          {format(draft)}
-        </span>
+        <TypedSliderValue
+          text={format(draft)}
+          value={draft}
+          editValue={editValue?.(draft)}
+          label={label}
+          disabled={disabled}
+          className="font-mono text-xs tabular-nums text-muted-foreground"
+          onCommit={(typed) => {
+            const next = settleTypedNumber(typed, min, max, step);
+            setDraft(next);
+            onCommit(next);
+          }}
+        />
       </div>
       <Slider
         aria-label={label}

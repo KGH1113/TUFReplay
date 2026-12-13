@@ -8,7 +8,7 @@
     "runtimeDependency": "2.2.0"
   },
   "csharp": {
-    "output": "TUFReplay/Shared/Ipc/Generated",
+    "output": "src/TUFReplay/Shared/Ipc/Generated",
     "namespace": "TUFReplay.Shared.Ipc.Generated"
   }
 }

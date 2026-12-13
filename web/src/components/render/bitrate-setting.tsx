@@ -10,17 +10,11 @@ import {
   bitrateForMegabytesPerMinute,
   bitrateRangeKbps,
   megabytesPerMinute,
-  readTypedNumber,
   settleBitrate,
 } from "@/models/render/render-choices";
 import { Button } from "@/shared/ui/button";
-import { Input } from "@/shared/ui/input";
 import { Slider } from "@/shared/ui/slider";
-
-/** True for a typed number, where Esc only puts the value back and the dialog stays open. */
-export function isTypedNumber(target: EventTarget | null) {
-  return target instanceof HTMLElement && target.dataset.typedNumber !== undefined;
-}
+import { TypedNumber } from "@/shared/ui/typed-number";
 
 // Splits "1분에 {{size}}MB" around the number, so the number can be a field.
 const numberMark = "\u0000";
@@ -112,49 +106,5 @@ export function BitrateSetting({
         {after}
       </span>
     </SettingRow>
-  );
-}
-
-/** A number that reads as text and can be typed over. Enter or leaving keeps it; Esc puts it back. */
-function TypedNumber({
-  value,
-  label,
-  onCommit,
-}: {
-  value: string;
-  label: string;
-  onCommit: (value: number) => void;
-}) {
-  const [typing, setTyping] = useState<string | null>(null);
-  const puttingBack = useRef(false);
-  const text = typing ?? value;
-  return (
-    <Input
-      type="text"
-      inputMode="decimal"
-      aria-label={label}
-      data-typed-number=""
-      value={text}
-      style={{ width: `calc(${Math.max(text.length, 1)}ch + 0.625rem)` }}
-      className="inline-block h-6 min-w-0 rounded-md border-transparent bg-transparent px-1 py-0 text-right align-baseline text-xs text-foreground tabular-nums shadow-none hover:bg-muted focus-visible:border-ring focus-visible:bg-background focus-visible:ring-2 md:text-xs"
-      onFocus={(event) => {
-        puttingBack.current = false;
-        setTyping(value);
-        event.currentTarget.select();
-      }}
-      onChange={(event) => setTyping(event.target.value)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
-        if (event.key === "Escape") {
-          puttingBack.current = true;
-          event.currentTarget.blur();
-        }
-      }}
-      onBlur={() => {
-        const typed = typing === null ? null : readTypedNumber(typing);
-        if (!puttingBack.current && typed !== null) onCommit(typed);
-        setTyping(null);
-      }}
-    />
   );
 }

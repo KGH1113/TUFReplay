@@ -4,7 +4,6 @@ import {
   describeFolder,
   megabytesPerMinute,
   qualityOf,
-  readTypedNumber,
   settleBitrate,
   smoothnessChoices,
   withQuality,
@@ -67,15 +66,6 @@ describe("render choices", () => {
     expect(settleBitrate(18_499, 1_000)).toBe(18_000);
     expect(settleBitrate(500, 1)).toBe(1_000);
     expect(settleBitrate(250_000, 1)).toBe(200_000);
-  });
-
-  test("reads numbers as people type them", () => {
-    expect(readTypedNumber("18,500")).toBe(18_500);
-    expect(readTypedNumber(" 2 500 ")).toBe(2_500);
-    expect(readTypedNumber("12.5")).toBe(12.5);
-    expect(readTypedNumber("")).toBeNull();
-    expect(readTypedNumber("abc")).toBeNull();
-    expect(readTypedNumber("-5")).toBeNull();
   });
 
   test("shows a folder by its own name", () => {

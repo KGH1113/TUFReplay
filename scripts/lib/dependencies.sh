@@ -15,7 +15,7 @@ sourcegear_sqlite3_version() {
   local version="${SOURCEGEAR_SQLITE3_VERSION:-}"
 
   if [ -z "$version" ]; then
-    version="$(sed -n 's/.*PackageReference Include="SourceGear\.sqlite3" Version="\([^"]*\)".*/\1/p' "$TUFREPLAY_PROJECT_ROOT/TUFReplay/TUFReplay.csproj" | head -n 1)"
+    version="$(sed -n 's/.*PackageReference Include="SourceGear\.sqlite3" Version="\([^"]*\)".*/\1/p' "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/TUFReplay.csproj" | head -n 1)"
   fi
 
   [ -n "$version" ] || fail "Missing SourceGear.sqlite3 PackageReference version in TUFReplay.csproj"
