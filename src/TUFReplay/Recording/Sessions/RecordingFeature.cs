@@ -73,7 +73,6 @@ public partial class RecordingFeature
     if (_calibrationRun)
       return;
     RequestEndSave(hitInProgress);
-    Main.Instance.Log("[Recording] Clear reached; input and microphone capture continue until editor return.");
   }
 
   public void OnHitPostfixCompleted()
@@ -97,7 +96,6 @@ public partial class RecordingFeature
     EndMicrophoneRun(recording =>
       UnityMainThread.Post(() => FeatureRegistry.MicrophoneCalibration?.OnRunCleared(calibrationRun, recording))
     );
-    Main.Instance.Log("[Recording] Calibration clear captured without activity persistence.");
   }
 
   public void OnRunFailed(bool hitInProgress)
@@ -117,7 +115,6 @@ public partial class RecordingFeature
           FeatureRegistry.MicrophoneCalibration?.OnRunDiscarded(recording, "Calibration failed. Try again.")
         )
       );
-      Main.Instance.Log("[Recording] Calibration attempt failed; waiting for retry.");
       return;
     }
 
@@ -129,9 +126,6 @@ public partial class RecordingFeature
     ObserveWebcamFailure();
     ObserveMicrophoneFailure();
     RequestEndSave(hitInProgress);
-    Main.Instance.Log(
-      "[Recording] Run failed; input, camera and microphone capture continue until editor return or retry."
-    );
   }
 
   // Saves a failed run with what it recorded on the fail screen, then ends its camera and
@@ -197,13 +191,6 @@ public partial class RecordingFeature
         EndMicrophoneRun(recording => FeatureRegistry.MicrophoneRecording?.Discard(recording));
     }
     StopSession();
-
-    if (_clearReached && !_failed && Session.HasRecordableData)
-    {
-      Main.Instance.Log(
-        "[Recording] Clear data captured. inputs=" + Session.InputCount + ", hitContexts=" + Session.HitContextCount
-      );
-    }
   }
 
   public void OnEditorReturnCompleted()
@@ -250,7 +237,6 @@ public partial class RecordingFeature
     if (ReplaySessionService.HasActiveContext)
     {
       StopSession();
-      Main.Instance.Log("[Recording] Skipped replay playback run.");
       return;
     }
 
@@ -269,11 +255,10 @@ public partial class RecordingFeature
       RecordingPatches.ResetHitContextState();
       CaptureGameplayHash();
       Session.Start(null, true, _gameplayHashes);
-      Main.Instance.Log("[Recording] Calibration level opened in transient recording mode.");
       return;
     }
 
-    PrepareCurrentLevelRecording("Custom level opened");
+    PrepareCurrentLevelRecording();
   }
 
   public void OnReplayEndedInPlayMode()
@@ -285,10 +270,10 @@ public partial class RecordingFeature
     if (FeatureRegistry.MicrophoneCalibration?.IsCalibrationLevel() == true)
       return;
 
-    PrepareCurrentLevelRecording("Replay ended; recording rearmed for the next run");
+    PrepareCurrentLevelRecording();
   }
 
-  private void PrepareCurrentLevelRecording(string logMessage)
+  private void PrepareCurrentLevelRecording()
   {
     _calibrationRun = false;
 
@@ -322,7 +307,6 @@ public partial class RecordingFeature
       FeatureRegistry.MicrophoneRecording?.ArmForLevel();
       FeatureRegistry.WebcamRecording?.ArmForLevel();
     }
-    Main.Instance.Log("[Recording] " + logMessage + ". tufLevelId=" + (tufLevelId?.ToString() ?? "null"));
   }
 
   public bool PrepareRunForInputCapture()
@@ -343,7 +327,6 @@ public partial class RecordingFeature
     RecordingPatches.ResetHitContextState();
     Session.Start(tufLevelId, _calibrationRun || Settings == null || Settings.AutoRecord, _gameplayHashes);
 
-    Main.Instance.Log("[Recording] Prepared retry run. tufLevelId=" + (tufLevelId?.ToString() ?? "null"));
     return Session.IsRecording;
   }
 

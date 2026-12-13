@@ -52,7 +52,12 @@ public sealed class ReplayHitContextPlayer
     _nextIndex = 0;
   }
 
-  public int ResetTo(scrController controller, bool skipPassedAngles)
+  // Every hit from the planet's floor on is still to play. A seek puts the planet on the floor the
+  // song position gives by the floors' entry times; a hit there that was early, and so already done
+  // by that position, plays at once instead of being passed over. Passed over, it left the planet
+  // circling that floor for good, waiting for the next floor's hit. ADOFAI moves its hit clock by
+  // the floor's length, so playing it a moment late shifts no later hit.
+  public int ResetTo(scrController controller)
   {
     _nextIndex = 0;
 
@@ -63,12 +68,8 @@ public sealed class ReplayHitContextPlayer
 
     int floor = controller.currFloor.seqID;
     int freeRoamSection = controller.curFreeRoamSection;
-    float angle = skipPassedAngles ? GetCurrentAngle(controller) : float.NegativeInfinity;
 
-    while (
-      _nextIndex < _contexts.Count
-      && IsBeforePlaybackPosition(_contexts[_nextIndex], floor, freeRoamSection, angle, skipPassedAngles)
-    )
+    while (_nextIndex < _contexts.Count && IsBeforePlaybackPosition(_contexts[_nextIndex], floor, freeRoamSection))
     {
       _nextIndex++;
     }
@@ -76,9 +77,9 @@ public sealed class ReplayHitContextPlayer
     return _nextIndex;
   }
 
-  public int ResetToAndRebuildJudgments(scrController controller, bool skipPassedAngles)
+  public int ResetToAndRebuildJudgments(scrController controller)
   {
-    int nextIndex = ResetTo(controller, skipPassedAngles);
+    int nextIndex = ResetTo(controller);
     RebuildJudgments(controller, nextIndex);
     return nextIndex;
   }
@@ -251,10 +252,14 @@ public sealed class ReplayHitContextPlayer
 
       controller.noFailInfiniteMargin = hit.NoFailHit;
 
-      player.planetarySystem.chosenPlanet.SetTargetExitAngle(hit.TargetExitAngle);
+      double turns = ReplayHitAngles.TurnsBetween(
+        player.planetarySystem.chosenPlanet.targetExitAngle,
+        hit.TargetExitAngle
+      );
+      player.planetarySystem.chosenPlanet.SetTargetExitAngle(hit.TargetExitAngle + turns);
       player.midspinInfiniteMargin = hit.MidspinInfiniteMargin;
       player.failBar.overloadCounter = hit.OverloadCounter;
-      player.planetarySystem.chosenPlanet.angle = hit.CachedAngle;
+      player.planetarySystem.chosenPlanet.angle = hit.CachedAngle + turns;
       RDC.auto = hit.RDCAuto;
 
       player.responsive = true;
@@ -406,25 +411,8 @@ public sealed class ReplayHitContextPlayer
     return floorComparison != 0 ? floorComparison : currentFreeRoamSection.CompareTo(expectedFreeRoamSection);
   }
 
-  private static bool IsBeforePlaybackPosition(
-    ReplayHitContext context,
-    int floor,
-    int freeRoamSection,
-    float angle,
-    bool compareAngle
-  )
-  {
-    if (context.CurrentFloorID < floor)
-      return true;
-    if (context.CurrentFloorID > floor)
-      return false;
-    if (context.CurFreeRoamSection < freeRoamSection)
-      return true;
-    if (context.CurFreeRoamSection > freeRoamSection)
-      return false;
-
-    return compareAngle && context.CurrAngle <= angle;
-  }
+  internal static bool IsBeforePlaybackPosition(ReplayHitContext context, int floor, int freeRoamSection) =>
+    context.CurrentFloorID < floor || (context.CurrentFloorID == floor && context.CurFreeRoamSection < freeRoamSection);
 }
 
 public readonly struct HitContextTickResult

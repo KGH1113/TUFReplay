@@ -78,6 +78,8 @@ internal static class ReplayNativeInputSuite
     TestReplayPumpTimingAndBatching();
     TestReplayPumpFocusAndReleaseAll();
     TestReplayPumpPauseSuspendsAndResumes();
+    TestReplayPumpSeekReleasesEveryRecordedKey();
+    TestMacOsSyntheticModifierFlags();
     TestReplayPumpClockJumpPreservesBacklog();
     TestReplayPumpCatchUpYieldBoundary();
     TestReplayPumpPartialEmissionRetry();
@@ -584,9 +586,10 @@ internal static class ReplayNativeInputSuite
     };
 
     Assert(
-      ReplaySessionService.TimelineDurationTimeUs(cleared) == 8_000_000L,
-      "Cleared timeline did not stop at wonTimeUs."
+      ReplaySessionService.TimelineDurationTimeUs(cleared) == 12_000_000L,
+      "Cleared timeline did not go on through the clear screen to terminalTimeUs."
     );
+    Assert(ReplaySessionService.TimelineRunEndTimeUs(cleared) == 8_000_000L, "Cleared run did not end at wonTimeUs.");
     Assert(
       ReplaySessionService.TimelineDurationTimeUs(failed) == 12_000_000L,
       "Failed timeline did not use terminalTimeUs."
@@ -1375,6 +1378,101 @@ internal static class ReplayNativeInputSuite
     Assert(batches[2].Length == 1 && batches[2][0].Down, "Resume did not restore key-down.");
   }
 
+  // A seek or pause releases every key the recording uses, held or not, as the replay's own
+  // (synthetic) events; mouse buttons are left alone, and focus loss releases only held keys.
+  private static void TestReplayPumpSeekReleasesEveryRecordedKey()
+  {
+    var emitter = new SweepingEmitter(mouseButton: 99);
+    var scheduler = new ReplayInputScheduler(
+      new List<RecordedInput>
+      {
+        Input(0, 40, true),
+        Input(10_000, 40, false),
+        Input(20_000, 41, true),
+        Input(30_000, 41, false),
+        Input(40_000, 99, true),
+        Input(50_000, 99, false),
+        Input(60_000, 42, true),
+        Input(2_000_000, 42, false),
+      }
+    );
+    using var pump = new ReplayNativeInputPump(scheduler, emitter);
+
+    pump.ResetTo(100_000, 1d, true);
+    Assert(emitter.WaitForBatchCount(2), "Seeking did not release the recorded keys and restore the held one.");
+    pump.SuspendAt(100_000);
+    Assert(emitter.WaitForBatchCount(4), "Pausing did not release every other key and then the held key.");
+    pump.ResetTo(100_000, 1d, true);
+    Assert(emitter.WaitForBatchCount(6), "Resuming did not sweep before restoring the held key.");
+    pump.Synchronize(100_000, 1d, false);
+    Assert(emitter.WaitForBatchCount(7), "Focus loss did not release the held key.");
+    Thread.Sleep(30);
+
+    List<NativeInputEmission[]> batches = emitter.Snapshot();
+    Assert(batches.Count == 7, "Focus loss released keys the replay does not hold.");
+    Assert(
+      batches[0].Length == 3 && batches[0].All(e => !e.Down && e.Synthetic) && !batches[0].Any(e => e.Key == 99),
+      "The seek's sweep was not three synthetic key-ups without the mouse button."
+    );
+    Assert(
+      batches[1].Length == 1 && batches[1][0].Key == 42 && batches[1][0].Down && batches[1][0].Synthetic,
+      "The key held at the target was not restored as a synthetic press."
+    );
+    Assert(
+      batches[2].Length == 2 && batches[2].All(e => !e.Down && e.Synthetic && (e.Key == 40 || e.Key == 41)),
+      "The pause's sweep did not release the keys that were not held."
+    );
+    Assert(
+      batches[3].Length == 1 && batches[3][0].Key == 42 && !batches[3][0].Down && batches[3][0].Synthetic,
+      "The pause did not release the held key once, after the sweep."
+    );
+    Assert(
+      batches[6].Length == 1 && batches[6][0].Key == 42 && !batches[6][0].Down,
+      "Focus loss released more than the held key."
+    );
+  }
+
+  // A release the replay makes itself carries the modifier state as it is, not the press's flags.
+  private static void TestMacOsSyntheticModifierFlags()
+  {
+    const ulong alternate = 0x00080000;
+    const ulong leftAlt = 0x20;
+    const ulong rightAlt = 0x40;
+    const ulong nonCoalesced = 0x100;
+    const int rightOption = 0x3D;
+    const int leftOption = 0x3A;
+
+    ulong pressed = MacOsNativeInputEmitter.SyntheticFlags(nonCoalesced, rightOption, true);
+    Assert(pressed == (nonCoalesced | alternate | rightAlt), "Pressing Right Option did not set its flags.");
+    ulong released = MacOsNativeInputEmitter.SyntheticFlags(pressed, rightOption, false);
+    Assert(released == nonCoalesced, "Releasing Right Option left Option down.");
+    ulong both = alternate | leftAlt | rightAlt;
+    Assert(
+      MacOsNativeInputEmitter.SyntheticFlags(both, rightOption, false) == (alternate | leftAlt),
+      "Releasing one Option cleared the other's."
+    );
+    Assert(
+      MacOsNativeInputEmitter.SyntheticFlags(both, leftOption, false) == (alternate | rightAlt),
+      "Releasing Left Option cleared Right Option's."
+    );
+    Assert(
+      MacOsNativeInputEmitter.SyntheticFlags(pressed, 0x31, false) == pressed,
+      "Releasing Space changed the modifier flags."
+    );
+    Assert(
+      MacOsNativeInputEmitter.SyntheticFlags(0x00010000, 0x39, false) == 0x00010000,
+      "A synthetic Caps Lock event changed the lock state."
+    );
+
+    // A lone up for a modifier that is not held flipped it on; the sweep leaves modifiers alone.
+    var emitter = new MacOsNativeInputEmitter();
+    Assert(emitter.CanReleaseUnheld(0x31), "The sweep skipped Space.");
+    Assert(!emitter.CanReleaseUnheld(rightOption), "The sweep releases Right Option while it is not held.");
+    Assert(!emitter.CanReleaseUnheld(0x3E), "The sweep releases Right Control while it is not held.");
+    Assert(!emitter.CanReleaseUnheld(0x39), "The sweep releases Caps Lock.");
+    Assert(!emitter.CanReleaseUnheld(MacOsNativeInputKey.MouseButtonBase), "The sweep releases a mouse button.");
+  }
+
   private static void TestReplayPumpClockJumpPreservesBacklog()
   {
     var emitter = new CapturingEmitter();
@@ -1535,6 +1633,26 @@ internal static class ReplayNativeInputSuite
       lock (_gate)
         return new List<NativeInputEmission[]>(_batches);
     }
+  }
+
+  // A CapturingEmitter whose key-ups are harmless for keys that are not down, but a mouse button.
+  private sealed class SweepingEmitter : INativeInputEmitter, INativeInputUnheldRelease
+  {
+    private readonly CapturingEmitter _capture = new CapturingEmitter();
+    private readonly int _mouseButton;
+
+    public SweepingEmitter(int mouseButton) => _mouseButton = mouseButton;
+
+    public bool IsSupported(int key) => _capture.IsSupported(key);
+
+    public bool CanReleaseUnheld(int key) => IsSupported(key) && key != _mouseButton;
+
+    public NativeInputEmitResult EmitBatch(NativeInputEmission[] emissions, int offset, int count) =>
+      _capture.EmitBatch(emissions, offset, count);
+
+    public bool WaitForBatchCount(int count) => _capture.WaitForBatchCount(count);
+
+    public List<NativeInputEmission[]> Snapshot() => _capture.Snapshot();
   }
 
   private sealed class PartialEmitter : INativeInputEmitter

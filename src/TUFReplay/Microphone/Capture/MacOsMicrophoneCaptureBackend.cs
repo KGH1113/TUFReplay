@@ -128,7 +128,6 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
       error = _armError;
       return false;
     }
-    Main.Instance?.Log("[Microphone] Arming macOS microphone.");
     error = null;
     return true;
   }
@@ -356,9 +355,8 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
       return;
     }
 
-    Main.Instance?.Log(
-      error == null ? "[Microphone] macOS microphone is armed." : "[Microphone] Arm failed. error=" + error
-    );
+    if (error != null)
+      Main.Instance?.Log("[Microphone] Arm failed. error=" + error);
   }
 
   private void CompletePermissionRequest()
@@ -376,13 +374,12 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
     }
 
     MicrophonePermissionStatus status = GetPermissionStatus();
-    Main.Instance?.Log(
-      status.State == MicrophonePermissionState.Authorized
-        ? "[Microphone] macOS microphone permission is ready."
-        : "[Microphone] macOS microphone permission request finished. state="
+    if (status.State != MicrophonePermissionState.Authorized)
+      Main.Instance?.Log(
+        "[Microphone] macOS microphone permission request finished. state="
           + status.State
           + (string.IsNullOrEmpty(status.Error) ? string.Empty : ", error=" + status.Error)
-    );
+      );
   }
 
   private void CompletePermissionRefresh()

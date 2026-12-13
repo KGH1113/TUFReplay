@@ -110,9 +110,9 @@ internal sealed class FfmpegCameraEncoder
     foreach (FfmpegCameraEncoder candidate in Candidates)
     {
       FfmpegCameraEncoderProbe result = await probe(executable, profile, candidate).ConfigureAwait(false);
-      log?.Invoke("Camera encoder " + candidate.Name + ": " + result.Diagnostic);
       if (result.Success)
         return candidate;
+      log?.Invoke("Camera encoder " + candidate.Name + " unavailable: " + result.Diagnostic);
     }
     throw new IOException(
       "Camera recording could not prepare a video encoder. Restart the game and retry FFmpeg installation in Downloads."

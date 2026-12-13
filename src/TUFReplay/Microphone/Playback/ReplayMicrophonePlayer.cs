@@ -52,14 +52,9 @@ public sealed class ReplayMicrophonePlayer : IReplayMicrophonePlayer
   private ReplayMicrophoneSchedule _schedule;
   private long _userLatencyUs;
   private float _gain;
-  private bool _scheduledLogged;
-  private bool _startedLogged;
   private bool _failureLogged;
-  private bool _diagnosticsLogged = true;
   private bool _failed;
   private bool _disposed;
-  private long _resyncCount;
-  private long _duplicateResetCount;
 
   internal ReplayMicrophonePlayer(
     StoredMicrophoneRecording recording,
@@ -125,29 +120,6 @@ public sealed class ReplayMicrophonePlayer : IReplayMicrophonePlayer
       );
       _driver = _gameObject.AddComponent<ReplayMicrophoneQueueDriver>();
       _driver.Player = this;
-
-      Main.Instance?.Log(
-        "[Replay/Microphone] Player ready. frames="
-          + wave.FrameCount
-          + ", sampleRate="
-          + wave.SampleRate
-          + ", outputSampleRate="
-          + outputSampleRate
-          + ", dspBufferFrames="
-          + dspBufferFrames
-          + ", chunkFrames="
-          + chunkFrames
-          + ", startLeadMs="
-          + (startLeadSeconds * 1000d).ToString("0.#")
-          + ", captureOffsetUs="
-          + recording.CaptureStartOffsetUs
-          + ", timelinePoints="
-          + (recording.Timeline?.Points?.Length ?? 0)
-          + ", audibleFromFrame="
-          + MicrophonePlaybackClock.AudibleFromFrame(recording, wave.SampleRate)
-          + ", volume="
-          + volume
-      );
     }
     catch
     {
@@ -169,7 +141,6 @@ public sealed class ReplayMicrophonePlayer : IReplayMicrophonePlayer
     {
       double now = AudioSettings.dspTime;
       double frame = FrameAtDsp(snapshot, now);
-      _diagnosticsLogged = false;
       if (!ReplayMicrophonePlaybackDecisions.ShouldPlay(snapshot.Paused, snapshot.MicrophoneAudible))
       {
         Unpublish();
@@ -178,10 +149,7 @@ public sealed class ReplayMicrophonePlayer : IReplayMicrophonePlayer
       }
 
       if (_schedule != null && Math.Abs(_schedule.FrameAt(now, _wave.SampleRate) - frame) <= _duplicateResetFrames)
-      {
-        _duplicateResetCount++;
         return;
-      }
       Publish(snapshot, now, frame);
     }
     catch (Exception exception)
@@ -222,10 +190,7 @@ public sealed class ReplayMicrophonePlayer : IReplayMicrophonePlayer
           _resyncThresholdFrames
         )
       )
-      {
-        _resyncCount++;
         Publish(snapshot, now, frame);
-      }
     }
     catch (Exception exception)
     {
@@ -267,15 +232,12 @@ public sealed class ReplayMicrophonePlayer : IReplayMicrophonePlayer
     if (_disposed)
       return;
     Unpublish();
-    LogDiagnostics();
-    ResetDiagnostics();
   }
 
   public void Dispose()
   {
     if (_disposed)
       return;
-    LogDiagnostics();
     _disposed = true;
     _schedule = null;
     try
@@ -319,7 +281,6 @@ public sealed class ReplayMicrophonePlayer : IReplayMicrophonePlayer
       return;
     }
     _queue.Pump(now);
-    LogStart(now);
   }
 
   private void DisposeVoices()
@@ -344,23 +305,7 @@ public sealed class ReplayMicrophonePlayer : IReplayMicrophonePlayer
     _renderer.Prime((long)Math.Floor(frame) + _startLeadFrames - _primeLeadFrames);
     _renderer.Publish(_schedule);
     _queue.Restart();
-    if (!_startedLogged)
-      _queue.WatchNextStart();
     PumpQueue(now);
-    _diagnosticsLogged = false;
-    if (_scheduledLogged)
-      return;
-    _scheduledLogged = true;
-    Main.Instance?.Log(
-      "[Replay/Microphone] Playback scheduled. replayTimeUs="
-        + snapshot.TimelineTimeUs
-        + ", frame="
-        + frame.ToString("0.#")
-        + ", inputOffsetUs="
-        + snapshot.GameInputOffsetUs
-        + ", gain="
-        + _gain
-    );
   }
 
   private void Unpublish()
@@ -370,17 +315,6 @@ public sealed class ReplayMicrophonePlayer : IReplayMicrophonePlayer
     _schedule = null;
     _renderer.Publish(null);
     _queue.Stop(AudioSettings.dspTime);
-  }
-
-  // How far the first chunk's position is from the audio clock once it plays.
-  private void LogStart(double now)
-  {
-    if (_startedLogged || !_queue.TryMeasureStart(now, out double errorSeconds))
-      return;
-    _startedLogged = true;
-    Main.Instance?.Log(
-      "[Replay/Microphone] Playback started. startErrorMs=" + (errorSeconds * 1000d).ToString("0.###")
-    );
   }
 
   private void SetLatency(int latencyMs)
@@ -418,40 +352,6 @@ public sealed class ReplayMicrophonePlayer : IReplayMicrophonePlayer
       _failureLogged = true;
       Main.Instance?.Log("[Replay/Microphone] Playback disabled. error=" + exception.Message);
     }
-    LogDiagnostics();
-  }
-
-  private void LogDiagnostics()
-  {
-    if (_diagnosticsLogged)
-      return;
-    _diagnosticsLogged = true;
-    ReplayMicrophoneRenderStats renderStats = _renderer.TakeStats();
-    ReplayMicrophoneQueueStats queueStats = _queue.TakeStats();
-    Main.Instance?.Log(
-      "[Replay/Microphone] Playback stats. chunks="
-        + queueStats.Chunks
-        + ", underruns="
-        + queueStats.Underruns
-        + ", lostVoices="
-        + queueStats.LostVoices
-        + ", missingMs="
-        + (renderStats.MissingFrames * 1000d / _wave.SampleRate).ToString("0.###")
-        + ", prefetchSeeks="
-        + renderStats.PrefetchSeeks
-        + ", resyncs="
-        + _resyncCount
-        + ", duplicateResets="
-        + _duplicateResetCount
-    );
-  }
-
-  private void ResetDiagnostics()
-  {
-    _resyncCount = 0L;
-    _duplicateResetCount = 0L;
-    _scheduledLogged = false;
-    _startedLogged = false;
   }
 
   private void DeletePlaybackFile()

@@ -22,6 +22,8 @@ internal sealed class NotificationContents : ComponentView
   internal TMP_Text Title { get; private set; }
   internal TMP_Text Message { get; private set; }
   internal TMP_Text ActionLabel { get; private set; }
+  internal TMP_Text Glyph { get; private set; }
+  internal UIRoundedPanelGraphic Badge { get; private set; }
   internal Image ProgressFill { get; private set; }
   internal Action Dismiss;
   internal Action InvokeAction;
@@ -33,9 +35,22 @@ internal sealed class NotificationContents : ComponentView
       View panel = Surface("Panel", new Color32(11, 15, 23, 242), new Color32(255, 255, 255, 32), 15, true);
       View shadow = Surface("AmbientShadow", new Color(0f, 0f, 0f, 0.24f), Color.clear, 16)
         .Padding(new Insets(-3, -3, -7, -3));
-      View badge = Surface("WarningBadge", new Color32(242, 184, 75, 36), new Color32(242, 184, 75, 85), 8)
+      View badge = new Part(
+        "WarningBadge",
+        rect => Badge = AddSurface(rect, new Color32(242, 184, 75, 36), new Color32(242, 184, 75, 85), 8, false)
+      )
         .Overlay(
-          Label("Glyph", 15, Warning, TextAlignmentOptions.Center, text => text.text = "!")
+          Label(
+              "Glyph",
+              15,
+              Warning,
+              TextAlignmentOptions.Center,
+              text =>
+              {
+                text.text = "!";
+                Glyph = text;
+              }
+            )
             .Padding(new Insets(-1, 0, 0, 0))
         )
         .Frame(26, 26)
@@ -117,6 +132,29 @@ internal sealed class NotificationContents : ComponentView
         .Overlay(action, Alignment.BottomTrailing)
         .Overlay(progress, Alignment.Bottom);
     }
+  }
+
+  // A warning shows a yellow "!" and a yellow countdown line; progress shows a green badge and
+  // fills the line with the progress.
+  internal void SetTone(bool progress)
+  {
+    Color tone = progress ? Accent : Warning;
+    if (Glyph != null)
+    {
+      Glyph.text = progress ? "i" : "!";
+      Glyph.color = tone;
+    }
+    if (Badge != null)
+    {
+      Badge.Configure(
+        new Color(tone.r, tone.g, tone.b, 36f / 255f),
+        new Color(tone.r, tone.g, tone.b, 85f / 255f),
+        1f,
+        8
+      );
+    }
+    if (ProgressFill != null)
+      ProgressFill.color = tone;
   }
 
   private static View Label(

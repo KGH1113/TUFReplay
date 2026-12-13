@@ -11,6 +11,7 @@ public class ReplayInputScheduler
   private readonly object _gate = new object();
   private readonly List<RecordedInput> _events;
   private readonly List<NativeInputKey> _initialHeldKeys;
+  private readonly List<NativeInputKey> _recordedKeys = new List<NativeInputKey>();
   private readonly List<NativeInputKey[]> _checkpoints = new List<NativeInputKey[]>();
   private readonly bool _timestampsOrdered;
   private readonly int _indexedCount;
@@ -20,7 +21,7 @@ public class ReplayInputScheduler
   public ReplayInputScheduler(List<RecordedInput> events)
   {
     _events = events ?? new List<RecordedInput>();
-    _initialHeldKeys = InferInitialHeldKeys(_events);
+    _initialHeldKeys = InferInitialHeldKeys(_events, _recordedKeys);
     _indexedCount = _events.Count;
     _timestampsOrdered = BuildCheckpoints();
     _nextIndex = 0;
@@ -28,6 +29,9 @@ public class ReplayInputScheduler
 
   public int Count => _events.Count;
   public int InitialHeldCount => _initialHeldKeys.Count;
+
+  // Every key the recording presses or releases, once each; fixed after construction.
+  internal IReadOnlyList<NativeInputKey> RecordedKeys => _recordedKeys;
   public int NextIndex
   {
     get
@@ -130,7 +134,10 @@ public class ReplayInputScheduler
       heldKeys.Remove(key);
   }
 
-  private static List<NativeInputKey> InferInitialHeldKeys(List<RecordedInput> events)
+  private static List<NativeInputKey> InferInitialHeldKeys(
+    List<RecordedInput> events,
+    List<NativeInputKey> recordedKeys
+  )
   {
     var initialHeldKeys = new List<NativeInputKey>();
     var seenKeys = new HashSet<NativeInputKey>();
@@ -144,6 +151,7 @@ public class ReplayInputScheduler
       var key = new NativeInputKey(input.Key, input.ExtendedKey, input.NativeCode, input.NativeFlags);
       if (!seenKeys.Add(key))
         continue;
+      recordedKeys.Add(key);
 
       // A key whose first recorded transition is up was already held when
       // the recording window opened. Preserve that implicit initial state

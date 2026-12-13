@@ -216,6 +216,9 @@ namespace TUFReplay.Unity.ReplayTimeline
       playhead.anchoredPosition = Vector2.zero;
     }
 
+    // Where the run ends on the rail, 0 to 1; 1 when nothing was recorded after it.
+    public void SetRunEnd(float value) => track.RunEnd = value;
+
     public void SetTime(double current, double total)
     {
       elapsed.Value = FormatTime(current);

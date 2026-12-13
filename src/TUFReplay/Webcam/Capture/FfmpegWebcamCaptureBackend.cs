@@ -63,18 +63,7 @@ internal sealed class FfmpegWebcamCaptureBackend : IWebcamCaptureBackend
         if (session.Error != null)
           throw new IOException(session.Error);
         _session = session;
-        Log("Camera capture mode: " + (mode?.ToString() ?? "device default"));
         double inputRate = session.InputFrameRate;
-        Log(
-          "Camera output: "
-            + session.SourceSize.Width
-            + "x"
-            + session.SourceSize.Height
-            + "; input_fps="
-            + inputRate.ToString("0.######", CultureInfo.InvariantCulture)
-            + "; target_fps="
-            + profile.FrameRate
-        );
         if (inputRate > 0 && inputRate < profile.FrameRate * 0.995)
         {
           CaptureWarning =
@@ -128,7 +117,6 @@ internal sealed class FfmpegWebcamCaptureBackend : IWebcamCaptureBackend
         encoderOverride ?? await FfmpegCameraEncoder.SelectAsync(_executable, session.RecordingProfile, Log);
       if (session.IsDisposed || session.Error != null)
         throw new OperationCanceledException();
-      Log("Camera encoder selected: " + encoder.Name);
       FfmpegCameraRecording prepared = CreateRecording(session, device, directory, encoder);
       return readyBytes > 0 ? await WarmAsync(prepared, session, readyBytes, recording) : prepared;
     });

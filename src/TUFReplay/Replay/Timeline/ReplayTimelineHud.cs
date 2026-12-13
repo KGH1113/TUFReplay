@@ -145,6 +145,19 @@ internal sealed class ReplayTimelineHud : MonoBehaviour
     return shown;
   }
 
+  // The replay preparation notification with a progress line; called every frame while it runs.
+  internal static bool ShowReplayPreparationProgress(string title, string message, float progress)
+  {
+    ReplayTimelineHud instance = _instance;
+    MicrophonePermissionWarningView view = instance?._notificationView;
+    if (view == null)
+      return false;
+
+    bool shown = view.ShowProgress(title, message, progress);
+    instance._replayPreparationNotificationVisible = shown;
+    return shown;
+  }
+
   internal static void HideReplayPreparationNotification()
   {
     ReplayTimelineHud instance = _instance;
@@ -250,6 +263,11 @@ internal sealed class ReplayTimelineHud : MonoBehaviour
     _lastScreenHeight = Screen.height;
     _view.ResetJudgmentFilter();
     _view.SetJudgmentMarkers(Array.Empty<ReplayJudgmentMarker>());
+    _view.SetRunEnd(
+      snapshot.RunEndTimeUs < snapshot.DurationTimeUs
+        ? ReplaySessionService.ToNormalizedTimelineTime(snapshot.RunEndTimeUs, snapshot.DurationTimeUs)
+        : 1f
+    );
     if (ReplaySessionService.TryGetTimelineJudgments(out ReplayTimelineJudgmentSnapshot[] judgments))
     {
       ReplayJudgmentMarker[] markers = new ReplayJudgmentMarker[judgments.Length];
@@ -328,6 +346,7 @@ internal sealed class ReplayTimelineHud : MonoBehaviour
     double durationSeconds = _scrubDurationTimeUs / 1_000_000d;
     _view.SetProgress(normalized);
     _view.SetTime(durationSeconds * normalized, durationSeconds);
+    ReplaySessionService.PreviewTimelineScrub(normalized);
   }
 
   private void CommitScrub(float normalized)

@@ -7,6 +7,8 @@ using TUFReplay.Replay.Models;
 using TUFReplay.Replay.NativeInput;
 using TUFReplay.Replay.Playback;
 using TUFReplay.Replay.Preparation;
+using TUFReplay.Replay.Seeking;
+using TUFReplay.Replay.Timeline;
 using TUFReplay.Replay.Transport;
 using UnityEngine;
 
@@ -18,7 +20,6 @@ public static partial class ReplaySessionService
   private static int _pendingReplayPitchApplyFrame = -1;
   private static bool _suppressReplayMarkFail;
   private static bool _playbackPauseSuspended;
-  private static string _lastStartupBlockReason;
   private static bool _timelineScrubActive;
   private static bool _timelineScrubWasPaused;
   private static long _timelineScrubOriginTimeUs;
@@ -58,10 +59,9 @@ public static partial class ReplaySessionService
     ClearActiveContext();
     _activeContext = context;
     _activeContext.Phase = ReplayPlaybackPhase.Prepared;
-    LogLifecycleTransition(ReplayPlaybackPhase.Stopped, ReplayPlaybackPhase.Prepared, "context_installed");
+    TurnOffAutoplayForReplay();
     _suppressReplayMarkFail = false;
     _playbackPauseSuspended = false;
-    _lastStartupBlockReason = null;
     ResetTimelineTransportState();
   }
 
@@ -120,7 +120,6 @@ public static partial class ReplaySessionService
 
     if (context != null)
     {
-      LogLifecycleTransition(context.Phase, ReplayPlaybackPhase.Stopped, "context_cleared");
       context.Phase = ReplayPlaybackPhase.Stopped;
       context.NativeInputPlayer?.Dispose();
       context.MicrophonePlayer?.Dispose();
@@ -128,7 +127,9 @@ public static partial class ReplaySessionService
       context.KeyFeed?.ReleaseAll(ReplaySessions.NowTicks);
       context.RunStates?.End();
     }
+    FailScreenTweens.Release();
     RestoreReplayNoFail();
+    RestoreReplayAutoplay();
     RestoreReplayGameInputOffset();
     RestoreReplayPitch();
     RestoreReplayJudgmentDifficulty();
@@ -137,13 +138,15 @@ public static partial class ReplaySessionService
     _pendingReplayPitchApplyFrame = -1;
     _suppressReplayMarkFail = false;
     _playbackPauseSuspended = false;
-    _lastStartupBlockReason = null;
     RestoreTimelineEditorPauseState();
     ResetTimelineTransportState();
   }
 
   public static void OnStateChanged(States newState)
   {
+    // The fail screen was left; its tweens go back to ADOFAI's own handling.
+    if (newState != States.Fail && newState != States.Fail2)
+      FailScreenTweens.Release();
     if (_activeContext == null)
       return;
 
@@ -158,7 +161,7 @@ public static partial class ReplaySessionService
     )
     {
       ReplayClock.EnterWon(_activeContext);
-      TransitionTo(ReplayPlaybackPhase.Won, "state_won");
+      TransitionTo(ReplayPlaybackPhase.Won);
     }
 
     ReplayPlaybackCoordinator.OnGameStateChanged(newState);
@@ -170,21 +173,24 @@ public static partial class ReplaySessionService
       case States.Countdown:
       case States.Checkpoint:
         if (ReplayRunController.ShouldInitializeFromPreRoll(_activeContext))
-          ResetReplayRun("state_preroll_" + newState, ReplayPlaybackPhase.Armed);
+          ResetReplayRun(ReplayPlaybackPhase.Armed);
         if (_timelineRestartPending)
-          _activeContext.HitContextPlayer?.ResetToAndRebuildJudgments(ADOBase.controller, skipPassedAngles: false);
+        {
+          _activeContext.HitContextPlayer?.ResetToAndRebuildJudgments(ADOBase.controller);
+        }
         break;
 
       case States.PlayerControl:
-        if (ReplayRunController.ShouldInitializeFromPlayerControl(_activeContext))
-          EnsurePlayerControlRunStarted();
-        else if (_activeContext.Phase == ReplayPlaybackPhase.Armed)
-        {
-          if (ReplayRunController.ShouldAlignPlayerControlOrigin(_activeContext))
-            AlignFirstTilePlayerControlOrigin();
-          else
-            TransitionTo(ReplayPlaybackPhase.Running, "state_player_control");
-        }
+        if (_timelineRestartPending)
+          if (ReplayRunController.ShouldInitializeFromPlayerControl(_activeContext))
+            EnsurePlayerControlRunStarted();
+          else if (_activeContext.Phase == ReplayPlaybackPhase.Armed)
+          {
+            if (ReplayRunController.ShouldAlignPlayerControlOrigin(_activeContext))
+              AlignFirstTilePlayerControlOrigin();
+            else
+              TransitionTo(ReplayPlaybackPhase.Running);
+          }
         CompleteTimelineRestart();
         break;
 
@@ -204,7 +210,7 @@ public static partial class ReplaySessionService
 
       case States.Start:
         if (_activeContext.RunStarted)
-          PrepareReplayRunRestart("state_start_after_replay_run");
+          PrepareReplayRunRestart();
         break;
     }
   }
@@ -230,7 +236,7 @@ public static partial class ReplaySessionService
       case States.Countdown:
       case States.Checkpoint:
         if (ReplayRunController.ShouldInitializeFromPreRoll(_activeContext))
-          ResetReplayRun("heartbeat_preroll_" + state, ReplayPlaybackPhase.Armed);
+          ResetReplayRun(ReplayPlaybackPhase.Armed);
         break;
 
       case States.PlayerControl:
@@ -303,36 +309,27 @@ public static partial class ReplaySessionService
     return current;
   }
 
-  private static void PrepareReplayRunRestart(string reason, bool preserveClockOrigin = false)
+  private static void PrepareReplayRunRestart(bool preserveClockOrigin = false)
   {
     if (_activeContext == null)
       return;
 
-    ReplayPlaybackPhase previous = _activeContext.Phase;
     ReplayRunController.MarkRestartPrepared(_activeContext, preserveClockOrigin);
     _activeContext.MicrophonePlayer?.Stop();
     _activeContext.WebcamPlayer?.Stop();
-    LogLifecycleTransition(previous, ReplayPlaybackPhase.Prepared, reason);
     _suppressReplayMarkFail = false;
 
     if (ADOBase.controller != null)
-    {
       ReplayFailPolicy.ApplyReplayNoFail(false);
-    }
-
-    Main.Instance?.Log("[ReplaySessionService] Replay run restart prepared. reason=" + reason);
   }
 
-  private static bool ResetReplayRun(string reason, ReplayPlaybackPhase phase)
+  private static bool ResetReplayRun(ReplayPlaybackPhase phase)
   {
     if (_activeContext == null)
       return false;
 
-    if (!TryComputeReplayTimeUs(out long nowUs, out string blockedReason))
-    {
-      LogStartupBlocked(blockedReason);
+    if (!TryComputeReplayTimeUs(out long nowUs, out _))
       return false;
-    }
 
     // A checkpoint start calls Scrub, which moves dspTimeSong, and enters Checkpoint in the same
     // call, before the conductor's Update recomputes songposition_minusi. That value still points
@@ -346,13 +343,11 @@ public static partial class ReplaySessionService
     _activeContext.NativeInputPlayer?.ResetTo(snapshot);
     _activeContext.MicrophonePlayer?.ResetTo(snapshot);
     _activeContext.WebcamPlayer?.ResetTo(snapshot);
-    bool skipPassedAngles = TryGetControllerState(out States state) && state == States.PlayerControl;
-    _activeContext.HitContextPlayer?.ResetTo(ADOBase.controller, skipPassedAngles);
+    _activeContext.HitContextPlayer?.ResetTo(ADOBase.controller);
     _playbackPauseSuspended = false;
-    _lastStartupBlockReason = null;
 
     _activeContext.RunStarted = true;
-    TransitionTo(phase, reason);
+    TransitionTo(phase);
     _suppressReplayMarkFail = true;
 
     ApplyReplayNoFailNow();
@@ -395,23 +390,12 @@ public static partial class ReplaySessionService
           + DescribeControllerState()
       );
       StopActiveReplay("hit_context_error");
-      return;
-    }
-
-    if (
-      _activeContext?.HitContextPlayer != null
-      && before < _activeContext.HitContextPlayer.Count
-      && after >= _activeContext.HitContextPlayer.Count
-    )
-    {
-      Main.Instance?.Log(
-        "[Replay/HitContext] Finished. hitContext=" + HitContextSnapshot(_activeContext.HitContextPlayer)
-      );
     }
   }
 
   public static int TickReplayPlayback(long nowUs)
   {
+    DropRunEndTargetIfPassed(nowUs);
     ReplayPlaybackSnapshot snapshot = CreatePlaybackSnapshot(nowUs);
     int emitted = _activeContext?.NativeInputPlayer?.Tick(snapshot) ?? 0;
 
@@ -456,7 +440,8 @@ public static partial class ReplaySessionService
   // screen: mods get the keys recorded there and the microphone and camera stay in sync.
   // TickWebcamPlayback stops at the death, because the fail states are not timeline playback
   // states; a camera left without new reference times stutters. The replay completes at the
-  // recorded retry or editor return.
+  // recorded retry or editor return. The timeline's pause holds the clock and the camera's frame
+  // there, as it does in the run.
   public static void TickFailScreen()
   {
     ActiveReplayContext context = _activeContext;
@@ -468,11 +453,18 @@ public static partial class ReplaySessionService
       || !ReplayClock.TryComputeReplayTimeUs(context, out long nowUs, out _)
     )
       return;
+    ReplayPlaybackSnapshot snapshot = CreatePlaybackSnapshot(nowUs);
+    bool cameraRecorded = context.Meta?.failedTimeUs != null;
+    if (snapshot.Paused)
+    {
+      if (cameraRecorded)
+        context.WebcamPlayer?.Tick(snapshot);
+      return;
+    }
     ReplaySessions.AdvanceEvents(nowUs, ReplaySessions.NowTicks);
     context.KeyFeed?.AdvanceTo(nowUs, ReplaySessions.NowTicks);
-    ReplayPlaybackSnapshot snapshot = CreatePlaybackSnapshot(nowUs);
     context.MicrophonePlayer?.Tick(snapshot);
-    if (context.Meta?.failedTimeUs != null)
+    if (cameraRecorded)
       context.WebcamPlayer?.Tick(snapshot);
     ReplayPlaybackCoordinator.OnFailScreenTimeAdvanced(nowUs);
   }
@@ -619,33 +611,21 @@ public static partial class ReplaySessionService
       return false;
     if (!TryGetControllerState(out States state) || state != States.PlayerControl)
       return false;
-    if (!TryComputeReplayTimeUs(out _, out string blockedReason))
-    {
-      LogStartupBlocked(blockedReason);
+    if (!TryComputeReplayTimeUs(out _, out _))
       return false;
-    }
 
     if (ReplayRunController.ShouldAlignPlayerControlOrigin(_activeContext))
       return AlignFirstTilePlayerControlOrigin();
-    return ResetReplayRun("player_control_without_countdown", ReplayPlaybackPhase.Running);
+    return ResetReplayRun(ReplayPlaybackPhase.Running);
   }
 
   private static bool AlignFirstTilePlayerControlOrigin()
   {
-    if (!ReplayClock.TryComputeRawReplayTimeUs(_activeContext, out long rawTimeUs, out string blockedReason))
-    {
-      LogStartupBlocked(blockedReason);
+    if (!ReplayClock.TryComputeRawReplayTimeUs(_activeContext, out long rawTimeUs, out _))
       return false;
-    }
 
     ReplayClock.AlignRuntimeTime(_activeContext, rawTimeUs, targetTimeUs: 0L);
-    Main.Instance?.Log(
-      "[Replay/Clock] First-tile PlayerControl origin aligned. rawTimeUs="
-        + rawTimeUs
-        + ", runId="
-        + _activeContext.RunId
-    );
-    return ResetReplayRun("first_tile_player_control_origin_aligned", ReplayPlaybackPhase.Running);
+    return ResetReplayRun(ReplayPlaybackPhase.Running);
   }
 
   private static ReplayRuntimeReadiness GetRuntimeReadiness()
@@ -678,14 +658,6 @@ public static partial class ReplaySessionService
 
   private static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
 
-  private static void LogStartupBlocked(string reason)
-  {
-    if (string.IsNullOrEmpty(reason) || string.Equals(_lastStartupBlockReason, reason, StringComparison.Ordinal))
-      return;
-    _lastStartupBlockReason = reason;
-    Main.Instance?.Log("[Replay/Lifecycle] Replay start blocked. reason=" + reason);
-  }
-
   private static double CurrentTimelineRate()
   {
     // After the clear or the death, replay time follows the real clock.
@@ -711,13 +683,14 @@ public static partial class ReplaySessionService
     || _activeContext?.Phase == ReplayPlaybackPhase.Running
     || _activeContext?.Phase == ReplayPlaybackPhase.Won;
 
+  // The microphone and camera hold still while the run's last moment plays before a move past it.
   private static ReplayPlaybackSnapshot CreatePlaybackSnapshot(long timelineTimeUs, bool? paused = null) =>
     new ReplayPlaybackSnapshot(
       timelineTimeUs,
       CurrentTimelineRate(),
       CurrentGameplayRate(),
       CurrentWonTimeUs(),
-      paused ?? ADOBase.controller?.paused == true,
+      paused ?? (ADOBase.controller?.paused == true || HasRunEndTarget),
       IsMicrophoneAudible(),
       CurrentTimelineDspTime(),
       CurrentGameInputOffsetUs()
@@ -758,21 +731,10 @@ public static partial class ReplaySessionService
     player.holdKeys?.Clear();
   }
 
-  private static void TransitionTo(ReplayPlaybackPhase phase, string reason)
+  private static void TransitionTo(ReplayPlaybackPhase phase)
   {
-    if (_activeContext == null || _activeContext.Phase == phase)
-      return;
-
-    ReplayPlaybackPhase previous = _activeContext.Phase;
-    _activeContext.Phase = phase;
-    LogLifecycleTransition(previous, phase, reason);
-  }
-
-  private static void LogLifecycleTransition(ReplayPlaybackPhase previous, ReplayPlaybackPhase phase, string reason)
-  {
-    Main.Instance?.Log(
-      "[Replay/Lifecycle] " + previous + " -> " + phase + ". reason=" + reason + ", runId=" + _activeContext.RunId
-    );
+    if (_activeContext != null)
+      _activeContext.Phase = phase;
   }
 
   private static string HitContextSnapshot(ReplayHitContextPlayer player)

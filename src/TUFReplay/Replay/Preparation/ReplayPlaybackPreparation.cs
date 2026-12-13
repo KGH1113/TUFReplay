@@ -20,6 +20,7 @@ using TUFReplay.Replay.Levels;
 using TUFReplay.Replay.Models;
 using TUFReplay.Replay.NativeInput;
 using TUFReplay.Replay.Playback;
+using TUFReplay.Replay.Seeking.Timeline;
 using TUFReplay.Replay.Sessions;
 using TUFReplay.Replay.Timeline;
 using TUFReplay.Shared.Compatibility;
@@ -352,24 +353,72 @@ public static partial class ReplayPlaybackCoordinator
     if (operation.NativeInputFocusGuard == null)
       operation.NativeInputFocusGuard = NativeInputFocusGuardFactory.Create();
 
+    // The timeline is baked before the wait for focus, behind a still of the editor; see
+    // ReplayStartHold.
+    if (!operation.StartHoldRequested)
+    {
+      if (operation.SoundsWaitStartedAt <= 0d)
+        operation.SoundsWaitStartedAt = Time.realtimeSinceStartupAsDouble;
+      // A sound that never loads must not keep the replay from starting.
+      bool soundsReady = ReplayStartHold.LevelSoundsReady();
+      double waited = Time.realtimeSinceStartupAsDouble - operation.SoundsWaitStartedAt;
+      if (!soundsReady && waited < SoundsWaitTimeoutSeconds)
+        return;
+      operation.StartHoldRequested = true;
+      SetOperationState(operation, ReplayPlaybackStates.Starting, "Preparing the replay timeline.");
+      ReplayStartHold.Begin(() =>
+      {
+        StartReplay(operation);
+        return IsCurrent(operation.OperationId)
+          && GetStatus().State == ReplayPlaybackStates.Starting
+          && ReplaySessionService.HasActiveContext;
+      });
+      return;
+    }
+    if (ReplayStartHold.Active && !ReplayStartHold.Ready)
+    {
+      UpdateFocusStability(operation);
+      return;
+    }
+
+    if (!UpdateFocusStability(operation))
+    {
+      if (GetStatus().State != ReplayPlaybackStates.WaitingForFocus)
+      {
+        SetOperationState(operation, ReplayPlaybackStates.WaitingForFocus, "Focus ADOFAI to start replay.");
+        ReplayStartHold.ShowWaitingForFocus();
+      }
+      return;
+    }
+    if (Time.realtimeSinceStartupAsDouble - operation.FocusStableStartedAt < FocusHandoffDelaySeconds)
+      return;
+
+    if (!ReplayStartHold.Ready)
+    {
+      // The hold could not run; the replay starts the way it did before the timeline bake.
+      StartReplay(operation);
+      return;
+    }
+    if (ReplayStartHold.AnnounceRelease())
+      return;
+    SetOperationState(operation, ReplayPlaybackStates.Starting, "Starting replay.");
+    if (!ReplayStartHold.TryRelease(operation.Run.StartTile))
+      Fail("replay_start_failed", "ADOFAI did not start the replay level.");
+  }
+
+  private const double SoundsWaitTimeoutSeconds = 15d;
+
+  // True while ADOFAI has kept focus; remembers since when.
+  private static bool UpdateFocusStability(PendingReplay operation)
+  {
     if (!operation.NativeInputFocusGuard.IsStable(out _))
     {
       operation.FocusStableStartedAt = 0d;
-      if (GetStatus().State != ReplayPlaybackStates.WaitingForFocus)
-        SetOperationState(operation, ReplayPlaybackStates.WaitingForFocus, "Focus ADOFAI to start replay.");
-      return;
+      return false;
     }
-
-    double now = Time.realtimeSinceStartupAsDouble;
     if (operation.FocusStableStartedAt <= 0d)
-    {
-      operation.FocusStableStartedAt = now;
-      return;
-    }
-    if (now - operation.FocusStableStartedAt < FocusHandoffDelaySeconds)
-      return;
-
-    StartReplay(operation);
+      operation.FocusStableStartedAt = Time.realtimeSinceStartupAsDouble;
+    return true;
   }
 
   private static void StartReplay(PendingReplay operation)
@@ -440,7 +489,9 @@ public static partial class ReplayPlaybackCoordinator
         operation.WebcamWarning = "The camera video could not be played. The replay will continue without it.";
       }
     }
-    HidePreparationNotice();
+    // Under the start hold the preparation notification shows the timeline progress instead.
+    if (!ReplayStartHold.Active)
+      HidePreparationNotice();
     if (!string.IsNullOrEmpty(operation.MicrophoneWarning))
       ReplayTimelineHud.ShowNotificationToast("Microphone audio unavailable", operation.MicrophoneWarning);
     if (!string.IsNullOrEmpty(operation.WebcamWarning))

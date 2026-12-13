@@ -68,20 +68,6 @@ public partial class RecordingFeature
     }
 
     MicrophoneTimelinePoint first = recording.Timeline.Points[0];
-    Main.Instance?.Log(
-      "[Recording/Microphone] Capture aligned. runId="
-        + recording.RunId
-        + ", timelineUs="
-        + first.TimelineTimeUs
-        + ", rate="
-        + first.GameplayRate
-        + ", captureOffsetUs="
-        + recording.CaptureStartOffsetUs
-        + ", points="
-        + recording.Timeline.Points.Length
-        + ", audibleFromUs="
-        + (recording.Timeline.AudibleFromUs?.ToString() ?? "start")
-    );
     return true;
   }
 
