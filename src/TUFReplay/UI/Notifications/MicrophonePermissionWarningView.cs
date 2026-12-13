@@ -41,6 +41,8 @@ namespace TUFReplay.Unity.Notifications
     private float remaining;
     private float toastDuration;
     private bool hovered;
+    private bool progressMode;
+    private int reflowedMessageLength;
     private Action action;
 
     public static MicrophonePermissionWarningView Create(RectTransform parent)
@@ -69,13 +71,47 @@ namespace TUFReplay.Unity.Notifications
 
       toastDuration = Mathf.Max(0.1f, duration);
       remaining = toastDuration;
+      progressMode = false;
       return Present(title, message, false, null, null);
     }
 
     public bool ShowPersistent(string title, string message, string actionText = null, Action actionCallback = null)
     {
       remaining = 0f;
+      progressMode = false;
       return Present(title, message, true, actionText, actionCallback);
+    }
+
+    // A persistent notification whose bottom line shows how far a task is. Showing it again while it
+    // is up only changes the text and the line, so it can be called every frame.
+    public bool ShowProgress(string title, string message, float progress)
+    {
+      float fill = Mathf.Clamp01(progress);
+      if (progressMode && state is NotificationState.ShowingPersistent or NotificationState.PersistentVisible)
+      {
+        string text = string.IsNullOrWhiteSpace(message) ? string.Empty : message.Trim();
+        string heading = string.IsNullOrWhiteSpace(title) ? "TUFReplay" : title.Trim();
+        bool textChanged = !string.Equals(contents.Message.text, text, StringComparison.Ordinal);
+        bool titleChanged = !string.Equals(contents.Title.text, heading, StringComparison.Ordinal);
+        if (textChanged)
+          contents.Message.text = text;
+        if (titleChanged)
+          contents.Title.text = heading;
+        // Counters change every frame; the size only follows when the text grows or the step changes.
+        if (titleChanged || text.Length > reflowedMessageLength)
+        {
+          Reflow(true, false);
+          Runtime.Flush();
+        }
+        contents.ProgressFill.fillAmount = fill;
+        return true;
+      }
+
+      remaining = 0f;
+      progressMode = true;
+      bool shown = Present(title, message, true, null, null);
+      contents.ProgressFill.fillAmount = fill;
+      return shown;
     }
 
     public void Dismiss()
@@ -97,6 +133,7 @@ namespace TUFReplay.Unity.Notifications
       stateElapsed = 0f;
       remaining = 0f;
       hovered = false;
+      progressMode = false;
       action = null;
       enabled = false;
       if (canvasGroup != null)
@@ -180,8 +217,10 @@ namespace TUFReplay.Unity.Notifications
       bool hasAction = persistent && action != null && !string.IsNullOrWhiteSpace(actionText);
       contents.ActionLabel.text = hasAction ? actionText.Trim() : string.Empty;
       contents.ShowAction.Value = hasAction;
-      contents.ShowProgress.Value = !persistent;
+      contents.ShowProgress.Value = !persistent || progressMode;
+      contents.SetTone(progressMode);
       Reflow(persistent, hasAction);
+      reflowedMessageLength = contents.Message.text.Length;
       stateElapsed = 0f;
       hovered = false;
       state = persistent ? NotificationState.ShowingPersistent : NotificationState.ShowingToast;
@@ -240,11 +279,12 @@ namespace TUFReplay.Unity.Notifications
         Mathf.Infinity
       );
       float messageTop = TopPadding + HeaderMinHeight + HeaderGap;
-      float bottomReserve = persistent
-        ? hasAction
-          ? PersistentActionReserve
-          : PersistentBottomPadding
-        : ToastBottomReserve;
+      float bottomReserve =
+        persistent && !progressMode
+          ? hasAction
+            ? PersistentActionReserve
+            : PersistentBottomPadding
+          : ToastBottomReserve;
       float desiredHeight = messageTop + messagePreferred.y + bottomReserve;
 
       float availableCanvasHeight =
@@ -270,6 +310,7 @@ namespace TUFReplay.Unity.Notifications
       }
 
       rectTransform.sizeDelta = new Vector2(width, height);
+      reflowedMessageLength = contents.Message.text.Length;
     }
 
     private enum NotificationState

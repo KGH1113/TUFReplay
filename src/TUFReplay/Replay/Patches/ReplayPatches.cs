@@ -136,6 +136,55 @@ public static class ReplayInputPatches
     return !IsActive || !ReplayPlaybackCoordinator.ShouldBlockEditorPlay;
   }
 
+  // ESC in the editor's play mode belongs to the editor, which goes back to edit mode. The
+  // controller's Update also pauses the game on ESC (the pause menu outside the editor), and which
+  // of the two runs first is up to Unity: after a replay has paused and resumed the game (the
+  // controller is disabled while paused) the controller can come first. The editor then sees a
+  // paused game, takes ESC as an edit-mode key (the file menu) and leaves the replay frozen behind
+  // its UI. So during a replay that pause is skipped and the editor handles ESC as in play.
+  [HarmonyPatch(typeof(scrController), nameof(scrController.TogglePauseGame))]
+  [HarmonyPrefix]
+  private static bool OnTogglePauseGamePrefix(scrController __instance, ref bool __result)
+  {
+    try
+    {
+      if (
+        !IsActive
+        || !ReplaySessionService.HasActiveContext
+        || __instance.paused
+        || !ADOBase.isLevelEditor
+        || scnEditor.instance == null
+        || !RDInput.cancelPress
+      )
+        return true;
+      __result = false;
+      return false;
+    }
+    catch (Exception exception)
+    {
+      Main.Instance?.LogException(nameof(OnTogglePauseGamePrefix), exception);
+      return true;
+    }
+  }
+
+  // The fail screen's scene is the tweens running at the death; they are taken here, before the
+  // death animation starts its own.
+  [HarmonyPatch(typeof(PlanetarySystem), nameof(PlanetarySystem.Die))]
+  [HarmonyPrefix]
+  private static void OnPlanetarySystemDiePrefix()
+  {
+    try
+    {
+      if (!IsActive || !ReplaySessionService.HasActiveContext)
+        return;
+      ReplaySessionService.OnPlayerDying();
+    }
+    catch (Exception exception)
+    {
+      Main.Instance?.LogException(nameof(OnPlanetarySystemDiePrefix), exception);
+    }
+  }
+
   [HarmonyPatch(typeof(scnEditor), "SwitchToEditMode", new[] { typeof(bool) })]
   [HarmonyPostfix]
   private static void OnSwitchToEditModePostfix(bool clsToEditor)

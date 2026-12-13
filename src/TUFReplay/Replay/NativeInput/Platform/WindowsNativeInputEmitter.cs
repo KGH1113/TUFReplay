@@ -4,7 +4,7 @@ using TUFReplay.Shared.NativeInput;
 
 namespace TUFReplay.Replay.NativeInput;
 
-public sealed class WindowsNativeInputEmitter : INativeInputEmitter
+public sealed class WindowsNativeInputEmitter : INativeInputEmitter, INativeInputUnheldRelease
 {
   private const uint InputKeyboard = 1;
   private const uint KeyEventExtendedKey = 0x0001;
@@ -67,6 +67,37 @@ public sealed class WindowsNativeInputEmitter : INativeInputEmitter
   public bool IsSupported(int key)
   {
     return key > 0 && key <= 255 && !IsBlockedKey((ushort)key);
+  }
+
+  public bool CanReleaseUnheld(int key) =>
+    IsSupported(key) && !WindowsNativeInputKey.IsMouseButton(key) && !ActsAlone(key);
+
+  // Modifiers, lock keys, the input-method keys (Hangul/Kana, Junja, Final, Hanja/Kanji, Convert,
+  // Nonconvert, Process) and the Windows and menu keys, which the shell may act on.
+  private static bool ActsAlone(int key)
+  {
+    switch (key)
+    {
+      case 0x10:
+      case 0x11:
+      case 0x12:
+      case 0x14:
+      case 0x15:
+      case 0x17:
+      case 0x18:
+      case 0x19:
+      case 0x1C:
+      case 0x1D:
+      case 0x5B:
+      case 0x5C:
+      case 0x5D:
+      case 0x90:
+      case 0x91:
+      case 0xE5:
+        return true;
+      default:
+        return key >= 0xA0 && key <= 0xA5;
+    }
   }
 
   public NativeInputEmitResult EmitBatch(NativeInputEmission[] emissions, int offset, int count)

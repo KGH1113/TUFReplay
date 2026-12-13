@@ -44,6 +44,8 @@ public static partial class ReplayPlaybackCoordinator
     public int ValidatedLoadedGameplayHashVersion;
     public bool PathEditingLockApplied;
     public double FocusStableStartedAt;
+    public bool StartHoldRequested;
+    public double SoundsWaitStartedAt;
     public INativeInputFocusGuard NativeInputFocusGuard;
     public StoredMicrophoneRecording MicrophoneRecording;
     public Pcm16WaveInfo MicrophoneWave;

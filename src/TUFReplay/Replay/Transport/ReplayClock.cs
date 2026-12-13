@@ -4,7 +4,8 @@ namespace TUFReplay.Replay.Transport;
 
 public static class ReplayClock
 {
-  // After the clear or the death, replay time follows the real clock, as it was recorded.
+  // After the clear or the death, replay time follows the real clock, as it was recorded. It
+  // stands still while the game is paused, and a timeline move sets it.
   public static void EnterWon(ActiveReplayContext context) => StartRealTimeClock(context, context?.Meta?.wonTimeUs);
 
   public static void EnterFailed(ActiveReplayContext context) =>
@@ -19,8 +20,46 @@ public static class ReplayClock
 
     context.RealTimeClockStartTimeUs = startTimeUs ?? fallback;
     context.RealTimeClockStartedAt = UnityEngine.Time.realtimeSinceStartupAsDouble;
+    context.RealTimeClockHeld = false;
     context.RealTimeClockStarted = true;
   }
+
+  // Stops the real clock at a time, as the game's pause does.
+  public static void HoldRealTimeClock(ActiveReplayContext context, long timeUs)
+  {
+    if (context == null || !context.RealTimeClockStarted)
+      return;
+    context.RealTimeClockStartTimeUs = timeUs;
+    context.RealTimeClockHeld = true;
+  }
+
+  // Sets the real clock to a time; it runs on from there unless the game is paused.
+  public static void MoveRealTimeClock(ActiveReplayContext context, long timeUs, double now, bool paused)
+  {
+    if (context == null || !context.RealTimeClockStarted)
+      return;
+    context.RealTimeClockStartTimeUs = timeUs;
+    context.RealTimeClockStartedAt = now;
+    context.RealTimeClockHeld = paused;
+  }
+
+  internal static long RealTimeNowUs(ActiveReplayContext context, double now, bool paused)
+  {
+    if (paused && !context.RealTimeClockHeld)
+    {
+      context.RealTimeClockStartTimeUs = RunningRealTimeUs(context, now);
+      context.RealTimeClockHeld = true;
+    }
+    else if (!paused && context.RealTimeClockHeld)
+    {
+      context.RealTimeClockStartedAt = now;
+      context.RealTimeClockHeld = false;
+    }
+    return context.RealTimeClockHeld ? context.RealTimeClockStartTimeUs : RunningRealTimeUs(context, now);
+  }
+
+  private static long RunningRealTimeUs(ActiveReplayContext context, double now) =>
+    context.RealTimeClockStartTimeUs + (long)(System.Math.Max(0d, now - context.RealTimeClockStartedAt) * 1_000_000d);
 
   public static bool TryComputeReplayTimeUs(ActiveReplayContext context, out long nowUs, out string reason)
   {
@@ -35,8 +74,11 @@ public static class ReplayClock
 
     if (context.RealTimeClockStarted)
     {
-      double elapsed = UnityEngine.Time.realtimeSinceStartupAsDouble - context.RealTimeClockStartedAt;
-      nowUs = context.RealTimeClockStartTimeUs + (long)(System.Math.Max(0d, elapsed) * 1_000_000d);
+      nowUs = RealTimeNowUs(
+        context,
+        UnityEngine.Time.realtimeSinceStartupAsDouble,
+        ADOBase.controller != null && ADOBase.controller.paused
+      );
       return true;
     }
 

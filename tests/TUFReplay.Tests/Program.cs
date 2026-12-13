@@ -49,6 +49,9 @@ internal static class Program
       RenderBundleSuite.RunAll();
       RunJudgmentTimelineSuite.RunAll();
       ReplayHitMarginSuite.RunAll();
+      ReplayTimelineSuite.RunAll();
+      ReplayHitAnglesSuite.RunAll();
+      ReplayTimelineRangeSuite.RunAll();
       GameplayChartHashSuite.RunAll();
       ActivityDatabaseSuite.RunAll(root);
       TufLevelIdSuite.RunAll(root);

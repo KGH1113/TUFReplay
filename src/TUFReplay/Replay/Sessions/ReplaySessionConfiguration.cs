@@ -51,6 +51,30 @@ public static partial class ReplaySessionService
     ReplayFailPolicy.ApplyReplayNoFail(ShouldUseReplayNoFail());
   }
 
+  // Autoplay must be off while a replay plays: ADOFAI would hit for the replay, and starting the
+  // level with it on skips the countdown (scnGame.Play: forceNoCountdown = RDC.auto && seqID == 0),
+  // so the replay's input, camera and microphone line up to a start the run never had. The editor's
+  // A key turns it on easily. The player's setting comes back when the replay ends.
+  internal static void TurnOffAutoplayForReplay()
+  {
+    if (_activeContext == null)
+      return;
+    if (!_activeContext.OriginalAutoplay.HasValue)
+      _activeContext.OriginalAutoplay = RDC.auto;
+    if (RDC.auto)
+    {
+      RDC.auto = false;
+    }
+  }
+
+  private static void RestoreReplayAutoplay()
+  {
+    if (_activeContext?.OriginalAutoplay == null)
+      return;
+    RDC.auto = _activeContext.OriginalAutoplay.Value;
+    _activeContext.OriginalAutoplay = null;
+  }
+
   private static void RestoreReplayNoFail()
   {
     if (_activeContext?.ReplayNoFailApplied != true || !_activeContext.OriginalNoFailMode.HasValue)
@@ -97,12 +121,6 @@ public static partial class ReplaySessionService
       _activeContext.OriginalGameInputOffsetMs = scrConductor.currentPreset.inputOffset;
       scrConductor.currentPreset.inputOffset = _activeContext.Meta.gameInputOffsetMs.Value;
       _activeContext.ReplayGameInputOffsetApplied = true;
-      Main.Instance?.Log(
-        "[Replay/Configuration] Applied recorded game input offset. recordedMs="
-          + _activeContext.Meta.gameInputOffsetMs.Value
-          + ", originalMs="
-          + _activeContext.OriginalGameInputOffsetMs.Value
-      );
     }
     catch (Exception exception)
     {

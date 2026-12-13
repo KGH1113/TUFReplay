@@ -13,6 +13,7 @@ using TUFReplay.Replay.Levels;
 using TUFReplay.Replay.Models;
 using TUFReplay.Replay.NativeInput;
 using TUFReplay.Replay.Playback;
+using TUFReplay.Replay.Seeking.Timeline;
 using TUFReplay.Replay.Sessions;
 using TUFReplay.Replay.Timeline;
 using TUFReplay.Replay.Transport;
@@ -243,6 +244,13 @@ public static partial class ReplayPlaybackCoordinator
       return;
     }
 
+    if (ReplayStartHold.Active)
+    {
+      ReplayStartHold.Tick();
+      WaitForFocusOrStart(operation);
+      return;
+    }
+
     if (_waitingForEditor)
     {
       if (scnEditor.instance != null && !scnEditor.instance.playMode)
@@ -325,6 +333,17 @@ public static partial class ReplayPlaybackCoordinator
     }
   }
 
+  // The timeline restarts the run from its clear or fail screen: the replay is playing the run
+  // again, and kills the player again at the recorded death.
+  internal static void OnTimelineLeftRunEnd()
+  {
+    PendingReplay operation = _operation;
+    if (operation == null || !IsCurrent(operation.OperationId))
+      return;
+    operation.FailScreenShown = false;
+    _forcedFail = false;
+  }
+
   // The fail screen plays until the recorded retry or editor return, then the replay completes.
   public static void OnFailScreenTimeAdvanced(long nowUs)
   {
@@ -357,10 +376,13 @@ public static partial class ReplayPlaybackCoordinator
       return;
     }
 
+    // A player already dead, as on the fail screen the timeline moves within, is not killed again.
+    // Its state does not tell yet in the frame of the death (ADOFAI changes state a frame later).
     if (
       !string.Equals(operation.Run.Result, "failed", StringComparison.OrdinalIgnoreCase)
       || _forcedFail
       || !ReplaySessionService.HitContextFinished
+      || ADOBase.controller?.playerOne?.alive == false
     )
       return;
 
@@ -401,7 +423,8 @@ public static partial class ReplayPlaybackCoordinator
     }
 
     string state = GetStatus().State;
-    if (state == ReplayPlaybackStates.Starting || state == ReplayPlaybackStates.Playing)
+    bool heldForFocus = state == ReplayPlaybackStates.WaitingForFocus && ReplaySessionService.HasActiveContext;
+    if (state == ReplayPlaybackStates.Starting || state == ReplayPlaybackStates.Playing || heldForFocus)
     {
       ReplaySessionService.ClearActiveContext();
       if (operation.FailScreenShown)

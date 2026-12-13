@@ -229,7 +229,7 @@ internal sealed class ReplayNativeInputPump : IDisposable
     switch (command.Kind)
     {
       case CommandKind.ResetTo:
-        ReleaseHeldKeys();
+        ReleaseEverything();
         SeekAndAnchor(command.TimeUs, command.Ticks, command.Rate, command.CanEmit);
         _resumePending = !command.CanEmit;
         break;
@@ -252,17 +252,18 @@ internal sealed class ReplayNativeInputPump : IDisposable
         }
         break;
       case CommandKind.Suspend:
-        Suspend(command.TimeUs);
+        // A seek or a pause of the timeline: every key the recording uses goes up, held or not.
+        Suspend(command.TimeUs, releaseEveryKey: true);
         break;
       case CommandKind.Reset:
-        ReleaseHeldKeys();
+        ReleaseEverything();
         _scheduler.Reset();
         _active = false;
         _resumePending = false;
         break;
       case CommandKind.Release:
       case CommandKind.Shutdown:
-        ReleaseHeldKeys();
+        ReleaseEverything();
         _active = false;
         _resumePending = false;
         _shutdown = command.Kind == CommandKind.Shutdown;
@@ -270,10 +271,15 @@ internal sealed class ReplayNativeInputPump : IDisposable
     }
   }
 
-  private void Suspend(long nowUs)
+  // Focus loss suspends too; then only the keys the replay holds go up, since every other key-up
+  // would reach whichever app has the focus now.
+  private void Suspend(long nowUs, bool releaseEveryKey = false)
   {
     int before = _scheduler.NextIndex;
-    ReleaseHeldKeys();
+    if (releaseEveryKey)
+      ReleaseEverything();
+    else
+      ReleaseHeldKeys();
     _scheduler.SeekToNativeState(nowUs);
     _explicitSeekSkipped += Math.Max(0, _scheduler.NextIndex - before);
     _active = false;
@@ -462,7 +468,8 @@ internal sealed class ReplayNativeInputPump : IDisposable
         false,
         heldKey.ExtendedKey,
         heldKey.NativeCode,
-        heldKey.NativeFlags
+        heldKey.NativeFlags,
+        synthetic: true
       );
     }
 
@@ -472,7 +479,14 @@ internal sealed class ReplayNativeInputPump : IDisposable
       if (_heldKeys.Contains(key) || !_emitter.IsSupported(key.Key))
         continue;
       EnsureEmissionCapacity(count + 1);
-      _emissions[count++] = new NativeInputEmission(key.Key, true, key.ExtendedKey, key.NativeCode, key.NativeFlags);
+      _emissions[count++] = new NativeInputEmission(
+        key.Key,
+        true,
+        key.ExtendedKey,
+        key.NativeCode,
+        key.NativeFlags,
+        synthetic: true
+      );
     }
 
     if (count == 0)
@@ -503,9 +517,55 @@ internal sealed class ReplayNativeInputPump : IDisposable
       if (!_emitter.IsSupported(key.Key))
         continue;
       EnsureEmissionCapacity(count + 1);
-      _emissions[count++] = new NativeInputEmission(key.Key, false, key.ExtendedKey, key.NativeCode, key.NativeFlags);
+      _emissions[count++] = new NativeInputEmission(
+        key.Key,
+        false,
+        key.ExtendedKey,
+        key.NativeCode,
+        key.NativeFlags,
+        synthetic: true
+      );
     }
 
+    if (count == 0)
+      return;
+    _scheduled += count;
+    int emitted = EmitWithRetry(count, releasing: true);
+    ApplyEmittedState(emitted);
+  }
+
+  // Every key the recording uses goes up: first the ones the replay does not hold, then the held
+  // ones, so none gets two key-ups.
+  private void ReleaseEverything()
+  {
+    ReleaseEveryRecordedKey();
+    ReleaseHeldKeys();
+  }
+
+  // Releases every key the recording uses that is not held, where a key-up for a key that is not
+  // down does nothing (INativeInputUnheldRelease), so a key the replay lost track of cannot stay
+  // down across a seek. Runs before ReleaseHeldKeys empties the held set.
+  private void ReleaseEveryRecordedKey()
+  {
+    if (!(_emitter is INativeInputUnheldRelease unheld))
+      return;
+    IReadOnlyList<NativeInputKey> keys = _scheduler.RecordedKeys;
+    int count = 0;
+    for (int i = 0; i < keys.Count; i++)
+    {
+      NativeInputKey key = keys[i];
+      if (_heldKeys.Contains(key) || !unheld.CanReleaseUnheld(key.Key))
+        continue;
+      EnsureEmissionCapacity(count + 1);
+      _emissions[count++] = new NativeInputEmission(
+        key.Key,
+        false,
+        key.ExtendedKey,
+        key.NativeCode,
+        key.NativeFlags,
+        synthetic: true
+      );
+    }
     if (count == 0)
       return;
     _scheduled += count;

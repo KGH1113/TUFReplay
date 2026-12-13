@@ -5,6 +5,7 @@ using HarmonyLib;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TUFReplay.ModApi.Playback;
+using TUFReplay.Replay.Playback;
 using TUFReplay.Replay.Rendering.Webcam;
 using TUFReplay.Shared.Game;
 using UnityEngine;
@@ -523,10 +524,12 @@ internal sealed class RenderReplayHost
         player.midspinInfiniteMargin = hit.MidspinInfiniteMargin;
         if (player.failBar != null)
           player.failBar.overloadCounter = hit.OverloadCounter;
-        // CachedAngle is the planet's absolute angle right before the original hit.
-        planet.angle = hit.CachedAngle;
-        planet.cachedAngle = hit.CachedAngle;
-        planet.SetTargetExitAngle(hit.TargetExitAngle);
+        // CachedAngle is the planet's absolute angle right before the original hit, moved by the
+        // whole turns a start from a floor can put between the planet and the recording.
+        double turns = ReplayHitAngles.TurnsBetween(planet.targetExitAngle, hit.TargetExitAngle);
+        planet.angle = hit.CachedAngle + turns;
+        planet.cachedAngle = hit.CachedAngle + turns;
+        planet.SetTargetExitAngle(hit.TargetExitAngle + turns);
         if (nextFloor != null)
           nextFloor.auto = hit.NextFloorAuto;
         if (planet.currfloor.holdLength > -1 && planet.currfloor.holdRenderer != null)

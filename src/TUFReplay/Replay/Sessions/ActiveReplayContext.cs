@@ -37,6 +37,7 @@ public class ActiveReplayContext
   public bool RealTimeClockStarted;
   public double RealTimeClockStartedAt;
   public long RealTimeClockStartTimeUs;
+  public bool RealTimeClockHeld;
   public int? OriginalGameInputOffsetMs;
   public bool ReplayGameInputOffsetApplied;
   public int? OriginalLevelPitchPercent;
@@ -47,6 +48,7 @@ public class ActiveReplayContext
   public bool ReplayHitMarginLimitApplied;
   public bool? OriginalNoFailMode;
   public bool ReplayNoFailApplied;
+  public bool? OriginalAutoplay;
   internal ReplaySession RunStates;
   internal ReplayKeyFeed KeyFeed;
 }

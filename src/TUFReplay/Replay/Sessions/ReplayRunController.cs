@@ -27,6 +27,7 @@ public static class ReplayRunController
     context.RealTimeClockStarted = false;
     context.RealTimeClockStartedAt = 0d;
     context.RealTimeClockStartTimeUs = 0L;
+    context.RealTimeClockHeld = false;
     if (!preserveClockOrigin)
     {
       context.ReplayClockOffsetInitialized = false;

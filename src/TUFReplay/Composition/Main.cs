@@ -8,7 +8,9 @@ using TUFReplay.Recording.Input;
 using TUFReplay.Replay.Export;
 using TUFReplay.Replay.Levels;
 using TUFReplay.Replay.Preparation;
+using TUFReplay.Replay.Seeking.Timeline;
 using TUFReplay.Replay.Sessions;
+using TUFReplay.Replay.Timeline;
 using TUFReplay.Shared.Build;
 using TUFReplay.Shared.Ipc;
 using TUFReplay.Shared.NativeInput;
@@ -136,7 +138,9 @@ public sealed class Main
     ReplaySessionService.TickCountdownMicrophone();
     ReplaySessionService.TickWebcamPlayback();
     ReplaySessionService.TickFailScreen();
+    ReplaySessionService.TickRunEnd();
     ReplaySessions.TickInGame();
+    ReplayScrubPreview.Tick();
     CameraFirstRunCoordinator.Tick();
     NativeInputUmmWindowInterlock.SynchronizeWithManagerWindow();
   }

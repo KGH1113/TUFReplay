@@ -27,6 +27,24 @@ namespace TUFReplay.Unity.ReplayTimeline
     [SerializeField, Range(4, 32)]
     private int gradientSegments = 16;
 
+    // Where the run ends (the clear or the death), 0 to 1. Past it the timeline holds what was
+    // recorded after the run, until the editor return or retry: a dimmer rail, a plain fill, and a
+    // mark at the run's end. 1 when nothing was recorded after the run.
+    [SerializeField, Range(0f, 1f)]
+    private float runEnd = 1f;
+
+    [SerializeField]
+    private Color afterRunTrackColor = new Color32(255, 255, 255, 9);
+
+    [SerializeField]
+    private Color afterRunProgressColor = new Color32(214, 222, 200, 150);
+
+    [SerializeField]
+    private Color runEndMarkColor = new Color32(250, 250, 250, 200);
+
+    private const float RunEndMarkHalfWidth = 1f;
+    private const float RunEndMarkOverhang = 4f;
+
     public float Progress
     {
       get => progress;
@@ -39,6 +57,19 @@ namespace TUFReplay.Unity.ReplayTimeline
         float fillWidth = GetPixelAdjustedRect().width * progress;
         if (float.IsNaN(_meshFillWidth) || Mathf.Abs(fillWidth - _meshFillWidth) >= 0.5f)
           SetVerticesDirty();
+      }
+    }
+
+    public float RunEnd
+    {
+      get => runEnd;
+      set
+      {
+        float clamped = Mathf.Clamp01(value);
+        if (Mathf.Approximately(runEnd, clamped))
+          return;
+        runEnd = clamped;
+        SetVerticesDirty();
       }
     }
 
@@ -59,78 +90,77 @@ namespace TUFReplay.Unity.ReplayTimeline
       if (rect.width <= 0f || rect.height <= 0f)
         return;
 
-      AddSolidPill(vertexHelper, rect, trackColor);
+      float split = runEnd < 1f ? rect.xMin + rect.width * runEnd : rect.xMax;
+      bool afterRun = split < rect.xMax;
+      AddBand(vertexHelper, rect, rect.xMin, split, roundLeft: true, roundRight: !afterRun, trackColor);
+      if (afterRun)
+        AddBand(vertexHelper, rect, split, rect.xMax, roundLeft: false, roundRight: true, afterRunTrackColor);
 
-      float fillWidth = rect.width * progress;
-      if (fillWidth <= 0f)
-        return;
+      float fillEnd = rect.xMin + rect.width * progress;
+      if (fillEnd > rect.xMin)
+      {
+        float runFillEnd = Mathf.Min(fillEnd, split);
+        AddBand(vertexHelper, rect, rect.xMin, runFillEnd, roundLeft: true, roundRight: fillEnd <= split, null);
+        if (fillEnd > split)
+          AddBand(vertexHelper, rect, split, fillEnd, roundLeft: false, roundRight: true, afterRunProgressColor);
+      }
 
-      AddProgressPill(vertexHelper, rect, fillWidth);
+      if (afterRun)
+        AddGradientQuad(
+          vertexHelper,
+          split - RunEndMarkHalfWidth,
+          split + RunEndMarkHalfWidth,
+          rect.yMin - RunEndMarkOverhang,
+          rect.yMax + RunEndMarkOverhang,
+          runEndMarkColor,
+          runEndMarkColor
+        );
     }
 
-    private static void AddSolidPill(VertexHelper vertexHelper, Rect rect, Color32 pillColor)
+    // A stretch of the pill from x0 to x1, rounded where asked; in one color, or in the progress
+    // gradient across the whole rail when color is null. Too short for its rounded ends, it is a dot.
+    private void AddBand(
+      VertexHelper vertexHelper,
+      Rect rect,
+      float x0,
+      float x1,
+      bool roundLeft,
+      bool roundRight,
+      Color? color
+    )
     {
-      float radius = Mathf.Min(rect.height * 0.5f, rect.width * 0.5f);
-      if (radius <= 0f)
+      float width = x1 - x0;
+      if (width <= 0f)
         return;
-
-      if (rect.width <= rect.height)
+      float radius = rect.height * 0.5f;
+      float left = roundLeft ? x0 + radius : x0;
+      float right = roundRight ? x1 - radius : x1;
+      if (right < left)
       {
-        AddCircle(vertexHelper, rect.center, radius, pillColor, 16);
+        float x = (x0 + x1) * 0.5f;
+        AddCircle(
+          vertexHelper,
+          new Vector2(x, rect.center.y),
+          Mathf.Min(radius, width * 0.5f),
+          ColorAt(rect, x, color),
+          16
+        );
         return;
       }
-
-      float leftX = rect.xMin + radius;
-      float rightX = rect.xMax - radius;
-      AddGradientQuad(vertexHelper, leftX, rightX, rect.yMin, rect.yMax, pillColor, pillColor);
-      AddSemicircle(vertexHelper, new Vector2(leftX, rect.center.y), radius, pillColor, left: true, 8);
-      AddSemicircle(vertexHelper, new Vector2(rightX, rect.center.y), radius, pillColor, left: false, 8);
-    }
-
-    private void AddProgressPill(VertexHelper vertexHelper, Rect fullRect, float fillWidth)
-    {
-      Rect fillRect = new Rect(fullRect.xMin, fullRect.yMin, fillWidth, fullRect.height);
-      float radius = Mathf.Min(fillRect.height * 0.5f, fillRect.width * 0.5f);
-      if (radius <= 0f)
-        return;
-
-      if (fillRect.width <= fillRect.height)
+      if (roundLeft)
+        AddSemicircle(vertexHelper, new Vector2(left, rect.center.y), radius, ColorAt(rect, left, color), true, 8);
+      if (roundRight)
+        AddSemicircle(vertexHelper, new Vector2(right, rect.center.y), radius, ColorAt(rect, right, color), false, 8);
+      int segments = color.HasValue ? 1 : Mathf.Max(1, gradientSegments);
+      for (int index = 0; index < segments; index++)
       {
-        AddCircle(vertexHelper, fillRect.center, radius, EvaluateGradient(progress * 0.5f), 16);
-        return;
-      }
-
-      float leftX = fillRect.xMin + radius;
-      float rightX = fillRect.xMax - radius;
-      AddSemicircle(
-        vertexHelper,
-        new Vector2(leftX, fillRect.center.y),
-        radius,
-        EvaluateGradient((leftX - fullRect.xMin) / fullRect.width),
-        left: true,
-        8
-      );
-      AddSemicircle(
-        vertexHelper,
-        new Vector2(rightX, fillRect.center.y),
-        radius,
-        EvaluateGradient((rightX - fullRect.xMin) / fullRect.width),
-        left: false,
-        8
-      );
-
-      int segmentCount = Mathf.Max(1, gradientSegments);
-      for (int index = 0; index < segmentCount; index++)
-      {
-        float t0 = index / (float)segmentCount;
-        float t1 = (index + 1f) / segmentCount;
-        float x0 = Mathf.Lerp(leftX, rightX, t0);
-        float x1 = Mathf.Lerp(leftX, rightX, t1);
-        Color32 color0 = EvaluateGradient((x0 - fullRect.xMin) / fullRect.width);
-        Color32 color1 = EvaluateGradient((x1 - fullRect.xMin) / fullRect.width);
-        AddGradientQuad(vertexHelper, x0, x1, fillRect.yMin, fillRect.yMax, color0, color1);
+        float xa = Mathf.Lerp(left, right, index / (float)segments);
+        float xb = Mathf.Lerp(left, right, (index + 1f) / segments);
+        AddGradientQuad(vertexHelper, xa, xb, rect.yMin, rect.yMax, ColorAt(rect, xa, color), ColorAt(rect, xb, color));
       }
     }
+
+    private Color ColorAt(Rect rect, float x, Color? color) => color ?? EvaluateGradient((x - rect.xMin) / rect.width);
 
     private Color EvaluateGradient(float normalized)
     {

@@ -4,7 +4,7 @@ using TUFReplay.Shared.NativeInput;
 
 namespace TUFReplay.Replay.NativeInput;
 
-public sealed class MacOsNativeInputEmitter : INativeInputEmitter
+public sealed class MacOsNativeInputEmitter : INativeInputEmitter, INativeInputUnheldRelease
 {
   private const int EscapeKeyCode = 0x35;
   private CGEventFlags _modifierFlags;
@@ -62,6 +62,14 @@ public sealed class MacOsNativeInputEmitter : INativeInputEmitter
     return key >= 0 && key < MacOsNativeInputKey.Capacity && !IsBlockedKey(key);
   }
 
+  // Not the modifiers and Caps Lock (0x36..0x3F) or the JIS input-method keys (Eisu, Kana).
+  public bool CanReleaseUnheld(int key) =>
+    IsSupported(key)
+    && !MacOsNativeInputKey.IsMouseButton(key)
+    && (key < 0x36 || key > 0x3F)
+    && key != 0x66
+    && key != 0x68;
+
   public NativeInputEmitResult EmitBatch(NativeInputEmission[] emissions, int offset, int count)
   {
     if (emissions == null || offset < 0 || count < 0 || offset > emissions.Length - count)
@@ -79,9 +87,9 @@ public sealed class MacOsNativeInputEmitter : INativeInputEmitter
       if (nativeKey < 0 || nativeKey >= MacOsNativeInputKey.Capacity)
         return new NativeInputEmitResult(i, -1);
       CGEventFlags nextFlags =
-        emission.NativeCode >= 0
-          ? (CGEventFlags)emission.NativeFlags
-          : GetNextModifierFlags(emission.Key, emission.Down);
+        emission.Synthetic ? (CGEventFlags)SyntheticFlags((ulong)_modifierFlags, nativeKey, emission.Down)
+        : emission.NativeCode >= 0 ? (CGEventFlags)emission.NativeFlags
+        : GetNextModifierFlags(emission.Key, emission.Down);
       IntPtr ev = MacOsNativeInputKey.IsMouseButton(nativeKey)
         ? CreateMouseButtonEvent(nativeKey - MacOsNativeInputKey.MouseButtonBase, emission.Down)
         : CGEventCreateKeyboardEvent(IntPtr.Zero, (ushort)nativeKey, emission.Down);
@@ -125,6 +133,56 @@ public sealed class MacOsNativeInputEmitter : INativeInputEmitter
     {
       CFRelease(current);
     }
+  }
+
+  private const ulong ShiftFlag = 0x00020000;
+  private const ulong ControlFlag = 0x00040000;
+  private const ulong AlternateFlag = 0x00080000;
+  private const ulong CommandFlag = 0x00100000;
+  private const ulong SecondaryFnFlag = 0x00800000;
+
+  // The flags of a key event the replay makes itself: what was last posted, with this key's own
+  // modifier bits set or cleared. A modifier carries a side-specific NX_DEVICE*KEYMASK bit (as the
+  // recorder reads them) and a flag both sides share, which stays while the other side is down.
+  // Caps Lock is a toggle and other keys change no modifier, so their flags stay as they are.
+  internal static ulong SyntheticFlags(ulong current, int key, bool down)
+  {
+    ulong side;
+    ulong bothSides;
+    ulong shared;
+    switch (key)
+    {
+      case 0x3B:
+        (side, bothSides, shared) = (0x0001, 0x2001, ControlFlag);
+        break;
+      case 0x3E:
+        (side, bothSides, shared) = (0x2000, 0x2001, ControlFlag);
+        break;
+      case 0x38:
+        (side, bothSides, shared) = (0x0002, 0x0006, ShiftFlag);
+        break;
+      case 0x3C:
+        (side, bothSides, shared) = (0x0004, 0x0006, ShiftFlag);
+        break;
+      case 0x37:
+        (side, bothSides, shared) = (0x0008, 0x0018, CommandFlag);
+        break;
+      case 0x36:
+        (side, bothSides, shared) = (0x0010, 0x0018, CommandFlag);
+        break;
+      case 0x3A:
+        (side, bothSides, shared) = (0x0020, 0x0060, AlternateFlag);
+        break;
+      case 0x3D:
+        (side, bothSides, shared) = (0x0040, 0x0060, AlternateFlag);
+        break;
+      case 0x3F:
+        return down ? current | SecondaryFnFlag : current & ~SecondaryFnFlag;
+      default:
+        return current;
+    }
+    ulong next = down ? current | side : current & ~side;
+    return (next & bothSides) != 0 ? next | shared : next & ~shared;
   }
 
   private CGEventFlags GetNextModifierFlags(int key, bool down)
