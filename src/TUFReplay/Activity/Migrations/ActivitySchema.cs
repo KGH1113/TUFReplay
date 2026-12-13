@@ -24,6 +24,7 @@ public static partial class ActivitySchema
       );
     EnsureAdditiveColumns(connection);
     EnsureRunStateTables(connection);
+    EnsureRunReasons(connection);
   }
 
   // Columns added after version 1 shipped. They are optional with defaults, so the
