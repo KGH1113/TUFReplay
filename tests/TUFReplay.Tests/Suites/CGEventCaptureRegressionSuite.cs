@@ -16,6 +16,57 @@ internal static class CGEventCaptureRegressionSuite
     TestHeldKeyAcrossExtendedSlots();
     TestCaptureFaultsPreventPlayback();
     TestCaptureOverflowPreventsPlayback();
+    TestLateEventsAreTakenWithTheFault();
+    TestLateEventsAreDescribed();
+  }
+
+  // Late events from before the run are dropped; the ones that marked it late are taken when the
+  // fault is, so the log can tell which.
+  private static void TestLateEventsAreTakenWithTheFault()
+  {
+    WithSource(source =>
+    {
+      source.Late = 2;
+      RecordInputTracker.StartCapture();
+      Assert(source.Late == 0, "Late input from before the run was kept.");
+      source.Late = 1;
+      source.Failure = ReplayUnavailableReasons.InputEventDelayed;
+      RecordInputTracker.StopCapture(null);
+      Assert(source.Late == 0, "Late input was not taken with its fault.");
+    });
+  }
+
+  private static void TestLateEventsAreDescribed()
+  {
+    long start = 1_000L * Stopwatch.Frequency;
+    var space = new NativeInputLateEvent(start + 12 * Stopwatch.Frequency, 1_420_000_000L, "keyDown 0x31");
+    var shift = new NativeInputLateEvent(start + 13 * Stopwatch.Frequency, 2_103_000_000L, "flagsChanged 0x38");
+    Assert(
+      RecordInputTracker.DescribeLateEvents(new NativeInputLateEvents(1, space, space), start)
+        == "[Recording/Input] 1 input event reached TUFReplay over 1 s late. "
+          + "keyDown 0x31 at 12.000 s of the recording, 1.420 s late.",
+      "A single late event was described wrong."
+    );
+    Assert(
+      RecordInputTracker.DescribeLateEvents(new NativeInputLateEvents(3, space, shift), start)
+        == "[Recording/Input] 3 input events reached TUFReplay over 1 s late. "
+          + "First: keyDown 0x31 at 12.000 s of the recording, 1.420 s late. "
+          + "Slowest: flagsChanged 0x38 at 13.000 s of the recording, 2.103 s late.",
+      "Late events were described wrong."
+    );
+    Assert(
+      RecordInputTracker.DescribeLateEvents(new NativeInputLateEvents(2, default, default), start)
+        == "[Recording/Input] 2 input events reached TUFReplay over 1 s late.",
+      "Late events without details were described wrong."
+    );
+    Assert(
+      MacOsCGEventInputEventSource.DescribeEvent(10, 0x31) == "keyDown 0x31"
+        && MacOsCGEventInputEventSource.DescribeEvent(12, 0x38) == "flagsChanged 0x38"
+        && MacOsCGEventInputEventSource.DescribeEvent(25, 4) == "otherMouseDown button 4"
+        && MacOsCGEventInputEventSource.DescribeEvent(1, 0) == "leftMouseDown",
+      "macOS event names changed."
+    );
+    Console.WriteLine("PASS late input events are taken with their fault and described");
   }
 
   private static void TestFocusBoundaryAndHeldState()
@@ -173,8 +224,10 @@ internal static class CGEventCaptureRegressionSuite
     }
   }
 
-  private sealed class FakeSource : INativeInputEventSource, INativeInputCaptureHealth
+  private sealed class FakeSource : INativeInputEventSource, INativeInputCaptureHealth, INativeInputLateEvents
   {
+    public long Late;
+
     private readonly int _key;
     private Action<NativeInputTransition> _callback;
     public bool Held;
@@ -226,6 +279,14 @@ internal static class CGEventCaptureRegressionSuite
     }
 
     public NativeInputSourceDiagnostics GetDiagnostics() => default;
+
+    public bool TryTakeLateEvents(out NativeInputLateEvents late)
+    {
+      late = new NativeInputLateEvents(Late, default, default);
+      bool any = Late > 0;
+      Late = 0;
+      return any;
+    }
 
     public void Emit(long timestamp, bool down) => _callback(new NativeInputTransition(timestamp, 0, _key, down));
 

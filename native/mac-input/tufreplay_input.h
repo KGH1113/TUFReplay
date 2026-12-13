@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-#define TUFREPLAY_INPUT_ABI_VERSION 3u
+#define TUFREPLAY_INPUT_ABI_VERSION 4u
 #define TUFREPLAY_INPUT_KEY_CAPACITY 160u
 #define TUFREPLAY_INPUT_MOUSE_BASE 128u
 
@@ -52,6 +52,23 @@ typedef struct tufreplay_input_stats {
   uint32_t queue_depth;
 } tufreplay_input_stats;
 
+// An event that reached the tap more than a second after it happened, which marks the
+// capture TUFREPLAY_INPUT_FAULT_EVENT_DELAYED.
+typedef struct tufreplay_input_late_event {
+  uint64_t timestamp_ns; // When it happened, on the clock of tufreplay_input_clock_now_ns.
+  uint64_t delay_ns;     // How long after that the tap received it.
+  uint32_t event_type;   // Its CGEventType.
+  uint32_t code;         // Its key code, or its mouse button.
+} tufreplay_input_late_event;
+
+// The late events since the last take: how many, the first and the slowest. A late event that
+// arrives while a take is copying them is only counted.
+typedef struct tufreplay_input_late_events {
+  uint64_t count;
+  tufreplay_input_late_event first;
+  tufreplay_input_late_event slowest;
+} tufreplay_input_late_events;
+
 uint32_t tufreplay_input_abi_version(void);
 int32_t tufreplay_input_check_access(void);
 int32_t tufreplay_input_request_access(void);
@@ -68,6 +85,7 @@ int32_t tufreplay_input_copy_state(void *opaque_context, uint8_t *key_down, int3
 uint64_t tufreplay_input_take_dropped(void *opaque_context);
 uint32_t tufreplay_input_take_faults(void *opaque_context);
 void tufreplay_input_get_stats(void *opaque_context, tufreplay_input_stats *stats);
+void tufreplay_input_take_late_events(void *opaque_context, tufreplay_input_late_events *late);
 
 #if defined(__cplusplus)
 }

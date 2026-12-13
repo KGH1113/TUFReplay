@@ -61,9 +61,26 @@ internal struct MacOsCGEventNativeStats
   public uint QueueDepth;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct MacOsCGEventLateEvent
+{
+  public ulong TimestampNs;
+  public ulong DelayNs;
+  public uint EventType;
+  public uint Code;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct MacOsCGEventLateEvents
+{
+  public ulong Count;
+  public MacOsCGEventLateEvent First;
+  public MacOsCGEventLateEvent Slowest;
+}
+
 internal sealed class MacOsCGEventNativeLibrary
 {
-  private const uint ExpectedAbiVersion = 3;
+  private const uint ExpectedAbiVersion = 4;
   private const int RtldNow = 2;
   private static readonly object LoadGate = new object();
   private static MacOsCGEventNativeLibrary _instance;
@@ -106,6 +123,9 @@ internal sealed class MacOsCGEventNativeLibrary
   [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
   private delegate void GetStatsDelegate(IntPtr context, out MacOsCGEventNativeStats stats);
 
+  [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+  private delegate void TakeLateEventsDelegate(IntPtr context, out MacOsCGEventLateEvents late);
+
   private readonly IntPtr _handle;
   private readonly AccessDelegate _checkAccess;
   private readonly AccessDelegate _requestAccess;
@@ -122,6 +142,7 @@ internal sealed class MacOsCGEventNativeLibrary
   private readonly TakeDroppedDelegate _takeDropped;
   private readonly TakeFaultsDelegate _takeFaults;
   private readonly GetStatsDelegate _getStats;
+  private readonly TakeLateEventsDelegate _takeLateEvents;
 
   private MacOsCGEventNativeLibrary(string path)
   {
@@ -152,6 +173,7 @@ internal sealed class MacOsCGEventNativeLibrary
     _takeDropped = Bind<TakeDroppedDelegate>("tufreplay_input_take_dropped");
     _takeFaults = Bind<TakeFaultsDelegate>("tufreplay_input_take_faults");
     _getStats = Bind<GetStatsDelegate>("tufreplay_input_get_stats");
+    _takeLateEvents = Bind<TakeLateEventsDelegate>("tufreplay_input_take_late_events");
   }
 
   public static bool TryLoad(out MacOsCGEventNativeLibrary library, out string failure)
@@ -227,6 +249,12 @@ internal sealed class MacOsCGEventNativeLibrary
   {
     _getStats(context, out MacOsCGEventNativeStats stats);
     return stats;
+  }
+
+  public MacOsCGEventLateEvents TakeLateEvents(IntPtr context)
+  {
+    _takeLateEvents(context, out MacOsCGEventLateEvents late);
+    return late;
   }
 
   private T Bind<T>(string name)

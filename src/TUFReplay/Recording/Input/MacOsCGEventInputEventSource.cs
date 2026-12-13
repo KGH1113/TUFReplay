@@ -7,7 +7,10 @@ using TUFReplay.Shared.NativeInput;
 
 namespace TUFReplay.Recording.Input;
 
-internal sealed class MacOsCGEventInputEventSource : INativeInputEventSource, INativeInputCaptureHealth
+internal sealed class MacOsCGEventInputEventSource
+  : INativeInputEventSource,
+    INativeInputCaptureHealth,
+    INativeInputLateEvents
 {
   private const int BatchCapacity = 256;
   private static readonly int[] PhysicalKeyCodes = CreatePhysicalKeyCodes();
@@ -154,6 +157,58 @@ internal sealed class MacOsCGEventInputEventSource : INativeInputEventSource, IN
       if ((faults & MacOsCaptureFaults.EventDelayed) != 0)
         return ReplayUnavailableReasons.InputEventDelayed;
       return null;
+    }
+  }
+
+  public bool TryTakeLateEvents(out NativeInputLateEvents late)
+  {
+    lock (_lifecycleGate)
+    {
+      late = default;
+      if (_context == IntPtr.Zero || _clock == null)
+        return false;
+      MacOsCGEventLateEvents native = _library.TakeLateEvents(_context);
+      if (native.Count == 0)
+        return false;
+      late = new NativeInputLateEvents(Saturate(native.Count), ToLateEvent(native.First), ToLateEvent(native.Slowest));
+      return true;
+    }
+  }
+
+  private NativeInputLateEvent ToLateEvent(MacOsCGEventLateEvent late) =>
+    late.DelayNs == 0
+      ? default
+      : new NativeInputLateEvent(
+        _clock.ToStopwatchTicks(late.TimestampNs),
+        Saturate(late.DelayNs),
+        DescribeEvent(late.EventType, late.Code)
+      );
+
+  // CGEventType names, with the key code or mouse button.
+  internal static string DescribeEvent(uint type, uint code)
+  {
+    switch (type)
+    {
+      case 1:
+        return "leftMouseDown";
+      case 2:
+        return "leftMouseUp";
+      case 3:
+        return "rightMouseDown";
+      case 4:
+        return "rightMouseUp";
+      case 10:
+        return "keyDown 0x" + code.ToString("X2");
+      case 11:
+        return "keyUp 0x" + code.ToString("X2");
+      case 12:
+        return "flagsChanged 0x" + code.ToString("X2");
+      case 25:
+        return "otherMouseDown button " + code;
+      case 26:
+        return "otherMouseUp button " + code;
+      default:
+        return "event type " + type + " code " + code;
     }
   }
 

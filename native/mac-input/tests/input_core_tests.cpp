@@ -91,10 +91,49 @@ void test_concurrent_long_stream() {
   require(received + core.take_dropped() == total, "long stream lost unaccounted events");
 }
 
+void test_late_events() {
+  InputCore core;
+  constexpr uint64_t second = 1'000'000'000;
+  core.observe_delay(10, 20 + second, 10, 49);       // Space down, a hair over a second late.
+  core.observe_delay(500, 500 + second - 1, 11, 49); // In time.
+  core.observe_delay(600, 600 + 3 * second, 12, 56); // Left Shift, the slowest.
+  core.observe_delay(700, 700 + 2 * second, 1, 0);
+  tufreplay_input_late_events late{};
+  core.take_late_events(&late);
+  require(late.count == 3, "late events were miscounted");
+  require(late.first.timestamp_ns == 10 && late.first.delay_ns == second + 10 && late.first.event_type == 10
+    && late.first.code == 49, "first late event changed");
+  require(late.slowest.timestamp_ns == 600 && late.slowest.delay_ns == 3 * second && late.slowest.event_type == 12
+    && late.slowest.code == 56, "slowest late event changed");
+  require(core.take_faults() == TUFREPLAY_INPUT_FAULT_EVENT_DELAYED, "late events did not mark the fault");
+  core.take_late_events(&late);
+  require(late.count == 0 && late.first.delay_ns == 0 && late.slowest.delay_ns == 0, "late events were not consumed");
+}
+
+void test_concurrent_late_events() {
+  InputCore core;
+  constexpr uint64_t total = 200'000;
+  std::thread producer([&] {
+    for (uint64_t i = 0; i < total; ++i) core.observe_delay(i, i + 2'000'000'000, 10, 0);
+  });
+  uint64_t counted = 0;
+  tufreplay_input_late_events late{};
+  while (counted < total) {
+    core.take_late_events(&late);
+    counted += late.count;
+    std::this_thread::yield();
+  }
+  producer.join();
+  core.take_late_events(&late);
+  require(counted + late.count == total, "a take lost or doubled late events");
+}
+
 int main() {
   test_fifo_repeat_and_mouse();
   test_modifiers_and_caps();
   test_faults_and_overflow();
   test_concurrent_long_stream();
+  test_late_events();
+  test_concurrent_late_events();
   std::cout << "TUFReplay CGEvent input core tests passed.\n";
 }
