@@ -2,6 +2,7 @@ using Newtonsoft.Json.Linq;
 using TUFReplay.ModApi.Playback;
 using TUFReplay.Replay.Export;
 using TUFReplay.Replay.Models;
+using TUFReplay.Replay.Playback;
 using TUFReplay.Replay.Rendering;
 using UnityEngine;
 using static TestFixture;
@@ -13,6 +14,9 @@ internal static class RenderHostSuite
   internal static void RunAll(string root)
   {
     ReadsTheBundleItWrote(root);
+    PlaysHitsAtTheirRecordedAngles();
+    FinishesOnlyTheLastHitOnItsOwnTile();
+    DeliversKeysAtTheirRecordedTimes();
     TellsOrbitRenderAbsoluteMediaPaths(root);
     RefusesMediaOutsideTheBundle(root);
     LeavesTheCameraItDrawsOutOfTheRequest(root);
@@ -23,6 +27,91 @@ internal static class RenderHostSuite
     KeepsTheRecordedSpeedMultiplier(root);
     GivesOrbitRenderOverlayVideosAsJson();
     Console.WriteLine("TUFReplay render host tests passed.");
+  }
+
+  private static void PlaysHitsAtTheirRecordedAngles()
+  {
+    using var reader = new StringReader(
+      RecordingCsvReader.HitsHeader
+        + "\n400000,45,-0.125,0,0,0,0,0.875,1,0,0,0,Perfect"
+        + "\n400000,46,-0.125,0,0,0,0,1.125,1,0,0,0,Perfect"
+        + "\n900000,47,0,0,0,1,0,1,1,1,0,0,Midspin"
+        + "\n900000,48,0.125,0,0,0,0,1.125,1,0,0,1,Perfect\n"
+    );
+    RecordedHitEvent[] hits = RecordingCsvReader.ReadHits(reader);
+    ReplayHitContext hit = hits[2].ToContext(14);
+    Assert(
+      hit.CurrentFloorID == 47 && hit.IsAuto && hit.MidspinInfiniteMargin && hit.ResolvedHitMargin == 14,
+      "The render lost the midspin's recorded state when passing it to the replay player."
+    );
+    var played = new List<int>();
+    // The first position is the frame's starting planet. Each switch reveals the next one.
+    var sequence = new ReplayHitSequence<Queue<ReplayHitPosition>>(
+      hits.Length,
+      i => hits[i].Position,
+      planets => planets.Peek(),
+      (planets, i) =>
+      {
+        planets.Dequeue();
+        played.Add(hits[i].FloorId);
+        return true;
+      }
+    );
+    HitContextTickResult Tick(params ReplayHitPosition[] planets) =>
+      sequence.Tick(new Queue<ReplayHitPosition>(planets));
+
+    var first = new ReplayHitPosition(45, 0, ReplayHitPosition.RelativeAngle(0.875, 1, clockwise: true));
+    var waiting = new ReplayHitPosition(46, 0, ReplayHitPosition.RelativeAngle(1.25, 1, clockwise: false));
+    Assert(Tick(first, waiting).PlayedCount == 1, "A shared timestamp skipped the next planet's orbit.");
+    Assert(!Tick(waiting).PlayedAny && sequence.NextIndex == 1, "The next planet switched before its angle.");
+
+    var second = new ReplayHitPosition(46, 0, ReplayHitPosition.RelativeAngle(1.125, 1, clockwise: false));
+    var midspin = new ReplayHitPosition(47, 0, 0);
+    var beforeTransition = new ReplayHitPosition(48, 0, 0.5);
+    Assert(Tick(second, midspin, beforeTransition).PlayedCount == 2, "A later timestamp delayed a due midspin.");
+    Assert(Tick(new ReplayHitPosition(48, 2, 0.5)).HasError, "A skipped freeroam section went undetected.");
+    Assert(Tick(new ReplayHitPosition(48, 1, 0.125)).PlayedCount == 1, "The pending section's hit was lost.");
+    Assert(sequence.Finished && played.SequenceEqual(new[] { 45, 46, 47, 48 }), "Hits changed order or repeated.");
+  }
+
+  private static void FinishesOnlyTheLastHitOnItsOwnTile()
+  {
+    var sequence = new ReplayHitSequence<ReplayHitPosition>(
+      2,
+      i => new ReplayHitPosition(45 + i, 1, 0),
+      position => position,
+      (_, _) => true
+    );
+    Assert(
+      !sequence.Tick(new ReplayHitPosition(45, 1, -0.2), finishLastHit: true).PlayedAny,
+      "The end of gameplay advanced an earlier hit before its angle."
+    );
+    Assert(sequence.Tick(new ReplayHitPosition(45, 1, 0)).PlayedCount == 1, "The first hit did not play.");
+    Assert(
+      !sequence.Tick(new ReplayHitPosition(46, 0, 0), finishLastHit: true).PlayedAny,
+      "The last hit crossed a freeroam boundary."
+    );
+    var lastFrame = new ReplayHitPosition(46, 1, -0.001);
+    Assert(!sequence.Tick(lastFrame).PlayedAny, "The last hit ran early during ordinary playback.");
+    Assert(
+      sequence.Tick(lastFrame, finishLastHit: true).PlayedCount == 1 && sequence.Finished,
+      "The recorded end preempted the final hit on its own tile."
+    );
+  }
+
+  private static void DeliversKeysAtTheirRecordedTimes()
+  {
+    using var reader = new StringReader(
+      RecordingCsvReader.InputsHeader + "\n-1000,A,1,0\n200000,A,0,1\n200000,B,1,2\n"
+    );
+    var cursor = new ReplayEventCursor(RecordingCsvReader.ReadInputs(reader));
+    var keys = new List<RecordedKeyEvent>();
+    cursor.AdvanceInputsTo(-1000, keys.Add);
+    cursor.AdvanceInputsTo(199999, keys.Add);
+    Assert(keys.Count == 1 && keys[0].Down, "A countdown key was lost or released early.");
+    cursor.AdvanceInputsTo(200000, keys.Add);
+    cursor.AdvanceInputsTo(200000, keys.Add);
+    Assert(keys.Count == 3 && !keys[1].Down && keys[2].Key == "B", "Equal-time keys changed order or repeated.");
   }
 
   private static void GivesOrbitRenderOverlayVideosAsJson()

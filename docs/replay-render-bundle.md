@@ -125,6 +125,14 @@ timeUs,floorId,angle,overloadCounter,noFailHit,isAuto,nextFloorAuto,cachedAngle,
 Hit geometry, overload state, flags, free-roam section, and resolved `HitMargin` enum name
 are preserved. Equal-time hits retain their stored order. Numeric CSV data uses invariant culture.
 
+The hosted replay follows the same hit sequence as the in-game replay. On the matching
+`floorId` and `freeRoamSection`, it waits for the planet to reach `angle` (the signed
+difference from the target exit angle in radians, adjusted for rotation direction).
+It checks the new planet after every hit. Several hits can share a recorded `timeUs`
+when a frame stalls and still play on separate frames. At the end of gameplay, the host
+can finish the last accepted hit on its matching tile and section before leaving player
+control. Keys and mod events continue to follow their recorded times.
+
 ## Media coordinates and timing
 
 When present, `media.webcam` has an owned relative `path`, source `width` and `height`,
