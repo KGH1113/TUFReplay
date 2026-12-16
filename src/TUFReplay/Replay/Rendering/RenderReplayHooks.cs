@@ -21,7 +21,6 @@ internal static class RenderReplayHooks
     {
       foreach (var target in SuppressedMethods())
         Patch(target, nameof(Suppress));
-      Patch(AccessTools.Method(typeof(scrPlayer), nameof(scrPlayer.Hit)), nameof(AllowRecordedHit));
       Harmony.Patch(
         AccessTools.Method(typeof(scrPlayer), nameof(scrPlayer.Die)),
         prefix: new HarmonyMethod(typeof(RenderReplayHooks), nameof(AllowRecordedFailure))
@@ -35,9 +34,6 @@ internal static class RenderReplayHooks
         AccessTools.Method(typeof(scrController), nameof(scrController.Fail2Action)),
         postfix: new HarmonyMethod(typeof(RenderReplayHooks), nameof(DeathAnimationCompleted))
       );
-      Patch(AccessTools.Method(typeof(scrPlanet), nameof(scrPlanet.SwitchChosen)), nameof(RestoreCachedAngle));
-      Patch(AccessTools.Method(typeof(scrMisc), nameof(scrMisc.GetHitMarginInDeg)), nameof(RecordedMargin));
-      Patch(AccessTools.Method(typeof(scrMisc), nameof(scrMisc.GetHitMarginInSec)), nameof(RecordedMargin));
       Patch(AccessTools.PropertyGetter(typeof(scrPlayer), nameof(scrPlayer.holding)), nameof(Holding));
       Patch(AccessTools.Method(typeof(scrController), nameof(scrController.UpdateFreeroam)), nameof(AllowFreeroam));
       Patch(AccessTools.Method(typeof(scrConductor), nameof(scrConductor.StartMusic)), nameof(PrepareMusic));
@@ -79,6 +75,7 @@ internal static class RenderReplayHooks
     yield return AccessTools.Method(typeof(scrController), nameof(scrController.SaveProgress));
     yield return AccessTools.Method(typeof(scrController), "Fail2_Update");
     yield return AccessTools.Method(typeof(scrPlayer), nameof(scrPlayer.Simulated_PlayerControl_Update));
+    yield return AccessTools.Method(typeof(scrPlayer), nameof(scrPlayer.Hit));
     yield return AccessTools.Method(typeof(scrPlanet), "AsyncRefreshAngles");
     yield return AccessTools.Method(typeof(scrMistakesManager), "SaveCheckpointProgress");
   }
@@ -100,8 +97,6 @@ internal static class RenderReplayHooks
 
   private static bool Suppress() => Current == null;
 
-  private static bool AllowRecordedHit() => Current == null || Current.ApplyingRecordedHit;
-
   private static bool AllowRecordedFailure() =>
     Current == null || Current.ApplyingRecordedHit || Current.ApplyingTerminalDeath;
 
@@ -112,20 +107,6 @@ internal static class RenderReplayHooks
   private static bool AllowFreeroam() => Current == null || Current.ApplyingFreeroam;
 
   private static void PrepareMusic() => Current?.ApplyPreparedSettings();
-
-  private static void RestoreCachedAngle(scrPlanet __instance)
-  {
-    if (Current?.ActiveHit is RecordedHitEvent hit)
-      __instance.cachedAngle = hit.CachedAngle;
-  }
-
-  private static bool RecordedMargin(ref HitMargin __result)
-  {
-    if (Current?.ApplyingRecordedHit != true)
-      return true;
-    __result = Current.ActiveMargin;
-    return false;
-  }
 
   private static bool Holding(ref bool __result)
   {

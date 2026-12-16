@@ -9,6 +9,8 @@ internal static class AdofaiRuntimeCompatibility
 {
   private delegate scrPlanet SwitchChosenWithTick(scrPlanet planet, long? hitTick);
   private delegate scrPlanet SwitchChosenLegacy(scrPlanet planet);
+  private delegate bool HitInputEvent(scrPlayer player, bool isAuto, InputEventState state, bool handleAll);
+  private delegate bool HitInputEventLegacy(scrPlayer player, bool isAuto, InputEventState state);
   private delegate void UpdateHitErrorMeter(
     scrController controller,
     scrFloor floor,
@@ -42,6 +44,10 @@ internal static class AdofaiRuntimeCompatibility
     typeof(scrPlayer),
     "HitInputEvent",
     new[] { typeof(bool), typeof(InputEventState) }
+  );
+  private static readonly HitInputEvent ModernHitInputEvent = CreateDelegate<HitInputEvent>(ModernHitInputEventMethod);
+  private static readonly HitInputEventLegacy LegacyHitInputEvent = CreateDelegate<HitInputEventLegacy>(
+    LegacyHitInputEventMethod
   );
   private static readonly SwitchChosenWithTick ModernSwitchChosen = CreateDelegate<SwitchChosenWithTick>(
     AccessTools.Method(typeof(scrPlanet), "SwitchChosen", new[] { typeof(long?) })
@@ -98,6 +104,15 @@ internal static class AdofaiRuntimeCompatibility
   // The input-event method Hit calls before switching planets; null on builds that
   // resolve input events inside Hit. InputEventState is the second parameter in both.
   internal static MethodInfo PlayerHitInputEventMethod => ModernHitInputEventMethod ?? LegacyHitInputEventMethod;
+
+  // Replay the level's input effects without asking them to accept the recorded hit again.
+  internal static void PlayHitInputEffects(scrPlayer player, bool isAuto)
+  {
+    if (ModernHitInputEvent != null)
+      ModernHitInputEvent(player, isAuto, InputEventState.Down, false);
+    else
+      LegacyHitInputEvent?.Invoke(player, isAuto, InputEventState.Down);
+  }
 
   internal static RunJudgmentSystem ParseJudgmentSystem(string value)
   {

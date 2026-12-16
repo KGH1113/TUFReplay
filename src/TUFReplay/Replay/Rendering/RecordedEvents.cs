@@ -1,3 +1,5 @@
+using TUFReplay.Replay.Playback;
+
 namespace TUFReplay.Replay.Rendering;
 
 internal readonly struct RecordedKeyEvent
@@ -62,4 +64,23 @@ internal readonly struct RecordedHitEvent
   public bool RdcAuto { get; }
   public int FreeRoamSection { get; }
   public string Margin { get; }
+
+  internal ReplayHitPosition Position => new(FloorId, FreeRoamSection, Angle);
+
+  internal ReplayHitContext ToContext(int margin) =>
+    new(
+      FloorId,
+      Angle,
+      OverloadCounter,
+      NoFailHit,
+      IsAuto,
+      NextFloorAuto,
+      CachedAngle,
+      TargetExitAngle,
+      MidspinInfiniteMargin,
+      RdcAuto,
+      FreeRoamSection,
+      margin,
+      TimeUs
+    );
 }

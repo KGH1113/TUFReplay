@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
 using TUFReplay.Activity.Models;
-using TUFReplay.Replay.Playback;
 using TUFReplay.Replay.Sessions;
-using TUFReplay.Replay.Transport;
 using TUFReplay.Shared.Compatibility;
 using UnityEngine;
 
@@ -13,12 +11,24 @@ public sealed class ReplayHitContextPlayer
 {
   private readonly List<ReplayHitContext> _contexts;
   private readonly HitMargin?[] _recordedMargins;
-  private int _nextIndex;
+  private readonly ReplayHitSequence<scrController> _hits;
 
   public ReplayHitContextPlayer(List<ReplayHitContext> contexts, RunJudgmentSystem judgmentSystem)
   {
     _contexts = contexts ?? new List<ReplayHitContext>();
     _recordedMargins = ResolveRecordedMargins(_contexts, judgmentSystem);
+    _hits = new ReplayHitSequence<scrController>(
+      _contexts.Count,
+      TargetPosition,
+      ReplayHitPosition.Current,
+      (controller, i) => PlayHit(controller.playerOne, _contexts[i], _recordedMargins[i])
+    );
+  }
+
+  private ReplayHitPosition TargetPosition(int index)
+  {
+    ReplayHitContext hit = _contexts[index];
+    return new ReplayHitPosition(hit.CurrentFloorID, hit.CurFreeRoamSection, hit.CurrAngle);
   }
 
   // The judgment each hit gets when applied; see ReplayHitMarginPatch. Null leaves the hit to
@@ -43,14 +53,11 @@ public sealed class ReplayHitContextPlayer
     return margins;
   }
 
-  public int Count => _contexts.Count;
-  public int NextIndex => _nextIndex;
-  public bool Finished => _nextIndex >= _contexts.Count;
+  public int Count => _hits.Count;
+  public int NextIndex => _hits.NextIndex;
+  public bool Finished => _hits.Finished;
 
-  public void Reset()
-  {
-    _nextIndex = 0;
-  }
+  public void Reset() => _hits.NextIndex = 0;
 
   // Every hit from the planet's floor on is still to play. A seek puts the planet on the floor the
   // song position gives by the floors' entry times; a hit there that was early, and so already done
@@ -59,22 +66,15 @@ public sealed class ReplayHitContextPlayer
   // the floor's length, so playing it a moment late shifts no later hit.
   public int ResetTo(scrController controller)
   {
-    _nextIndex = 0;
-
-    if (controller == null || controller.currFloor == null || _contexts.Count == 0)
-    {
-      return _nextIndex;
-    }
+    Reset();
+    if (controller == null || controller.currFloor == null)
+      return NextIndex;
 
     int floor = controller.currFloor.seqID;
     int freeRoamSection = controller.curFreeRoamSection;
-
-    while (_nextIndex < _contexts.Count && IsBeforePlaybackPosition(_contexts[_nextIndex], floor, freeRoamSection))
-    {
-      _nextIndex++;
-    }
-
-    return _nextIndex;
+    while (!Finished && IsBeforePlaybackPosition(_contexts[NextIndex], floor, freeRoamSection))
+      _hits.NextIndex++;
+    return NextIndex;
   }
 
   public int ResetToAndRebuildJudgments(scrController controller)
@@ -109,120 +109,30 @@ public sealed class ReplayHitContextPlayer
     return (HitMargin)context.ResolvedHitMargin;
   }
 
-  public ReplayHitContext? PeekNext()
-  {
-    if (_nextIndex >= _contexts.Count)
-      return null;
-    return _contexts[_nextIndex];
-  }
+  public ReplayHitContext? PeekNext() => Finished ? null : _contexts[NextIndex];
 
   public HitContextTickResult Tick(scrController controller)
   {
-    if (controller == null || _contexts.Count == 0 || _nextIndex >= _contexts.Count)
-    {
-      return HitContextTickResult.None;
-    }
-
-    if (controller.currFloor == null || controller.playerOne == null)
-    {
-      return HitContextTickResult.None;
-    }
-
-    int played = 0;
-    int ignoredFalseResults = 0;
-    ReplayHitContext next = _contexts[_nextIndex];
-    int positionComparison = ComparePlaybackPosition(
-      controller.currFloor.seqID,
-      controller.curFreeRoamSection,
-      next.CurrentFloorID,
-      next.CurFreeRoamSection
-    );
-
-    if (positionComparison > 0)
-    {
-      return HitContextTickResult.Failed(
-        "mismatch floor="
-          + controller.currFloor.seqID
-          + ", expected="
-          + next.CurrentFloorID
-          + ", freeRoam="
-          + controller.curFreeRoamSection
-          + ", expectedFreeRoam="
-          + next.CurFreeRoamSection
-      );
-    }
-    if (positionComparison < 0)
+    if (controller == null || Finished || controller.currFloor == null || controller.playerOne == null)
       return HitContextTickResult.None;
 
-    float angle = GetCurrentAngle(controller);
-    while (
-      controller.currFloor.seqID == next.CurrentFloorID
-      && controller.curFreeRoamSection == next.CurFreeRoamSection
-      && angle >= next.CurrAngle
-    )
+    try
     {
-      bool hitResult;
-      try
-      {
-        hitResult = PlayHit(controller.playerOne, next, _recordedMargins[_nextIndex]);
-      }
-      catch (System.Exception exception)
-      {
-        return HitContextTickResult.Failed("hit_exception:" + exception.GetType().Name + ":" + exception.Message);
-      }
-
-      if (!hitResult)
-      {
-        ignoredFalseResults++;
-      }
-
-      played++;
-      _nextIndex++;
-
-      if (_nextIndex >= _contexts.Count)
-      {
-        break;
-      }
-
-      next = _contexts[_nextIndex];
-      positionComparison = ComparePlaybackPosition(
-        controller.currFloor.seqID,
-        controller.curFreeRoamSection,
-        next.CurrentFloorID,
-        next.CurFreeRoamSection
-      );
-
-      if (positionComparison > 0)
-      {
-        return HitContextTickResult.Failed(
-          "mismatch after hit floor="
-            + controller.currFloor.seqID
-            + ", expected="
-            + next.CurrentFloorID
-            + ", freeRoam="
-            + controller.curFreeRoamSection
-            + ", expectedFreeRoam="
-            + next.CurFreeRoamSection
-        );
-      }
-      if (positionComparison < 0)
-        break;
-
-      angle = GetCurrentAngle(controller);
+      return _hits.Tick(controller);
     }
-
-    return played > 0 ? HitContextTickResult.Played(played, ignoredFalseResults) : HitContextTickResult.None;
+    catch (Exception exception)
+    {
+      return HitContextTickResult.Failed("hit_exception:" + exception.GetType().Name + ":" + exception.Message);
+    }
   }
 
-  public bool ShouldBlockFreeroam(scrController controller)
+  public bool ShouldBlockFreeroam(scrController controller) =>
+    !Finished && ShouldBlockFreeroam(controller, _contexts[NextIndex].CurFreeRoamSection);
+
+  internal static bool ShouldBlockFreeroam(scrController controller, int nextSection)
   {
-    if (controller == null || _nextIndex >= _contexts.Count)
+    if (controller == null || nextSection != controller.curFreeRoamSection || ADOBase.lm == null)
       return false;
-
-    ReplayHitContext next = _contexts[_nextIndex];
-    if (next.CurFreeRoamSection != controller.curFreeRoamSection || ADOBase.lm == null)
-      return false;
-
     List<scrFloor> sections = ADOBase.lm.listFreeroamStartTiles;
     return sections != null
       && sections.Count > 0
@@ -230,7 +140,12 @@ public sealed class ReplayHitContextPlayer
       && controller.curFreeRoamSection < sections.Count;
   }
 
-  private static bool PlayHit(scrPlayer player, ReplayHitContext hit, HitMargin? recordedMargin)
+  internal static bool PlayHit(
+    scrPlayer player,
+    ReplayHitContext hit,
+    HitMargin? recordedMargin,
+    Action<scrPlayer, bool> inputEffects = null
+  )
   {
     scrController controller = scrController.instance;
     if (player == null || controller == null || player.planetarySystem?.chosenPlanet?.currfloor == null)
@@ -248,7 +163,6 @@ public sealed class ReplayHitContextPlayer
     {
       player.consecMultipressCounter = 0;
       controller.multipressPenalty = false;
-      player.failBar.overloadCounter = 0f;
 
       controller.noFailInfiniteMargin = hit.NoFailHit;
 
@@ -258,7 +172,8 @@ public sealed class ReplayHitContextPlayer
       );
       player.planetarySystem.chosenPlanet.SetTargetExitAngle(hit.TargetExitAngle + turns);
       player.midspinInfiniteMargin = hit.MidspinInfiniteMargin;
-      player.failBar.overloadCounter = hit.OverloadCounter;
+      if (player.failBar != null)
+        player.failBar.overloadCounter = hit.OverloadCounter;
       player.planetarySystem.chosenPlanet.angle = hit.CachedAngle + turns;
       RDC.auto = hit.RDCAuto;
 
@@ -292,6 +207,7 @@ public sealed class ReplayHitContextPlayer
 
       bool nextFloorAuto = hit.NextFloorAuto;
       player.planetarySystem.chosenPlanet.cachedAngle = player.planetarySystem.chosenPlanet.angle;
+      inputEffects?.Invoke(player, hit.IsAuto);
 
       player.planetarySystem.chosenPlanet.next.planetRenderer.ChangeFace(true);
       scrPlanet hitPlanet = player.planetarySystem.chosenPlanet;
@@ -387,17 +303,6 @@ public sealed class ReplayHitContextPlayer
       RDC.auto = previousRdcAuto;
       ReplaySessionService.SuppressReplayMarkFail();
     }
-  }
-
-  private static float GetCurrentAngle(scrController controller)
-  {
-    float angle = (float)(controller.chosenPlanet.angle - controller.chosenPlanet.targetExitAngle);
-    if (!controller.playerOne.planetarySystem.isCW)
-    {
-      angle *= -1f;
-    }
-
-    return angle;
   }
 
   internal static int ComparePlaybackPosition(

@@ -7,6 +7,7 @@ using Newtonsoft.Json.Linq;
 using TUFReplay.ModApi.Playback;
 using TUFReplay.Replay.Playback;
 using TUFReplay.Replay.Rendering.Webcam;
+using TUFReplay.Shared.Compatibility;
 using TUFReplay.Shared.Game;
 using UnityEngine;
 
@@ -24,15 +25,16 @@ namespace TUFReplay.Replay.Rendering;
 /// <see cref="BeforeSimulationFrame"/> and <see cref="AfterSimulationFrame"/> around the game's
 /// simulation, <see cref="GetOverlayVideos"/> once a completed video is written (OrbitRender with
 /// <c>OverlayVideoVersion</c> 1), <see cref="End"/> and <see cref="RestoreAfterRender"/>. The
-/// replay logic follows TUFReplay-Renderer's recorded replay driver.
+/// planet follows the same hit sequence as a replay in the game.
 /// </remarks>
 internal sealed class RenderReplayHost
 {
   private static readonly FieldInfo RawSongPosition = AccessTools.Field(typeof(scrConductor), "_songposition_minusi");
-  private static readonly FieldInfo FreeroamUpTime = AccessTools.Field(typeof(scrController), "freeroamUpTime");
 
   private readonly RecordingBundle _bundle;
   private readonly ReplayEventCursor _cursor;
+  private readonly ReplayHitSequence<scrController> _hits;
+  private readonly Action<RecordedKeyEvent> _applyInput;
   private readonly double _endDelaySeconds;
   private readonly long _terminalTimeUs;
   private readonly Dictionary<string, KeyCode> _keyCodes = new Dictionary<string, KeyCode>(StringComparer.Ordinal);
@@ -56,7 +58,6 @@ internal sealed class RenderReplayHost
   private bool _deathApplied;
   private bool _deathAnimationCompleted;
   private long? _deathStartedVideoTimeUs;
-  private RecordedHitEvent? _activeHit;
   private long _currentVideoTimeUs;
 
   /// <summary>The host a render is replaying with, or null.</summary>
@@ -86,7 +87,14 @@ internal sealed class RenderReplayHost
     (_terminalTimeUs, _endDelaySeconds) = bundle.Manifest.Replay.RenderEnding(endDelaySeconds, clearScreenLimitSeconds);
     _videoTicksAt = replayTimeUs => checked(ReplayToVideoTimeUs(replayTimeUs) * 10);
     GameplayRate = bundle.Manifest.Replay.EffectivePitch;
-    _cursor = new ReplayEventCursor(bundle.Inputs, bundle.Hits);
+    _cursor = new ReplayEventCursor(bundle.Inputs);
+    _applyInput = ApplyInput;
+    _hits = new ReplayHitSequence<scrController>(
+      bundle.Hits.Length,
+      i => _bundle.Hits[i].Position,
+      ReplayHitPosition.Current,
+      ApplyHit
+    );
     foreach (RecordedKeyEvent input in bundle.Inputs)
     {
       if (_keyCodes.ContainsKey(input.Key))
@@ -130,11 +138,9 @@ internal sealed class RenderReplayHost
 
   internal bool CompetitiveMode => _bundle.Manifest.Replay.JudgmentSystem == "ModernCompetitive";
   internal float InputCalibrationSeconds => (float)(_bundle.Manifest.Replay.GameInputOffsetMs / 1000d);
-  internal bool ApplyingRecordedHit => _activeHit.HasValue;
+  internal bool ApplyingRecordedHit { get; private set; }
   internal bool ApplyingTerminalDeath { get; private set; }
   internal bool ApplyingFreeroam { get; private set; }
-  internal RecordedHitEvent? ActiveHit => _activeHit;
-  internal HitMargin ActiveMargin => _margins[_activeHit.Value.Margin];
   internal bool HasHeldKeys => _heldKeys.Count != 0;
 
   internal void DeathStarted()
@@ -269,7 +275,7 @@ internal sealed class RenderReplayHost
       {
         // Countdown keys show before the player can be judged.
         long countdownUs = checked((long)Math.Floor(_timeline.OutputToReplay(_currentVideoTimeUs)));
-        _cursor.AdvanceInputsTo(countdownUs, ApplyInput);
+        _cursor.AdvanceInputsTo(countdownUs, _applyInput);
         return;
       }
       double recordingUs = (conductor.songposition_minusi - replay.GameplayStartSongPosition) * 1_000_000d;
@@ -288,19 +294,9 @@ internal sealed class RenderReplayHost
     // Values mods recorded during the run reach them at their times, before that frame's keys.
     long recordedTimeUs = Math.Min(timeUs, _terminalTimeUs);
     ReplaySessions.AdvanceEvents(recordedTimeUs, _videoTicksAt);
-    _cursor.AdvanceTo(recordedTimeUs, ApplyInput, ApplyHit);
+    _cursor.AdvanceInputsTo(recordedTimeUs, _applyInput);
     if (controller.state == States.PlayerControl)
-    {
-      ApplyingFreeroam = true;
-      try
-      {
-        controller.UpdateFreeroam();
-      }
-      finally
-      {
-        ApplyingFreeroam = false;
-      }
-    }
+      AdvanceGameplay(controller, recordedTimeUs, replay.GameplayEndTimeUs ?? _terminalTimeUs);
     if (!_won && replay.WonTimeUs.HasValue && timeUs >= replay.WonTimeUs.Value)
     {
       _won = true;
@@ -321,7 +317,7 @@ internal sealed class RenderReplayHost
       return;
     if (!_terminalReached)
     {
-      if (!_cursor.AllHitsConsumed)
+      if (!_hits.Finished)
         throw new InvalidOperationException("The render ended before all recorded judgments were applied.");
       _terminalReached = true;
       // Nothing is recorded after the end, so no key stays held through the end delay.
@@ -336,7 +332,7 @@ internal sealed class RenderReplayHost
   {
     if (_deathApplied || !(replay.DeathTimeUs is long deathTimeUs) || timeUs < deathTimeUs)
       return;
-    if (!_cursor.AllHitsConsumed)
+    if (!_hits.Finished)
       throw new InvalidOperationException("The render ended before all recorded judgments were applied.");
     _deathApplied = true;
     if (!controller.playerOne.alive)
@@ -492,87 +488,67 @@ internal sealed class RenderReplayHost
     }
   }
 
-  private void ApplyHit(RecordedHitEvent hit)
+  private void AdvanceGameplay(scrController controller, long recordedTimeUs, long gameplayEndUs)
   {
-    scrController controller = ADOBase.controller;
-    scrPlayer player = controller.playerOne;
-    using (SongPositionScope(hit.TimeUs))
+    if (
+      _hits.Finished
+      || !ReplayHitContextPlayer.ShouldBlockFreeroam(controller, _bundle.Hits[_hits.NextIndex].FreeRoamSection)
+    )
     {
-      SynchronizeFreeroam(hit.FreeRoamSection);
-      scrPlanet planet = player.planetarySystem.chosenPlanet;
-      if (planet == null || planet.currfloor == null || planet.currfloor.seqID != hit.FloorId)
-        throw new InvalidOperationException(
-          "The recorded level no longer matches tile "
-            + hit.FloorId
-            + ". Check that the original level and required mods are installed."
-        );
-      bool previousAuto = RDC.auto;
-      bool previousInfinite = controller.noFailInfiniteMargin;
-      HitMarginLimit previousLimit = GCS.hitMarginLimit;
-      scrFloor nextFloor = planet.currfloor.nextfloor;
-      bool previousNextAuto = nextFloor != null && nextFloor.auto;
-      try
-      {
-        _activeHit = hit;
-        // Accepted recorded hits must not inherit live multipress penalties.
-        player.consecMultipressCounter = 0;
-        controller.multipressPenalty = false;
-        RDC.auto = hit.RdcAuto;
-        controller.noFailInfiniteMargin = hit.NoFailHit;
-        // The resolved accepted hit decides; the viewer's perfect-only preference does not apply.
-        GCS.hitMarginLimit = HitMarginLimit.None;
-        player.midspinInfiniteMargin = hit.MidspinInfiniteMargin;
-        if (player.failBar != null)
-          player.failBar.overloadCounter = hit.OverloadCounter;
-        // CachedAngle is the planet's absolute angle right before the original hit, moved by the
-        // whole turns a start from a floor can put between the planet and the recording.
-        double turns = ReplayHitAngles.TurnsBetween(planet.targetExitAngle, hit.TargetExitAngle);
-        planet.angle = hit.CachedAngle + turns;
-        planet.cachedAngle = hit.CachedAngle + turns;
-        planet.SetTargetExitAngle(hit.TargetExitAngle + turns);
-        if (nextFloor != null)
-          nextFloor.auto = hit.NextFloorAuto;
-        if (planet.currfloor.holdLength > -1 && planet.currfloor.holdRenderer != null)
-          planet.currfloor.holdRenderer.Hit();
-        player.Hit(null, hit.IsAuto);
-      }
-      finally
-      {
-        _activeHit = null;
-        RDC.auto = previousAuto;
-        controller.noFailInfiniteMargin = previousInfinite;
-        GCS.hitMarginLimit = previousLimit;
-        if (nextFloor != null)
-          nextFloor.auto = previousNextAuto;
-      }
-    }
-    player.planetarySystem.chosenPlanet?.Update_RefreshAngles();
-  }
-
-  private void SynchronizeFreeroam(int expectedSection)
-  {
-    scrController controller = ADOBase.controller;
-    if (controller.curFreeRoamSection > expectedSection)
-      throw new InvalidOperationException("The freeroam state no longer matches the recording.");
-    while (controller.curFreeRoamSection < expectedSection)
-    {
-      int previousSection = controller.curFreeRoamSection;
       ApplyingFreeroam = true;
       try
       {
-        if (FreeroamUpTime == null)
-          throw new MissingFieldException(typeof(scrController).FullName, "freeroamUpTime");
-        FreeroamUpTime.SetValue(controller, Math.Max((float)FreeroamUpTime.GetValue(controller), 0.10001f));
         controller.UpdateFreeroam();
       }
       finally
       {
         ApplyingFreeroam = false;
       }
-      if (controller.curFreeRoamSection == previousSection)
-        throw new InvalidOperationException(
-          "The recorded freeroam transition could not be applied. Check the original level version."
-        );
+    }
+
+    if (_hits.Finished || controller.currFloor == null || controller.playerOne == null)
+      return;
+    // The recorded clear/death can share a game frame with the final accepted hit.
+    // Apply it before leaving PlayerControl, even if the simulated angle is just short.
+    bool finishLastHit = recordedTimeUs >= gameplayEndUs && _bundle.Hits[_hits.Count - 1].TimeUs <= gameplayEndUs;
+    HitContextTickResult result = _hits.Tick(controller, finishLastHit);
+    if (result.HasError)
+      throw new InvalidOperationException(
+        "The recorded level no longer matches tile "
+          + _bundle.Hits[_hits.NextIndex].FloorId
+          + ". Check that the original level and required mods are installed."
+      );
+  }
+
+  private bool ApplyHit(scrController controller, int index)
+  {
+    RecordedHitEvent hit = _bundle.Hits[index];
+    HitMargin margin = _margins[hit.Margin];
+    bool previousInfinite = controller.noFailInfiniteMargin;
+    HitMarginLimit previousLimit = GCS.hitMarginLimit;
+    scrFloor nextFloor = controller.currFloor.nextfloor;
+    bool previousNextAuto = nextFloor != null && nextFloor.auto;
+    try
+    {
+      ApplyingRecordedHit = true;
+      GCS.hitMarginLimit = HitMarginLimit.None;
+      if (nextFloor != null)
+        nextFloor.auto = hit.NextFloorAuto;
+      // Keep the simulation clock: hit.TimeUs may be the time of a stalled recording frame.
+      return ReplayHitContextPlayer.PlayHit(
+        controller.playerOne,
+        hit.ToContext((int)margin),
+        margin,
+        AdofaiRuntimeCompatibility.PlayHitInputEffects
+      );
+    }
+    finally
+    {
+      ApplyingRecordedHit = false;
+      controller.noFailInfiniteMargin = previousInfinite;
+      GCS.hitMarginLimit = previousLimit;
+      if (nextFloor != null)
+        nextFloor.auto = previousNextAuto;
     }
   }
 
