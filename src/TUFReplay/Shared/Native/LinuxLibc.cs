@@ -13,6 +13,8 @@ internal static unsafe class LinuxLibc
   public const int OpenReadOnly = 0x0;
   public const int OpenWriteOnly = 0x1;
   public const int OpenReadWrite = 0x2;
+  public const int OpenCreate = 0x40;
+  public const int OpenExclusive = 0x80;
   public const int OpenNonBlocking = 0x800;
   public const int OpenCloseOnExec = 0x80000;
 
@@ -58,6 +60,13 @@ internal static unsafe class LinuxLibc
 
   [DllImport(Library, EntryPoint = "open", SetLastError = true)]
   public static extern int Open([MarshalAs(UnmanagedType.LPStr)] string path, int flags);
+
+  // open with O_CREAT: the mode applies as the file is made.
+  [DllImport(Library, EntryPoint = "open", SetLastError = true)]
+  public static extern int Create([MarshalAs(UnmanagedType.LPStr)] string path, int flags, int mode);
+
+  [DllImport(Library, EntryPoint = "mkdir", SetLastError = true)]
+  public static extern int MakeDirectory([MarshalAs(UnmanagedType.LPStr)] string path, int mode);
 
   [DllImport(Library, EntryPoint = "close", SetLastError = true)]
   public static extern int Close(int fd);
