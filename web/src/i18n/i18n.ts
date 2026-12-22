@@ -13,6 +13,7 @@ import microphoneEn from "./locales/en/microphone.json";
 import renderEn from "./locales/en/render.json";
 import replayEn from "./locales/en/replay.json";
 import webcamEn from "./locales/en/webcam.json";
+import youtubeEn from "./locales/en/youtube.json";
 import activityKo from "./locales/ko/activity.json";
 import commonKo from "./locales/ko/common.json";
 import downloadsKo from "./locales/ko/downloads.json";
@@ -20,6 +21,7 @@ import microphoneKo from "./locales/ko/microphone.json";
 import renderKo from "./locales/ko/render.json";
 import replayKo from "./locales/ko/replay.json";
 import webcamKo from "./locales/ko/webcam.json";
+import youtubeKo from "./locales/ko/youtube.json";
 
 export const namespaces = [
   "common",
@@ -29,6 +31,7 @@ export const namespaces = [
   "webcam",
   "render",
   "downloads",
+  "youtube",
 ] as const;
 
 let initialization: Promise<void> | null = null;
@@ -46,6 +49,7 @@ export function initializeI18n() {
           render: renderEn,
           webcam: webcamEn,
           downloads: downloadsEn,
+          youtube: youtubeEn,
         },
         ko: {
           common: commonKo,
@@ -55,6 +59,7 @@ export function initializeI18n() {
           render: renderKo,
           webcam: webcamKo,
           downloads: downloadsKo,
+          youtube: youtubeKo,
         },
       },
       lng: detectInitialLanguage(),

@@ -8,11 +8,14 @@ import { OfflineBanner } from "@/components/activity/offline-banner";
 import { DownloadDialog } from "@/components/downloads/download-dialog";
 import { RenderDialog } from "@/components/render/render-dialog";
 import { ReplayLevelChoiceDialog } from "@/components/replay/replay-level-choice-dialog";
+import { UploadDialog } from "@/components/youtube/upload-dialog";
 import { useActivityPageViewModel } from "@/hooks/activity/use-activity-page-view-model";
 import { useLegacyReplayNotice } from "@/hooks/activity/use-legacy-replay-notice";
 import { useDownloadCenter } from "@/hooks/downloads/use-download-center";
 import { useRenderLauncher } from "@/hooks/render/use-render-launcher";
 import { useSidebarDrawer } from "@/hooks/shared/use-sidebar-drawer";
+import { useYouTube } from "@/hooks/youtube/use-youtube";
+import { useYouTubeUploader } from "@/hooks/youtube/use-youtube-uploader";
 import { ActivityWorkspace } from "@/sections/activity/activity-workspace";
 import { AppSidebar } from "@/sections/activity/app-sidebar";
 import { TUFREPLAY_WEB_BUILD } from "@/shared/config/tufreplay-build-info";
@@ -43,6 +46,17 @@ export function ActivityPage() {
   };
   const readOnly = activity.status !== "online";
   const selectedLevel = viewModel.selectedLevel;
+  const metadata = selectedLevel ? viewModel.metadataFor(selectedLevel) : null;
+  const youTube = useYouTube(!readOnly);
+  const uploader = useYouTubeUploader({
+    youTube,
+    online: !readOnly,
+    runs: viewModel.levelData.runs,
+    metadata,
+    timeZone: viewModel.timeZone,
+    makeVideo: (run, done) => render.open(run, undefined, done),
+  });
+  const canUpload = youTube.link?.available === true;
 
   return (
     <TooltipProvider>
@@ -62,6 +76,12 @@ export function ActivityPage() {
           todayDate={viewModel.todayDate}
           timeZone={viewModel.timeZone}
           downloadCenter={downloadCenter}
+          youTube={youTube}
+          newUploadFailure={uploader.newFailure}
+          onShowUpload={(opener) => {
+            drawer.setOpen(false);
+            uploader.openUpload(opener);
+          }}
           mobileOpen={drawer.open}
           onMobileOpenChange={drawer.setOpen}
           reconnecting={activity.reconnecting}
@@ -88,7 +108,7 @@ export function ActivityPage() {
                 onRetry={reconnect}
               />
             </MainAreaState>
-          ) : !selectedLevel ? (
+          ) : !selectedLevel || !metadata ? (
             <MainAreaState onOpenSidebar={drawer.show}>
               {viewModel.selectedDay &&
               !viewModel.selectedDay.hasOpenableLevels &&
@@ -104,7 +124,7 @@ export function ActivityPage() {
           ) : (
             <ActivityWorkspace
               level={selectedLevel}
-              metadata={viewModel.metadataFor(selectedLevel)}
+              metadata={metadata}
               summary={viewModel.levelSummary}
               chart={viewModel.levelData.chart}
               runs={viewModel.levelData.runs}
@@ -121,6 +141,7 @@ export function ActivityPage() {
               replayError={replay.error}
               replayErrorRunId={replay.errorRunId}
               recordingActions={viewModel.recordingActions}
+              upload={youTube.upload}
               onRetry={viewModel.levelData.retry}
               onOpenSidebar={drawer.show}
               onSelectMarker={actions.selectMarker}
@@ -128,6 +149,9 @@ export function ActivityPage() {
               onFocusRun={actions.focusRun}
               onPlayReplay={actions.openReplayChoice}
               onRender={render.open}
+              onUpload={canUpload ? uploader.openRun : undefined}
+              onShowUpload={uploader.openUpload}
+              onCopyVideoLink={uploader.copyLink}
               onDeleteRun={actions.deleteRun}
               onSetRunLocked={actions.setRunLocked}
             />
@@ -165,8 +189,11 @@ export function ActivityPage() {
       />
       <RenderDialog
         control={render.control}
-        metadata={selectedLevel ? viewModel.metadataFor(selectedLevel) : undefined}
+        metadata={metadata ?? undefined}
+        handsBack={render.handsBack}
+        onUpload={canUpload ? (run) => uploader.openRun(run, true) : undefined}
       />
+      <UploadDialog uploader={uploader} youTube={youTube} online={!readOnly} />
       <DownloadDialog center={downloadCenter} />
       <Toaster position="bottom-center" />
     </TooltipProvider>

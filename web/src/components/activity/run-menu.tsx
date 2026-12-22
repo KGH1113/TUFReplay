@@ -1,4 +1,6 @@
 import {
+  ArrowUpRight01Icon,
+  Copy01Icon,
   Delete02Icon,
   FolderLibraryIcon,
   PlayIcon,
@@ -9,7 +11,16 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { ProgressRing } from "@/components/shell/progress-ring";
 import type { ActivityRun } from "@/models/activity/activity-model";
+import { formatTimeLeft } from "@/models/youtube/upload-text";
+import { describeRunUpload } from "@/models/youtube/upload-view";
+import {
+  uploadPercent,
+  uploadSecondsLeft,
+  type YouTubeUpload,
+} from "@/models/youtube/youtube-model";
+import { cn } from "@/shared/lib/cn";
 import {
   ContextMenuItem,
   ContextMenuSeparator,
@@ -27,12 +38,17 @@ export interface RunMenuState {
   replayActive: boolean;
   /** Any replay is pending or active, which blocks starting or rendering another. */
   replayBusy: boolean;
+  /** The upload to YouTube, when it is this run's. */
+  upload: YouTubeUpload | null;
 }
 
 export interface RunMenuHandlers {
   onPlay: (run: ActivityRun) => void;
   onShowRecordings: (run: ActivityRun) => void;
   onRender?: (run: ActivityRun) => void;
+  /** Missing when this TUFReplay cannot upload. */
+  onUpload?: (run: ActivityRun) => void;
+  onCopyVideoLink: (url: string) => void;
   onToggleLock: (run: ActivityRun) => void;
   onDelete: (run: ActivityRun) => void;
 }
@@ -81,10 +97,9 @@ export function RunMenuItems({
           {renderT("button")}
         </Item>
       ) : null}
-      <Item disabled>
-        <HugeiconsIcon aria-hidden="true" icon={Upload04Icon} className="size-4" />
-        <MenuLabel hint={t("run.comingSoon")}>{replayT("run.submit")}</MenuLabel>
-      </Item>
+      {handlers.onUpload || run.youTubeVideo ? (
+        <UploadItems Item={Item} run={run} state={state} handlers={handlers} />
+      ) : null}
       <Separator />
       <Item disabled={state.readOnly} onSelect={() => handlers.onToggleLock(run)}>
         <HugeiconsIcon
@@ -115,6 +130,83 @@ export function RunMenuItems({
         </MenuLabel>
       </Item>
     </>
+  );
+}
+
+/** The run's way to YouTube: upload it, follow the upload, or use the video that is there. */
+function UploadItems({
+  Item,
+  run,
+  state,
+  handlers,
+}: {
+  Item: typeof DropdownMenuItem | typeof ContextMenuItem;
+  run: ActivityRun;
+  state: RunMenuState;
+  handlers: RunMenuHandlers;
+}) {
+  const { t } = useTranslation("youtube");
+  const { upload } = state;
+  const uploadState = describeRunUpload(upload, run.youTubeVideo);
+  const video = run.youTubeVideo;
+  if (uploadState === "uploaded" && video)
+    return (
+      <>
+        <Item asChild>
+          <a href={video.url} target="_blank" rel="noopener noreferrer">
+            <HugeiconsIcon aria-hidden="true" icon={ArrowUpRight01Icon} className="size-4" />
+            {t("menu.open")}
+          </a>
+        </Item>
+        <Item onSelect={() => handlers.onCopyVideoLink(video.url)}>
+          <HugeiconsIcon aria-hidden="true" icon={Copy01Icon} className="size-4" />
+          {t("menu.copyLink")}
+        </Item>
+      </>
+    );
+  if (upload && (uploadState === "running" || uploadState === "stopped")) {
+    const percent = uploadPercent(upload);
+    const moving = upload.state === "preparing" || upload.state === "uploading";
+    const hint =
+      upload.state === "preparing"
+        ? t("status.preparing")
+        : upload.state === "paused"
+          ? t("settings.paused")
+          : upload.state === "waiting"
+            ? t("settings.offline")
+            : uploadState === "stopped"
+              ? t("settings.stopped", { percent })
+              : [
+                  t("status.percent", { percent }),
+                  formatTimeLeft(uploadSecondsLeft(upload), t, "leftShort"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+    return (
+      <Item disabled={state.readOnly} onSelect={() => handlers.onUpload?.(run)}>
+        <ProgressRing
+          percent={percent}
+          strokeWidth={3.4}
+          className={cn("-m-px size-[18px]", moving ? "text-primary" : "text-muted-foreground")}
+        />
+        <MenuLabel hint={hint}>
+          {t(uploadState === "running" ? "menu.uploading" : "menu.continue")}
+        </MenuLabel>
+      </Item>
+    );
+  }
+  const impossible = !run.hasRenderedVideo && Boolean(run.replayUnavailableReason);
+  return (
+    <Item disabled={state.readOnly || impossible} onSelect={() => handlers.onUpload?.(run)}>
+      <HugeiconsIcon aria-hidden="true" icon={Upload04Icon} className="size-4" />
+      <MenuLabel
+        hint={
+          impossible ? t("menu.noVideo") : uploadState === "failed" ? t("menu.lastFailed") : null
+        }
+      >
+        {t("menu.upload")}
+      </MenuLabel>
+    </Item>
   );
 }
 

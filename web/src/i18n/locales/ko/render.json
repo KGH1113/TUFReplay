@@ -117,6 +117,7 @@
     "openFailed": "여기서 영상을 열지 못했어요. 위 폴더에서 찾을 수 있어요.",
     "previewLoading": "미리보기를 불러오는 중…",
     "previewFailed": "미리보기를 불러오지 못했어요. 영상 열기로 바로 볼 수 있어요.",
+    "previewUnavailable": "미리보기를 불러오지 못했어요.",
     "previewFormat": "이 영상 형식은 여기서 미리 볼 수 없어요",
     "previewTooLarge": "영상이 {{size}}로 커서 여기서는 미리 보지 않아요",
     "previewElsewhere": "영상 열기를 누르면 컴퓨터의 플레이어로 바로 볼 수 있어요.",

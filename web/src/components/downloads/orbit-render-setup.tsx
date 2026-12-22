@@ -1,16 +1,12 @@
-import { Alert02Icon, Loading03Icon, Tick02Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { DownloadAction, InstallState } from "@/api/downloads/downloads-api";
+import { SetupStep } from "@/components/shell/setup-step";
 import {
   type OrbitRenderSetupStage,
   orbitRenderSetupStage,
   orbitRenderSetupSteps,
-  type SetupStepState,
 } from "@/models/downloads/orbit-render-setup";
 import { minimumOrbitRenderVersion } from "@/models/render/orbit-version";
-import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/button";
 import { DetailsToggle } from "@/shared/ui/details-toggle";
 
@@ -53,6 +49,7 @@ export function OrbitRenderSetup({
           index={1}
           state={install}
           progress={downloaded}
+          progressLabel={t("progress", { name: "OrbitRender" })}
           title={t(stage === "update" ? "setup.install.updateTitle" : "setup.install.title")}
         >
           <InstallDetail state={state} stage={stage} />
@@ -228,139 +225,5 @@ function SetupActions({
     <Button size="sm" variant="outline" onClick={onClose}>
       {t("close")}
     </Button>
-  );
-}
-
-function SetupStep({
-  index,
-  state,
-  progress,
-  title,
-  last = false,
-  children,
-}: {
-  index: number;
-  state: SetupStepState;
-  progress?: number;
-  title: string;
-  last?: boolean;
-  children: ReactNode;
-}) {
-  const { t } = useTranslation("downloads");
-  return (
-    <li
-      aria-current={state === "upcoming" || state === "done" ? undefined : "step"}
-      className={cn("relative flex gap-3.5", !last && "pb-5")}
-    >
-      {last ? null : (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "absolute top-8 bottom-1 left-3.5 w-px -translate-x-1/2 transition-colors duration-300",
-            state === "done" ? "bg-primary/50" : "bg-border",
-          )}
-        />
-      )}
-      <StepMarker index={index} state={state} progress={progress} />
-      <div className="min-w-0 flex-1 space-y-1 pt-1">
-        <p
-          className={cn(
-            "text-sm leading-5 font-medium transition-colors duration-300",
-            state === "upcoming" && "text-muted-foreground",
-          )}
-        >
-          {title}
-          <span className="sr-only"> · {t(`setup.state.${state}`)}</span>
-        </p>
-        <div
-          className={cn(
-            "space-y-1 text-xs leading-relaxed text-muted-foreground",
-            state === "upcoming" && "text-muted-foreground/80",
-          )}
-        >
-          {children}
-        </div>
-      </div>
-    </li>
-  );
-}
-
-const ringRadius = 12;
-const ringLength = 2 * Math.PI * ringRadius;
-
-/** A number, a tick, a spinner, a warning, or while downloading, a ring that fills up. */
-function StepMarker({
-  index,
-  state,
-  progress,
-}: {
-  index: number;
-  state: SetupStepState;
-  progress?: number;
-}) {
-  const { t } = useTranslation("downloads");
-  const base =
-    "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums transition-colors duration-300";
-  if (state === "working" && progress !== undefined)
-    return (
-      <span
-        role="progressbar"
-        aria-label={t("progress", { name: "OrbitRender" })}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(progress)}
-        className={cn(base, "text-primary")}
-      >
-        <svg viewBox="0 0 28 28" aria-hidden="true" className="size-7 -rotate-90">
-          <circle
-            cx="14"
-            cy="14"
-            r={ringRadius}
-            fill="none"
-            stroke="currentColor"
-            strokeOpacity={0.2}
-            strokeWidth={2.5}
-          />
-          <circle
-            cx="14"
-            cy="14"
-            r={ringRadius}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            strokeDasharray={ringLength}
-            strokeDashoffset={ringLength * (1 - progress / 100)}
-            className="transition-[stroke-dashoffset] duration-300 ease-out motion-reduce:transition-none"
-          />
-        </svg>
-      </span>
-    );
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        base,
-        state === "upcoming" && "border border-border text-muted-foreground",
-        state === "current" && "bg-primary text-primary-foreground",
-        (state === "working" || state === "done") && "bg-primary/15 text-primary",
-        state === "attention" && "bg-destructive/15 text-destructive",
-      )}
-    >
-      {state === "done" ? (
-        <HugeiconsIcon icon={Tick02Icon} size={15} strokeWidth={2.25} />
-      ) : state === "working" ? (
-        <HugeiconsIcon
-          icon={Loading03Icon}
-          size={15}
-          strokeWidth={2}
-          className="animate-spin motion-reduce:animate-none"
-        />
-      ) : state === "attention" ? (
-        <HugeiconsIcon icon={Alert02Icon} size={15} strokeWidth={2} />
-      ) : (
-        index
-      )}
-    </span>
   );
 }

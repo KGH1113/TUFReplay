@@ -117,6 +117,7 @@
     "openFailed": "The video couldn't open here. You can find it in the folder above.",
     "previewLoading": "Loading the preview…",
     "previewFailed": "The preview couldn't load. Open the video to watch it.",
+    "previewUnavailable": "The preview couldn't load.",
     "previewFormat": "This video format can't be previewed here",
     "previewTooLarge": "At {{size}}, this video is too large to preview here",
     "previewElsewhere": "Choose Open video to watch it in your computer's player.",

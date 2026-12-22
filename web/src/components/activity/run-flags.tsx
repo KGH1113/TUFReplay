@@ -1,5 +1,6 @@
 import { Mic01Icon, Video01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { RunDifficultyIcon } from "@/components/activity/run-difficulty-icon";
 import { RunNoFailIcon } from "@/components/activity/run-no-fail-icon";
@@ -8,10 +9,20 @@ import { cn } from "@/shared/lib/cn";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 
 /** Judgment difficulty, No-Fail and saved media for a run, in a fixed order so rows line up. */
-export function RunFlags({ run, className }: { run: ActivityRun; className?: string }) {
+export function RunFlags({
+  run,
+  className,
+  children,
+}: {
+  run: ActivityRun;
+  className?: string;
+  /** Marks after the others, such as the run's video on YouTube. */
+  children?: ReactNode;
+}) {
   const { t } = useTranslation("activity");
   return (
-    <span className={cn("flex items-center gap-0.5", className)}>
+    // Five marks only fit their column without gaps.
+    <span className={cn("flex items-center gap-0.5 has-[>:nth-child(5)]:gap-0", className)}>
       <RunDifficultyIcon difficulty={run.judgmentDifficulty} />
       <RunNoFailIcon enabled={run.noFailMode} />
       {run.hasMicrophoneRecording ? (
@@ -20,6 +31,7 @@ export function RunFlags({ run, className }: { run: ActivityRun; className?: str
       {run.hasCameraRecording ? (
         <MediaFlag icon={Video01Icon} label={t("run.cameraAvailable")} />
       ) : null}
+      {children}
     </span>
   );
 }

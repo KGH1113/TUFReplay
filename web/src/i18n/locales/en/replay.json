@@ -50,7 +50,6 @@
   },
   "controlFailed": "Could not control replay",
   "run": {
-    "submit": "Submit run",
     "delete": "Delete run",
     "deleteTitle": "Delete run?",
     "deleteDescription": "This permanently deletes run #{{runIndex}}, its replay data, and its microphone and camera recordings. This cannot be undone.",

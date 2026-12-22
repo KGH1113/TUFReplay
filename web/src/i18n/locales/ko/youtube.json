@@ -1,0 +1,259 @@
+{
+  "name": "YouTube",
+  "menu": {
+    "upload": "YouTube에 올리기",
+    "uploading": "YouTube에 올리는 중",
+    "continue": "이어서 올리기",
+    "open": "YouTube에서 보기",
+    "copyLink": "영상 링크 복사",
+    "noVideo": "영상으로 만들 수 없는 기록이에요",
+    "lastFailed": "지난번에는 다 올리지 못했어요"
+  },
+  "dialog": {
+    "title": "YouTube에 올리기",
+    "doneTitle": "YouTube에 올렸어요"
+  },
+  "video": {
+    "none": "아직 영상이 없어요",
+    "missing": "영상 파일을 찾지 못했어요",
+    "makeAgain": "다시 만들기",
+    "madeAt": "{{time}}에 만듦",
+    "again": "이미 YouTube에 있어요. 올리면 영상이 하나 더 생겨요."
+  },
+  "steps": {
+    "label": "올리기 순서",
+    "link": {
+      "title": "YouTube 연결",
+      "about": "브라우저에 Google이 열려요. 채널을 고르고 업로드를 허용해 주세요.",
+      "waiting": "브라우저의 Google 화면에서 마쳐 주세요. 끝나면 저절로 이어져요.",
+      "switching": "Google에서 다른 채널을 골라 주세요. 그때까지 {{channel}} 연결은 그대로예요.",
+      "openAgain": "Google 다시 열기",
+      "done": "{{channel}}에 연결했어요",
+      "doneUnnamed": "연결했어요",
+      "expired": "연결이 끊겼어요. 다시 연결하면 적어 둔 내용 그대로 이어져요.",
+      "unlinking": "채널 연결을 끊는 중…"
+    },
+    "video": {
+      "title": "영상 만들기",
+      "about": "아직 이 플레이의 영상이 없어요. 만들고 나면 여기로 돌아와요.",
+      "missing": "파일이 옮겨졌거나 지워졌어요. 다시 만들면 적어 둔 내용 그대로 이어져요.",
+      "done": "{{file}} · {{size}}",
+      "ready": "영상이 준비됐어요."
+    },
+    "details": {
+      "title": "내용 확인하고 올리기",
+      "about": "제목과 설명은 미리 채워 뒀어요."
+    }
+  },
+  "linkProblems": {
+    "cancelled": "연결을 마치지 않아서 바뀐 건 없어요. 다시 해 볼 수 있어요.",
+    "timeout": "Google 화면이 오래 열려 있어서 닫혔어요. 준비되면 다시 연결해 주세요.",
+    "permission": "업로드가 허용되지 않았어요. 다시 연결하면서 동영상 업로드 항목에 체크해 주세요.",
+    "channelMissing": "이 Google 계정에는 아직 YouTube 채널이 없어요. 채널을 만들고 다시 연결해 주세요.",
+    "offline": "Google에 연결하지 못했어요. 인터넷을 확인하고 다시 연결해 주세요.",
+    "credentials": "컴퓨터의 비밀번호 저장소를 쓸 수 없었어요. TUFReplay를 허용하고 다시 연결해 주세요.",
+    "busy": "영상을 올리는 중이에요. 다 올라가면 채널을 바꿀 수 있어요.",
+    "failed": "Google 로그인을 마치지 못했어요. 다시 해 볼 수 있어요."
+  },
+  "legal": {
+    "use": "고른 영상을 올리고 내 채널을 보여 주는 데만 써요.",
+    "agree": "연결하면 <terms>YouTube 서비스 약관</terms>에 동의하게 돼요. <privacy>Google 개인정보처리방침</privacy>",
+    "remove": "연결은 여기나 <account>Google 계정</account>에서 언제든 끊을 수 있어요."
+  },
+  "channel": {
+    "label": "채널",
+    "unnamed": "연결한 채널",
+    "unnamedHint": "이름을 불러오지 못했어요",
+    "change": "바꾸기"
+  },
+  "details": {
+    "title": "제목",
+    "description": "설명",
+    "privacy": "공개 범위",
+    "public": "공개",
+    "publicAbout": "누구나 볼 수 있어요",
+    "unlisted": "일부 공개",
+    "unlistedAbout": "링크로만 볼 수 있어요",
+    "private": "비공개",
+    "privateAbout": "나만 볼 수 있어요",
+    "privateTuf": "TUF에서는 비공개 영상을 볼 수 없어요",
+    "more": "태그 · 카테고리 · 시청자층",
+    "tags": "태그",
+    "addTag": "태그 추가",
+    "removeTag": "{{tag}} 지우기",
+    "category": "카테고리",
+    "categories": {
+      "20": "게임",
+      "10": "음악",
+      "24": "엔터테인먼트",
+      "22": "인물/블로그"
+    },
+    "madeForKids": "아동용 영상",
+    "madeForKidsAbout": "어린이를 위해 만든 영상일 때만 켜 주세요.",
+    "empty": "제목을 적어 주세요",
+    "tooLong": "{{count}}자만 줄여 주세요",
+    "angleBrackets": "< 와 >는 쓸 수 없어요",
+    "removeAngleBrackets": "지우기",
+    "rejected": "YouTube가 받아 주지 않았어요"
+  },
+  "status": {
+    "preparing": "준비하는 중…",
+    "preparingAbout": "이 창을 닫아도 계속 올라가요.",
+    "uploading": "올리는 중…",
+    "paused": "플레이하는 동안 잠시 멈췄어요",
+    "pausedAbout": "플레이가 끝나면 저절로 이어져요.",
+    "waiting": "인터넷을 기다리는 중…",
+    "waitingAbout": "인터넷이 돌아오면 저절로 이어져요.",
+    "stopped": "올리다가 멈췄어요",
+    "gameClosed": "얼불춤이 꺼졌어요. 남은 부분만 이어서 올려요.",
+    "gameClosedOffline": "얼불춤이 꺼졌어요. 다시 켜면 이어서 올릴 수 있어요.",
+    "connectionLost": "오랫동안 인터넷이 없었어요. 남은 부분만 이어서 올려요.",
+    "relinked": "채널을 다시 연결했어요. 남은 부분만 이어서 올려요.",
+    "bytes": "{{sent}} / {{total}} MB",
+    "percent": "{{percent}}%",
+    "left": "약 {{time}} 남음",
+    "leftShort": "{{time}} 남음",
+    "soon": "거의 다 됐어요",
+    "minutes": "{{minutes}}분",
+    "hours": "{{hours}}시간 {{minutes}}분",
+    "copyLink": "링크 복사",
+    "copied": "복사했어요",
+    "done": "{{privacy}} · 원래 화질로 보이기까지 몇 분 걸릴 수 있어요.",
+    "privacyChanged": "YouTube가 {{wanted}} 대신 {{applied}}로 바꿨어요.",
+    "busy": "“{{level}}” 영상을 올리는 중이에요 · {{percent}}%",
+    "busyAbout": "한 번에 하나씩 올려요. 끝나면 바로 이 영상을 올릴 수 있어요.",
+    "cancelled": "올리기를 취소했어요",
+    "cancelledAbout": "채널에는 아무것도 올라가지 않았어요.",
+    "details": "자세히 보기"
+  },
+  "problems": {
+    "quota": {
+      "title": "오늘 횟수를 다 썼어요",
+      "about": "TUFReplay 사용자 모두가 하루 100번을 나눠 써요. {{time}}에 다시 열려요."
+    },
+    "limit": {
+      "title": "채널의 하루 한도를 채웠어요",
+      "about": "YouTube에서는 보통 24시간 안에 다시 올릴 수 있어요. 적어 둔 내용은 그대로 있어요."
+    },
+    "title": {
+      "title": "이 제목은 쓸 수 없어요",
+      "about": "YouTube가 받아 주지 않았어요. 제목을 바꾸고 다시 올려 주세요."
+    },
+    "description": {
+      "title": "이 설명은 쓸 수 없어요",
+      "about": "YouTube가 받아 주지 않았어요. 설명을 바꾸고 다시 올려 주세요."
+    },
+    "tags": {
+      "title": "이 태그는 쓸 수 없어요",
+      "about": "YouTube가 받아 주지 않았어요. 태그를 바꾸거나 지우고 다시 올려 주세요."
+    },
+    "details": {
+      "title": "이 내용은 쓸 수 없어요",
+      "about": "YouTube가 받아 주지 않았어요. 제목이나 설명, 태그를 바꾸고 다시 올려 주세요."
+    },
+    "video": {
+      "title": "이 영상은 올리지 못했어요",
+      "about": "YouTube가 받아 주지 않았어요. 또 안 되면 영상을 다시 만들어 주세요."
+    },
+    "videoChanged": {
+      "title": "영상 파일이 바뀌었어요",
+      "about": "올리는 동안 파일이 달라졌어요. 다시 올리면 지금 파일로 보내요."
+    },
+    "channel": {
+      "title": "이 채널로는 올릴 수 없어요",
+      "about": "YouTube 스튜디오에서 채널 상태를 확인하고 다시 올려 주세요."
+    },
+    "service": {
+      "title": "지금은 여기서 올릴 수 없어요",
+      "about": "TUFReplay 쪽 문제예요. youtube.com에서는 직접 올릴 수 있어요."
+    },
+    "offline": {
+      "title": "Google에 연결하지 못했어요",
+      "about": "인터넷을 확인하고 다시 올려 주세요."
+    },
+    "credentials": {
+      "title": "저장된 연결을 읽지 못했어요",
+      "about": "컴퓨터의 비밀번호 저장소에서 TUFReplay를 허용하고 다시 올려 주세요."
+    },
+    "permission": {
+      "title": "업로드가 허용되지 않았어요",
+      "about": "다시 연결하면서 Google의 동영상 업로드 항목에 체크해 주세요."
+    },
+    "channelMissing": {
+      "title": "아직 YouTube 채널이 없어요",
+      "about": "이 Google 계정으로 채널을 만들고 다시 올려 주세요."
+    },
+    "game": {
+      "title": "얼불춤이 응답하지 않았어요",
+      "about": "게임이 켜져 있는지 확인하고 다시 올려 주세요."
+    },
+    "failed": {
+      "title": "다 올리지 못했어요",
+      "about": "적어 둔 내용은 그대로예요. 다시 올릴 수 있어요."
+    }
+  },
+  "actions": {
+    "close": "닫기",
+    "cancel": "취소",
+    "link": "YouTube 연결",
+    "linkAgain": "다시 연결",
+    "waiting": "Google에서 연결 중…",
+    "createChannel": "채널 만들기",
+    "makeVideo": "영상 만들기",
+    "upload": "올리기",
+    "cancelUpload": "올리기 취소",
+    "background": "백그라운드에서 계속",
+    "open": "YouTube에서 보기",
+    "openStudio": "YouTube 스튜디오 열기",
+    "continue": "이어서 올리기",
+    "retry": "다시 올리기",
+    "byHand": "YouTube에서 직접 올리기",
+    "unlink": "연결 끊기",
+    "view": "보기"
+  },
+  "settings": {
+    "notLinked": "연결 안 됨",
+    "waiting": "Google에서 연결 중…",
+    "linked": "연결됨",
+    "linkAgain": "다시 연결해 주세요",
+    "unlinking": "연결 끊는 중…",
+    "uploading": "올리는 중 · {{percent}}%",
+    "paused": "플레이가 끝나면 이어서 올려요",
+    "offline": "인터넷을 기다리는 중…",
+    "stopped": "{{percent}}%에서 멈췄어요",
+    "failed": "다 올리지 못했어요",
+    "about": "한 번만 연결하면 만든 영상을 내 채널에 바로 올릴 수 있어요.",
+    "expired": "연결이 끊겼어요. YouTube에 있는 영상은 그대로예요.",
+    "unavailable": "연결 상태를 읽지 못했어요. 얼불춤이 켜져 있는지 확인하고 다시 해 주세요.",
+    "confirmTitle": "{{channel}} 연결을 끊을까요?",
+    "confirmTitleUnnamed": "채널 연결을 끊을까요?",
+    "confirmAbout": "TUFReplay가 이 채널과 저장된 영상 링크를 잊어요. 영상은 YouTube에 그대로 남아요.",
+    "confirmUpload": "올리고 있는 “{{level}}” 영상도 멈춰요.",
+    "access": "<account>Google 계정</account>에서도 연결을 끊을 수 있어요.",
+    "unlinkFailed": "연결을 끊지 못했어요. 얼불춤이 켜져 있는지 확인하고 다시 해 주세요."
+  },
+  "toast": {
+    "done": "“{{level}}” 영상을 YouTube에 올렸어요",
+    "failed": "“{{level}}” 영상을 올리지 못했어요",
+    "stopped": "“{{level}}” 영상을 올리다가 멈췄어요",
+    "seeWhy": "확인하기",
+    "linkCopied": "링크를 복사했어요",
+    "copyFailed": "링크를 복사하지 못했어요",
+    "revealFailed": "영상 폴더를 열지 못했어요"
+  },
+  "time": {
+    "today": "오늘 {{time}}",
+    "tomorrow": "내일 {{time}}"
+  },
+  "prefill": {
+    "game": "[얼불춤]",
+    "clear": "클리어",
+    "song": "{{artist}} - {{song}}",
+    "credits": "{{song}}, 제작 {{creator}}",
+    "accuracy": "절대정확도 {{accuracy}}",
+    "pitch": "피치 {{pitch}}%",
+    "played": "{{date}} 플레이",
+    "recordedWith": "TUFReplay로 기록했어요",
+    "tags": "얼불춤, ADOFAI"
+  }
+}

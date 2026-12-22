@@ -36,6 +36,7 @@ export function ChoiceCards<T extends string>({
   choices,
   value,
   onChange,
+  locked,
   className,
 }: {
   label: string;
@@ -43,6 +44,8 @@ export function ChoiceCards<T extends string>({
   /** Null when none matches, such as a custom video size. */
   value: T | null;
   onChange: (value: T) => void;
+  /** The choice can only be read; the others step back. */
+  locked?: boolean;
   className?: string;
 }) {
   return (
@@ -50,6 +53,7 @@ export function ChoiceCards<T extends string>({
       type="single"
       aria-label={label}
       value={value ?? ""}
+      disabled={locked}
       onValueChange={(next) => {
         if (next) onChange(next as T);
       }}
@@ -63,6 +67,7 @@ export function ChoiceCards<T extends string>({
             "h-auto min-w-0 flex-col items-start justify-start gap-0 rounded-xl border px-3 py-2.5 text-left font-normal whitespace-normal text-foreground transition-[background-color,border-color,transform] active:scale-[0.98]",
             "border-border bg-foreground/[0.03] hover:bg-foreground/[0.06]",
             "data-[state=on]:border-primary/60 data-[state=on]:bg-primary/10 data-[state=on]:ring-1 data-[state=on]:ring-primary/40 data-[state=on]:hover:bg-primary/12",
+            locked && "disabled:opacity-40 disabled:data-[state=on]:opacity-100",
           )}
         >
           <span className="text-base font-semibold tabular-nums">{choice.title}</span>

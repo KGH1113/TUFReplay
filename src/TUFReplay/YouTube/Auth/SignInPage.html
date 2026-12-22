@@ -3,19 +3,115 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>TUFReplay</title>
+    <meta name="color-scheme" content="dark" />
+    <title>{{title}}</title>
     <style>
+      :root {
+        color-scheme: dark;
+        font-family: -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+        background: #0b0e0b;
+        color: #f1f4ec;
+      }
+      body {
+        box-sizing: border-box;
+        min-height: 100vh;
+        margin: 0;
+        padding: 24px 24px 14vh;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+      }
+      main {
+        width: 100%;
+        max-width: 380px;
+      }
+      svg {
+        box-sizing: border-box;
+        width: 56px;
+        height: 56px;
+        padding: 14px;
+        margin-bottom: 18px;
+        border-radius: 50%;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      svg.linked {
+        color: #b1ec45;
+        background: rgb(170 232 60 / 14%);
+      }
+      svg.failed {
+        color: #ffc466;
+        background: rgb(255 190 92 / 13%);
+      }
+      h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 650;
+        line-height: 1.3;
+        letter-spacing: -0.015em;
+        text-wrap: balance;
+      }
+      p {
+        margin: 8px 0 0;
+        font-size: 15px;
+        line-height: 1.6;
+        color: #a9afa3;
+        text-wrap: pretty;
+      }
+      .channel {
+        color: inherit;
+        font-weight: 600;
+      }
+      .retry {
+        display: inline-block;
+        margin-top: 24px;
+        padding: 10px 18px;
+        border-radius: 10px;
+        background: #b1ec45;
+        color: #1b2a08;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 20px;
+        text-decoration: none;
+      }
+      .retry:hover {
+        background: #c0f55f;
+      }
+      .retry:active {
+        transform: scale(0.97);
+      }
+      .retry:focus-visible {
+        outline: 3px solid rgb(177 236 69 / 50%);
+        outline-offset: 2px;
+      }
+      .close {
+        margin-top: 14px;
+        font-size: 13px;
+        color: #8b9285;
+      }
       [data-outcome="linked"] .failed,
-      [data-outcome="failed"] .linked {
+      [data-outcome="failed"] .linked,
+      .channel:empty {
         display: none;
       }
     </style>
   </head>
   <body>
-    <h1>{{title}}</h1>
-    <p class="linked">{{channel}}</p>
-    <p>{{message}}</p>
-    <p class="failed"><a href="{{retryLink}}">{{retry}}</a></p>
-    <p class="failed">{{close}}</p>
+    <main>
+      <svg class="linked" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4.5 4.5L19 7" /></svg>
+      <svg class="failed" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 9v4.5M12 17v.01M10.3 4.3 2.7 17.5A2 2 0 0 0 4.4 20.5h15.2a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z" />
+      </svg>
+      <h1>{{title}}</h1>
+      <p class="linked channel">{{channel}}</p>
+      <p>{{message}}</p>
+      <a class="failed retry" href="{{retryLink}}">{{retry}}</a>
+      <p class="failed close">{{close}}</p>
+    </main>
   </body>
 </html>

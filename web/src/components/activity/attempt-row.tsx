@@ -12,6 +12,7 @@ import {
   type RunMenuState,
 } from "@/components/activity/run-menu";
 import { RunPlayIconButton } from "@/components/activity/run-play-button";
+import { RunUploadMark } from "@/components/youtube/run-upload-mark";
 import { formatTimeWithOffsetParts } from "@/models/activity/activity-date";
 import type { ActivityRun } from "@/models/activity/activity-model";
 import {
@@ -28,6 +29,7 @@ import {
   replayBusy,
   runReplayActive,
 } from "@/models/replay/run-replay-presentation";
+import type { YouTubeUpload } from "@/models/youtube/youtube-model";
 import { cn } from "@/shared/lib/cn";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/shared/ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
@@ -42,7 +44,9 @@ export const AttemptRow = memo(function AttemptRow({
   competitiveLayout,
   timeZone,
   replayContext,
+  upload,
   menuHandlers,
+  onShowUpload,
   onSelect,
   onSetLocked,
   onKeyDown,
@@ -58,7 +62,10 @@ export const AttemptRow = memo(function AttemptRow({
   competitiveLayout: boolean;
   timeZone: string;
   replayContext: RunReplayContext;
+  /** The upload to YouTube, only for the run it belongs to, so progress redraws one row. */
+  upload: YouTubeUpload | null;
   menuHandlers: RunMenuHandlers;
+  onShowUpload: (opener: HTMLElement) => void;
   onSelect: (run: ActivityRun) => void;
   onSetLocked: (run: ActivityRun, locked: boolean) => Promise<void>;
   /** Arrow-key navigation and Enter to replay, shared by every row. */
@@ -77,6 +84,7 @@ export const AttemptRow = memo(function AttemptRow({
     readOnly: replayContext.readOnly,
     replayActive: runReplayActive(run, replayContext),
     replayBusy: replayBusy(replayContext),
+    upload,
   };
 
   return (
@@ -180,7 +188,9 @@ export const AttemptRow = memo(function AttemptRow({
             </Tooltip>
           </div>
           <div data-area="flags" className="flex min-w-0 justify-end">
-            <RunFlags run={run} />
+            <RunFlags run={run}>
+              <RunUploadMark run={run} upload={upload} onShowUpload={onShowUpload} />
+            </RunFlags>
           </div>
           <div data-area="lock" className="flex justify-center">
             <RunLockButton

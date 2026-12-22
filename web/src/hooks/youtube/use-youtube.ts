@@ -104,6 +104,10 @@ export function useYouTube(enabled: boolean) {
     upload: uploadQuery.data ?? null,
     loading: linkQuery.isPending,
     error: linkQuery.error ?? null,
+    refresh: () => {
+      void linkQuery.refetch();
+      void uploadQuery.refetch();
+    },
     linkAction,
     startUpload,
     uploadAction,

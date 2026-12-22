@@ -1,0 +1,259 @@
+{
+  "name": "YouTube",
+  "menu": {
+    "upload": "Upload to YouTube",
+    "uploading": "Uploading to YouTube",
+    "continue": "Continue uploading",
+    "open": "Open on YouTube",
+    "copyLink": "Copy video link",
+    "noVideo": "This run can't be made into a video",
+    "lastFailed": "The last try didn't finish"
+  },
+  "dialog": {
+    "title": "Upload to YouTube",
+    "doneTitle": "Your video is on YouTube"
+  },
+  "video": {
+    "none": "No video yet",
+    "missing": "Video file not found",
+    "makeAgain": "Make again",
+    "madeAt": "made {{time}}",
+    "again": "Already on YouTube. This adds a second video."
+  },
+  "steps": {
+    "label": "Steps to upload",
+    "link": {
+      "title": "Link YouTube",
+      "about": "Google opens in your browser. Choose your channel and allow uploads.",
+      "waiting": "Finish at Google in your browser. This continues by itself.",
+      "switching": "Choose another channel at Google. {{channel}} stays linked until then.",
+      "openAgain": "Open Google again",
+      "done": "Linked to {{channel}}",
+      "doneUnnamed": "Linked",
+      "expired": "This link stopped working. Link again and what you typed is still here.",
+      "unlinking": "Unlinking your channel…"
+    },
+    "video": {
+      "title": "Make the video",
+      "about": "This run has no video yet. After making it, you come back here.",
+      "missing": "The file was moved or deleted. Make it again and your details stay.",
+      "done": "{{file}} · {{size}}",
+      "ready": "The video is ready."
+    },
+    "details": {
+      "title": "Check the details and upload",
+      "about": "The title and description are filled in for you."
+    }
+  },
+  "linkProblems": {
+    "cancelled": "Linking didn't finish, so nothing changed. You can try again.",
+    "timeout": "Google's page was open for too long. Link again when you're ready.",
+    "permission": "Uploading wasn't allowed. Link again and tick the box for uploading at Google.",
+    "channelMissing": "This Google account has no YouTube channel yet. Create one, then link again.",
+    "offline": "Google couldn't be reached. Check your internet, then link again.",
+    "credentials": "This computer's password store said no. Allow TUFReplay there, then link again.",
+    "busy": "A video is still uploading. You can change the channel when it finishes.",
+    "failed": "Google sign-in didn't work. You can try again."
+  },
+  "legal": {
+    "use": "Used only to upload the videos you choose and show your channel.",
+    "agree": "By linking, you agree to the <terms>YouTube Terms of Service</terms>. <privacy>Google Privacy Policy</privacy>",
+    "remove": "Unlink any time here or in your <account>Google Account</account>."
+  },
+  "channel": {
+    "label": "Channel",
+    "unnamed": "Your linked channel",
+    "unnamedHint": "name unavailable",
+    "change": "Change"
+  },
+  "details": {
+    "title": "Title",
+    "description": "Description",
+    "privacy": "Who can watch",
+    "public": "Public",
+    "publicAbout": "Anyone can find it",
+    "unlisted": "Unlisted",
+    "unlistedAbout": "Only with the link",
+    "private": "Private",
+    "privateAbout": "Only you",
+    "privateTuf": "TUF can't check private videos",
+    "more": "Tags, category, audience",
+    "tags": "Tags",
+    "addTag": "Add a tag",
+    "removeTag": "Remove {{tag}}",
+    "category": "Category",
+    "categories": {
+      "20": "Gaming",
+      "10": "Music",
+      "24": "Entertainment",
+      "22": "People & Blogs"
+    },
+    "madeForKids": "Made for kids",
+    "madeForKidsAbout": "Turn on only if the video is made for children.",
+    "empty": "Write a title",
+    "tooLong": "Shorten it by {{count}}",
+    "angleBrackets": "Can't include < or >",
+    "removeAngleBrackets": "Remove",
+    "rejected": "YouTube didn't accept this"
+  },
+  "status": {
+    "preparing": "Getting ready…",
+    "preparingAbout": "You can close this window. The upload keeps going.",
+    "uploading": "Uploading…",
+    "paused": "Paused while you play",
+    "pausedAbout": "Continues by itself when the run ends.",
+    "waiting": "Waiting for the internet",
+    "waitingAbout": "Continues by itself when you're back online.",
+    "stopped": "The upload stopped",
+    "gameClosed": "ADOFAI was closed. Only the rest will be sent.",
+    "gameClosedOffline": "ADOFAI was closed. Open it again to continue.",
+    "connectionLost": "There was no internet for too long. Only the rest will be sent.",
+    "relinked": "Your channel is linked again. Only the rest will be sent.",
+    "bytes": "{{sent}} / {{total}} MB",
+    "percent": "{{percent}}%",
+    "left": "About {{time}} left",
+    "leftShort": "{{time}} left",
+    "soon": "Almost done",
+    "minutes": "{{minutes}} min",
+    "hours": "{{hours}} h {{minutes}} min",
+    "copyLink": "Copy link",
+    "copied": "Copied",
+    "done": "{{privacy}}. Full quality can take a few minutes to appear.",
+    "privacyChanged": "YouTube set this to {{applied}}, not {{wanted}}.",
+    "busy": "“{{level}}” is uploading · {{percent}}%",
+    "busyAbout": "Uploads go one at a time. You can upload this one next.",
+    "cancelled": "Upload cancelled",
+    "cancelledAbout": "Nothing was added to your channel.",
+    "details": "Details"
+  },
+  "problems": {
+    "quota": {
+      "title": "Today's uploads are used up",
+      "about": "Everyone on TUFReplay shares 100 uploads a day. Opens again {{time}}."
+    },
+    "limit": {
+      "title": "Your channel's limit is reached",
+      "about": "YouTube usually lets you upload again within 24 hours. Your details stay here."
+    },
+    "title": {
+      "title": "This title can't be used",
+      "about": "YouTube didn't accept it. Change the title, then upload again."
+    },
+    "description": {
+      "title": "This description can't be used",
+      "about": "YouTube didn't accept it. Change the description, then upload again."
+    },
+    "tags": {
+      "title": "These tags can't be used",
+      "about": "YouTube didn't accept them. Change or remove tags, then upload again."
+    },
+    "details": {
+      "title": "These details can't be used",
+      "about": "YouTube didn't accept them. Change the title, description or tags, then upload again."
+    },
+    "video": {
+      "title": "This video wasn't accepted",
+      "about": "Try again. If YouTube refuses it again, make the video again."
+    },
+    "videoChanged": {
+      "title": "The video file changed",
+      "about": "It changed during the upload. Try again to send it as it is now."
+    },
+    "channel": {
+      "title": "This channel can't upload",
+      "about": "Check the channel in YouTube Studio, then try again."
+    },
+    "service": {
+      "title": "Uploading isn't available",
+      "about": "The problem is on TUFReplay's side. You can still upload on youtube.com."
+    },
+    "offline": {
+      "title": "Google couldn't be reached",
+      "about": "Check your internet, then try again."
+    },
+    "credentials": {
+      "title": "Your link couldn't be read",
+      "about": "Allow TUFReplay in this computer's password store, then try again."
+    },
+    "permission": {
+      "title": "Uploading isn't allowed yet",
+      "about": "Link again and tick the box for uploading at Google."
+    },
+    "channelMissing": {
+      "title": "No YouTube channel yet",
+      "about": "Create one with this Google account, then try again."
+    },
+    "game": {
+      "title": "ADOFAI didn't answer",
+      "about": "Check that the game is running, then try again."
+    },
+    "failed": {
+      "title": "The upload didn't finish",
+      "about": "Your details stay here. You can try again."
+    }
+  },
+  "actions": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "link": "Link YouTube",
+    "linkAgain": "Link again",
+    "waiting": "Waiting for Google…",
+    "createChannel": "Create a channel",
+    "makeVideo": "Make a video",
+    "upload": "Upload",
+    "cancelUpload": "Cancel upload",
+    "background": "Continue in background",
+    "open": "Open on YouTube",
+    "openStudio": "Open YouTube Studio",
+    "continue": "Continue uploading",
+    "retry": "Try again",
+    "byHand": "Upload on youtube.com",
+    "unlink": "Unlink",
+    "view": "View"
+  },
+  "settings": {
+    "notLinked": "Not linked",
+    "waiting": "Waiting for Google…",
+    "linked": "Linked",
+    "linkAgain": "Link again",
+    "unlinking": "Unlinking…",
+    "uploading": "Uploading · {{percent}}%",
+    "paused": "Paused while you play",
+    "offline": "Waiting for the internet",
+    "stopped": "Stopped at {{percent}}%",
+    "failed": "Upload didn't finish",
+    "about": "Link once, then upload your videos straight to your own channel.",
+    "expired": "This link stopped working. Your videos on YouTube are still there.",
+    "unavailable": "The link couldn't be read. Check that ADOFAI is running, then try again.",
+    "confirmTitle": "Unlink {{channel}}?",
+    "confirmTitleUnnamed": "Unlink your channel?",
+    "confirmAbout": "TUFReplay forgets this channel and the saved video links. Your videos stay on YouTube.",
+    "confirmUpload": "The upload of “{{level}}” stops too.",
+    "access": "You can also remove access in your <account>Google Account</account>.",
+    "unlinkFailed": "Couldn't unlink. Check that ADOFAI is running, then try again."
+  },
+  "toast": {
+    "done": "“{{level}}” is on YouTube",
+    "failed": "“{{level}}” wasn't uploaded",
+    "stopped": "“{{level}}” stopped uploading",
+    "seeWhy": "See why",
+    "linkCopied": "Link copied",
+    "copyFailed": "The link couldn't be copied",
+    "revealFailed": "The video's folder couldn't be opened"
+  },
+  "time": {
+    "today": "today at {{time}}",
+    "tomorrow": "tomorrow at {{time}}"
+  },
+  "prefill": {
+    "game": "[ADOFAI]",
+    "clear": "Clear",
+    "song": "{{song}} by {{artist}}",
+    "credits": "{{song}}, chart by {{creator}}",
+    "accuracy": "X-Accuracy {{accuracy}}",
+    "pitch": "Pitch {{pitch}}%",
+    "played": "Played {{date}}",
+    "recordedWith": "Recorded with TUFReplay",
+    "tags": "ADOFAI, A Dance of Fire and Ice"
+  }
+}

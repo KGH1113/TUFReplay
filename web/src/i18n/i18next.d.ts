@@ -7,6 +7,7 @@ import type microphone from "./locales/en/microphone.json";
 import type render from "./locales/en/render.json";
 import type replay from "./locales/en/replay.json";
 import type webcam from "./locales/en/webcam.json";
+import type youtube from "./locales/en/youtube.json";
 
 declare module "i18next" {
   interface CustomTypeOptions {
@@ -19,6 +20,7 @@ declare module "i18next" {
       render: typeof render;
       webcam: typeof webcam;
       downloads: typeof downloads;
+      youtube: typeof youtube;
     };
   }
 }

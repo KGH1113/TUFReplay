@@ -4,12 +4,9 @@ import { RenderFailureNotice, RenderNotice } from "@/components/render/render-no
 import { RenderOptionsForm, RenderSaveLocation } from "@/components/render/render-options-form";
 import { RenderProgress } from "@/components/render/render-progress";
 import { RenderResult } from "@/components/render/render-result";
+import { RunSummary } from "@/components/render/run-summary";
 import type { useRenderControl } from "@/hooks/render/use-render-control";
 import type { ActivityRun, LevelMetadata } from "@/models/activity/activity-model";
-import { describeLevel } from "@/models/activity/level-description";
-import { runEndPercent, runOutcome, runStartPercent } from "@/models/activity/run-progress";
-import { formatXAccuracy } from "@/models/activity/x-accuracy";
-import { describeFolder } from "@/models/render/render-choices";
 import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/button";
 import {
@@ -26,16 +23,24 @@ type Control = ReturnType<typeof useRenderControl>;
 export function RenderDialog({
   control,
   metadata,
+  handsBack = false,
+  onUpload,
 }: {
   control: Control;
   /** The level the run belongs to, named in the header. */
   metadata?: LevelMetadata;
+  /** The finished video goes straight to what asked for it, so it is not shown here. */
+  handsBack?: boolean;
+  /** Offers the finished video to YouTube. Missing when this TUFReplay cannot upload. */
+  onUpload?: (run: ActivityRun) => void;
 }) {
   const { t } = useTranslation("render");
+  const { t: youTubeT } = useTranslation("youtube");
   const [opening, setOpening] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
-  const done = control.phase === "completed";
-  const setup = !control.busy && !done;
+  const done = control.phase === "completed" && !handsBack;
+  const working = control.busy || (control.phase === "completed" && handsBack);
+  const setup = !working && !done;
   const unavailable = control.health ? !control.health.orbitAvailable : false;
   const canStart =
     !control.busy &&
@@ -96,10 +101,29 @@ export function RenderDialog({
         {/* Radix lays the content out as a table that grows with long text; keep it to the dialog's width. */}
         <ScrollArea className="min-h-0 [&_[data-radix-scroll-area-viewport]]:max-h-[calc(min(92dvh,56rem)-9.5rem)] [&_[data-radix-scroll-area-viewport]>div]:block!">
           <div className="space-y-5 px-6 pb-6">
-            {control.busy ? (
+            {working ? (
               <RenderProgress phase={control.phase} progress={control.progress} job={control.job} />
             ) : done && control.job ? (
-              <RenderResult control={control} openFailed={openFailed} />
+              <RenderResult control={control} openFailed={openFailed}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={opening}
+                  onClick={() => void openOutput(true)}
+                >
+                  {t("result.reveal")}
+                </Button>
+                {onUpload ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={opening}
+                    onClick={() => void openOutput(false)}
+                  >
+                    {t("result.open")}
+                  </Button>
+                ) : null}
+              </RenderResult>
             ) : (
               <>
                 <SetupNotices control={control} unavailable={unavailable} />
@@ -111,7 +135,7 @@ export function RenderDialog({
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-border bg-muted/20 px-6 py-4">
           {setup ? <RenderSaveLocation control={control} /> : null}
           <div className="flex shrink-0 gap-2">
-            {control.busy ? (
+            {working ? (
               <Button variant="outline" onClick={() => void control.cancel()}>
                 {t("stop")}
               </Button>
@@ -120,12 +144,21 @@ export function RenderDialog({
                 <Button variant="ghost" onClick={control.close}>
                   {t("close")}
                 </Button>
-                <Button variant="outline" disabled={opening} onClick={() => void openOutput(true)}>
-                  {t("result.reveal")}
-                </Button>
-                <Button disabled={opening} onClick={() => void openOutput(false)}>
-                  {t("result.open")}
-                </Button>
+                {onUpload ? (
+                  <Button
+                    onClick={() => {
+                      const run = control.run;
+                      control.close();
+                      if (run) onUpload(run);
+                    }}
+                  >
+                    {youTubeT("menu.upload")}
+                  </Button>
+                ) : (
+                  <Button disabled={opening} onClick={() => void openOutput(false)}>
+                    {t("result.open")}
+                  </Button>
+                )}
               </>
             ) : (
               <>
@@ -146,37 +179,6 @@ export function RenderDialog({
       </DialogContent>
     </Dialog>
   );
-}
-
-/**
- * What is being made: the level, the file chosen in place of the recorded one, how far the run
- * got and its accuracy.
- */
-function RunSummary({
-  run,
-  metadata,
-  levelPath,
-}: {
-  run: ActivityRun;
-  metadata?: LevelMetadata;
-  levelPath?: string;
-}) {
-  const { t, i18n } = useTranslation("render");
-  const { t: activityT } = useTranslation("activity");
-  const locale = i18n.resolvedLanguage ?? "en";
-  const start = runStartPercent(run);
-  const end = runEndPercent(run);
-  const parts = [
-    metadata ? describeLevel(metadata, activityT).name : null,
-    levelPath ? describeFolder(levelPath).name : null,
-    runOutcome(run) === "clear"
-      ? t("summary.clear")
-      : start > 0
-        ? t("summary.range", { start, end })
-        : t("summary.reached", { end }),
-    run.xAccuracy === null ? null : formatXAccuracy(run.xAccuracy, locale),
-  ];
-  return <>{parts.filter(Boolean).join(" · ")}</>;
 }
 
 /** Why the video cannot be made right now, or how the last try ended. */

@@ -22,7 +22,13 @@ internal static class SignInPage
   public static string Failed(string errorCode, string retryLink, bool korean) =>
     Fill(
       "failed",
-      korean ? "아직 채널을 연결하지 않았어요" : "Your channel isn’t linked yet",
+      errorCode == YouTubeErrors.PermissionMissing
+        ? korean
+          ? "업로드가 허용되지 않았어요"
+          : "Uploading wasn’t allowed"
+        : korean
+          ? "아직 채널을 연결하지 않았어요"
+          : "Your channel isn’t linked yet",
       Reason(errorCode, korean),
       null,
       retryLink,
@@ -49,6 +55,14 @@ internal static class SignInPage
         return korean
           ? "Google에 연결하지 못했어요. 인터넷을 확인하고 다시 해 주세요."
           : "Google couldn’t be reached. Check your internet and try again.";
+      case YouTubeErrors.SignInTimedOut:
+        return korean
+          ? "이 화면이 너무 오래 열려 있었어요. 다시 하면 처음부터 시작해요."
+          : "This page was open for too long. Try again to start over.";
+      case YouTubeErrors.CredentialsUnavailable:
+        return korean
+          ? "컴퓨터의 비밀번호 저장소를 쓸 수 없었어요. TUFReplay를 허용하고 다시 해 주세요."
+          : "This computer’s password store said no. Allow TUFReplay there, then try again.";
       default:
         return korean ? "자세한 이유는 TUFReplay에서 볼 수 있어요." : "TUFReplay shows what went wrong.";
     }

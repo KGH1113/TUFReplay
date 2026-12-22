@@ -307,3 +307,34 @@ body,
     transform: scaleY(1);
   }
 }
+
+/* The upload window folds into what keeps showing its progress, and comes back out of it. */
+@keyframes upload-fold {
+  70% {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--fold-x), var(--fold-y)) scale(0.05);
+  }
+}
+@keyframes upload-unfold {
+  from {
+    opacity: 0;
+    transform: translate(var(--fold-x), var(--fold-y)) scale(0.05);
+  }
+  35% {
+    opacity: 1;
+  }
+}
+
+/* The finished upload's bar opens into its link. */
+@keyframes upload-link-in {
+  from {
+    clip-path: inset(46% 0 38% 0 round 99px);
+    opacity: 0.7;
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 8px);
+  }
+}

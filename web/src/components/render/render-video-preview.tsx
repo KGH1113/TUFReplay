@@ -5,7 +5,7 @@ import {
   PlayIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RenderNotice } from "@/components/render/render-notice";
 import { formatFileSize } from "@/models/activity/file-size";
@@ -19,6 +19,9 @@ import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/button";
 import { Slider } from "@/shared/ui/slider";
 
+/** Lower than its width asks for in a short window, so what is below the video stays in view. */
+const picture = "aspect-video w-full max-h-[max(10rem,calc(92dvh-18.5rem))]";
+
 /**
  * The finished video, played here with the app's own controls so it looks the
  * same in every browser. The file stays on the computer running ADOFAI: the
@@ -26,11 +29,15 @@ import { Slider } from "@/shared/ui/slider";
  * A format this browser cannot play is never loaded at all.
  */
 export function RenderVideoPreview({
-  jobId,
+  id,
   readVideo,
+  framed = false,
 }: {
-  jobId: string;
-  readVideo: (jobId: string) => Promise<TransferredFile>;
+  /** The render job, or the run when its last video is shown. */
+  id: string;
+  readVideo: (id: string) => Promise<TransferredFile>;
+  /** Keeps the picture's place when the video cannot be shown here. */
+  framed?: boolean;
 }) {
   const { t, i18n } = useTranslation("render");
   const [url, setUrl] = useState<string | null>(null);
@@ -56,7 +63,7 @@ export function RenderVideoPreview({
     setUrl(null);
     void (async () => {
       try {
-        const file = await readVideo(jobId);
+        const file = await readVideo(id);
         if (abort.signal.aborted) return;
         if (!Number.isSafeInteger(file.size) || file.size < 0)
           throw new Error("Invalid video size.");
@@ -99,23 +106,23 @@ export function RenderVideoPreview({
       abort.abort();
       release.current?.();
     };
-  }, [jobId, readVideo, attempt]);
+  }, [id, readVideo, attempt]);
 
-  if (skip)
-    return (
-      <RenderNotice
-        title={
-          skip.reason === "size"
-            ? t("result.previewTooLarge", { size: formatFileSize(skip.size, i18n.language) })
-            : t("result.previewFormat")
-        }
-        message={t("result.previewElsewhere")}
-      />
-    );
+  const skipTitle = skip
+    ? skip.reason === "size"
+      ? t("result.previewTooLarge", { size: formatFileSize(skip.size, i18n.language) })
+      : t("result.previewFormat")
+    : null;
+  if (skipTitle && !framed)
+    return <RenderNotice title={skipTitle} message={t("result.previewElsewhere")} />;
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-black text-white">
-      {url && !failed ? (
+      {skipTitle ? (
+        <VideoFrame>
+          <p className="max-w-xs text-sm leading-relaxed text-white/80">{skipTitle}</p>
+        </VideoFrame>
+      ) : url && !failed ? (
         <Player
           url={url}
           onError={() => setFailed(true)}
@@ -127,19 +134,13 @@ export function RenderVideoPreview({
           }}
         />
       ) : loading ? (
-        <div
-          role="status"
-          className="flex aspect-video items-center justify-center text-sm text-white/70"
-        >
-          {t("result.previewLoading")}
-        </div>
+        <VideoFrame>
+          <p className="text-sm text-white/70">{t("result.previewLoading")}</p>
+        </VideoFrame>
       ) : (
-        <div
-          role="status"
-          className="flex aspect-video flex-col items-center justify-center gap-3 px-6 text-center"
-        >
+        <VideoFrame>
           <p className="max-w-xs text-sm leading-relaxed text-white/80">
-            {t("result.previewFailed")}
+            {t(framed ? "result.previewUnavailable" : "result.previewFailed")}
           </p>
           <Button
             type="button"
@@ -150,8 +151,21 @@ export function RenderVideoPreview({
           >
             {t("result.reload")}
           </Button>
-        </div>
+        </VideoFrame>
       )}
+    </div>
+  );
+}
+
+/** As tall as the player with its controls, so nothing below moves when the video arrives. */
+function VideoFrame({ children }: { children: ReactNode }) {
+  return (
+    <div role="status" className="pb-12">
+      <div
+        className={cn("flex flex-col items-center justify-center gap-3 px-6 text-center", picture)}
+      >
+        {children}
+      </div>
     </div>
   );
 }
@@ -219,8 +233,8 @@ function Player({
           playsInline
           preload="auto"
           className={cn(
-            "w-full cursor-pointer bg-black",
-            fullscreen ? "h-full object-contain" : "aspect-video",
+            "cursor-pointer bg-black",
+            fullscreen ? "size-full object-contain" : picture,
           )}
           onClick={toggle}
           onDoubleClick={canFullscreen ? toggleFullscreen : undefined}

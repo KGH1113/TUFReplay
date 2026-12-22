@@ -11,14 +11,19 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui
 export function DetailsToggle({
   label,
   className,
+  open,
+  onOpenChange,
   children,
 }: {
   label: string;
   className?: string;
+  /** Both together when something else can open it too. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }) {
   return (
-    <Collapsible className={className}>
+    <Collapsible className={className} open={open} onOpenChange={onOpenChange}>
       <CollapsibleTrigger asChild>
         <Button
           type="button"

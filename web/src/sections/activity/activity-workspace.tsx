@@ -32,6 +32,7 @@ import { localizedErrorMessage } from "@/models/activity/localized-error";
 import type { RunRecordingActions } from "@/models/activity/run-recordings";
 import type { ReplayStatus } from "@/models/replay/replay-model";
 import { type RunReplayContext, runReplayActive } from "@/models/replay/run-replay-presentation";
+import type { YouTubeUpload } from "@/models/youtube/youtube-model";
 import { Button } from "@/shared/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/shared/ui/empty";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/shared/ui/resizable";
@@ -56,6 +57,7 @@ export function ActivityWorkspace({
   replayError,
   replayErrorRunId,
   recordingActions,
+  upload,
   onRetry,
   onOpenSidebar,
   onSelectMarker,
@@ -63,6 +65,9 @@ export function ActivityWorkspace({
   onFocusRun,
   onPlayReplay,
   onRender,
+  onUpload,
+  onShowUpload,
+  onCopyVideoLink,
   onDeleteRun,
   onSetRunLocked,
 }: {
@@ -84,6 +89,7 @@ export function ActivityWorkspace({
   replayError: string;
   replayErrorRunId: string | null;
   recordingActions: RunRecordingActions;
+  upload: YouTubeUpload | null;
   onRetry: () => Promise<void>;
   onOpenSidebar: () => void;
   onSelectMarker: (marker: RunMarker | null) => void;
@@ -91,6 +97,10 @@ export function ActivityWorkspace({
   onFocusRun: (run: ActivityRun | null) => void;
   onPlayReplay: (run: ActivityRun) => void;
   onRender?: (run: ActivityRun, trigger?: HTMLElement) => void;
+  /** Missing when this TUFReplay cannot upload. */
+  onUpload?: (run: ActivityRun) => void;
+  onShowUpload: (opener: HTMLElement) => void;
+  onCopyVideoLink: (url: string) => void;
   onDeleteRun: (run: ActivityRun) => Promise<void>;
   onSetRunLocked: (run: ActivityRun, locked: boolean) => Promise<void>;
 }) {
@@ -124,6 +134,9 @@ export function ActivityWorkspace({
   const requestDelete = useStableCallback(deleteRequest.request);
   const setLocked = useStableCallback(onSetRunLocked);
   const hasRender = Boolean(onRender);
+  const uploadRun = useStableCallback((run: ActivityRun) => onUpload?.(run));
+  const copyVideoLink = useStableCallback(onCopyVideoLink);
+  const hasUpload = Boolean(onUpload);
   const showRecordings = useCallback((run: ActivityRun) => setRecordingsRunId(run.id), []);
   const toggleLock = useCallback(
     (run: ActivityRun) => {
@@ -137,11 +150,23 @@ export function ActivityWorkspace({
     (): RunMenuHandlers => ({
       onPlay: play,
       onRender: hasRender ? render : undefined,
+      onUpload: hasUpload ? uploadRun : undefined,
+      onCopyVideoLink: copyVideoLink,
       onShowRecordings: showRecordings,
       onToggleLock: toggleLock,
       onDelete: requestDelete,
     }),
-    [hasRender, play, render, requestDelete, showRecordings, toggleLock],
+    [
+      copyVideoLink,
+      hasRender,
+      hasUpload,
+      play,
+      render,
+      requestDelete,
+      showRecordings,
+      toggleLock,
+      uploadRun,
+    ],
   );
   const selectFloor = useCallback(
     (floor: number) => {
@@ -257,7 +282,9 @@ export function ActivityWorkspace({
               selectedRun={selectedRun}
               timeZone={timeZone}
               replayContext={replayContext}
+              upload={upload}
               menuHandlers={menuHandlers}
+              onShowUpload={onShowUpload}
               banner={refreshBanner}
               onSelectMarker={onSelectMarker}
               onToggleRun={onToggleRun}

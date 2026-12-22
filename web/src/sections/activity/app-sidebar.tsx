@@ -9,8 +9,11 @@ import { LanguageMenu } from "@/components/activity/language-menu";
 import { DownloadCenter } from "@/components/downloads/download-center";
 import { MicrophoneControls } from "@/components/microphone/microphone-controls";
 import { WebcamControls } from "@/components/webcam/webcam-controls";
+import { YouTubeSettings } from "@/components/youtube/youtube-settings";
 import type { DownloadCenterControl } from "@/hooks/downloads/use-download-center";
+import type { YouTubeControl } from "@/hooks/youtube/use-youtube";
 import type { ActivityDay, ConnectionStatus } from "@/models/activity/activity-model";
+import type { YouTubeUpload } from "@/models/youtube/youtube-model";
 import { cn } from "@/shared/lib/cn";
 import { DayList } from "./day-list";
 
@@ -27,6 +30,9 @@ export function AppSidebar({
   todayDate,
   timeZone,
   downloadCenter,
+  youTube,
+  newUploadFailure,
+  onShowUpload,
   mobileOpen,
   onMobileOpenChange,
   reconnecting,
@@ -42,6 +48,9 @@ export function AppSidebar({
   todayDate: string;
   timeZone: string;
   downloadCenter: DownloadCenterControl;
+  youTube: YouTubeControl;
+  newUploadFailure: YouTubeUpload | null;
+  onShowUpload: (opener: HTMLElement | null) => void;
   mobileOpen: boolean;
   onMobileOpenChange: (open: boolean) => void;
   reconnecting: boolean;
@@ -54,7 +63,8 @@ export function AppSidebar({
   useEffect(() => {
     if (!mobileOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onMobileOpenChange(false);
+      // An open setting takes Esc first.
+      if (event.key === "Escape" && !event.defaultPrevented) onMobileOpenChange(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -108,6 +118,12 @@ export function AppSidebar({
             <WebcamControls connectionStatus={status} />
             <DownloadCenter connectionStatus={status} center={downloadCenter} />
             <LanguageMenu />
+            <YouTubeSettings
+              connectionStatus={status}
+              youTube={youTube}
+              newFailure={newUploadFailure}
+              onShowUpload={onShowUpload}
+            />
           </div>
         </section>
       </aside>

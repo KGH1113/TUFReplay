@@ -16,6 +16,7 @@ import { useStableCallback } from "@/hooks/shared/use-stable-callback";
 import { formatTimeWithOffsetParts } from "@/models/activity/activity-date";
 import type { ActivityRun, RunMarker } from "@/models/activity/activity-model";
 import type { RunReplayContext } from "@/models/replay/run-replay-presentation";
+import type { YouTubeUpload } from "@/models/youtube/youtube-model";
 import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -30,7 +31,9 @@ export function AttemptsTable({
   selectedRun,
   timeZone,
   replayContext,
+  upload,
   menuHandlers,
+  onShowUpload,
   banner,
   onSelectMarker,
   onToggleRun,
@@ -47,7 +50,9 @@ export function AttemptsTable({
   selectedRun: ActivityRun | null;
   timeZone: string;
   replayContext: RunReplayContext;
+  upload: YouTubeUpload | null;
   menuHandlers: RunMenuHandlers;
+  onShowUpload: (opener: HTMLElement) => void;
   banner?: ReactNode;
   onSelectMarker: (marker: RunMarker | null) => void;
   onToggleRun: (run: ActivityRun) => void;
@@ -57,6 +62,7 @@ export function AttemptsTable({
   const { t, i18n } = useTranslation("activity");
   const toggleRun = useStableCallback(onToggleRun);
   const setLocked = useStableCallback(onSetLocked);
+  const showUpload = useStableCallback(onShowUpload);
   const table = useAttemptsTable({
     runs,
     scopeKey,
@@ -191,7 +197,9 @@ export function AttemptsTable({
                 competitiveLayout={table.judgmentLayout.competitive}
                 timeZone={timeZone}
                 replayContext={replayContext}
+                upload={upload?.runId === run.id ? upload : null}
                 menuHandlers={menuHandlers}
+                onShowUpload={showUpload}
                 onSelect={toggleRun}
                 onSetLocked={setLocked}
                 onKeyDown={rowKeyDown}

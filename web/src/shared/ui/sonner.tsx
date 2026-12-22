@@ -35,6 +35,13 @@ const Toaster = ({ ...props }: ToasterProps) => {
         } as CSSProperties
       }
       toastOptions={{
+        actionButtonStyle: {
+          height: "2rem",
+          padding: "0 0.75rem",
+          borderRadius: "var(--radius)",
+          background: "var(--secondary)",
+          color: "var(--secondary-foreground)",
+        },
         classNames: {
           toast: "cn-toast",
         },
