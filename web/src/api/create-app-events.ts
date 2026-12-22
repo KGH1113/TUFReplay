@@ -13,6 +13,7 @@ import { mapCalibrationStatus } from "@/models/calibration/calibration-model";
 import { mapMicrophoneDevicesState } from "@/models/microphone/microphone-model";
 import { mapReplayStatus } from "@/models/replay/replay-model";
 import { mapWebcamState } from "@/models/webcam/webcam-model";
+import type { YouTubeLink, YouTubeUpload } from "@/models/youtube/youtube-model";
 import type { LocalAppChannels, NamespaceStatus, SessionState } from "@/ports/local-message-peer";
 import { calibrationStatusDtoSchema } from "@/schemas/calibration/calibration-schema";
 import { microphoneDevicesStateDtoSchema } from "@/schemas/microphone/microphone-schema";
@@ -24,6 +25,7 @@ import {
 } from "@/schemas/render/render-schema";
 import { replayStatusDtoSchema } from "@/schemas/replay/replay-schema";
 import { webcamStateDtoSchema } from "@/schemas/webcam/webcam-schema";
+import { youTubeLinkSchema, youTubeUploadSchema } from "@/schemas/youtube/youtube-schema";
 
 export function createAppEvents(channels: LocalAppChannels): AppEvents {
   return {
@@ -117,6 +119,16 @@ export function createAppEvents(channels: LocalAppChannels): AppEvents {
               mapMicrophoneDevicesState(
                 decodeRecorder(microphoneDevicesStateDtoSchema, toMicrophoneDevicesDto(value)),
               ),
+            ),
+          );
+        case "youtube-link.changed":
+          return channels.recorder.on("youTubeLinkChanged", (value) =>
+            (listener as (value: YouTubeLink) => void)(decodeRecorder(youTubeLinkSchema, value)),
+          );
+        case "youtube-upload.changed":
+          return channels.recorder.on("youTubeUploadChanged", (value) =>
+            (listener as (value: YouTubeUpload) => void)(
+              decodeRecorder(youTubeUploadSchema, value),
             ),
           );
         case "connection.changed":

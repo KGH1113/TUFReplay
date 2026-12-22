@@ -102,6 +102,8 @@ const run = (id: string, start: number, last: number, result = "failed"): Activi
   replayPlayable: true,
   replayUnavailableReason: null,
   locked: false,
+  hasRenderedVideo: false,
+  youTubeVideo: null,
 });
 
 describe("activity data", () => {

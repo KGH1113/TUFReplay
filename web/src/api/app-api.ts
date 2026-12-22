@@ -9,6 +9,7 @@ import type { RenderApi } from "@/api/render/render-api";
 import type { ReplayApi } from "@/api/replay/replay-api";
 import type { RunApi } from "@/api/run/run-api";
 import type { WebcamApi } from "@/api/webcam/webcam-api";
+import type { YouTubeApi } from "@/api/youtube/youtube-api";
 
 export interface ConnectionApi {
   /** Looks for the game now; the result arrives through the connection events. */
@@ -28,6 +29,7 @@ export interface AppApi {
   webcam: WebcamApi;
   render?: RenderApi;
   downloads?: DownloadsApi;
+  youTube?: YouTubeApi;
   /** Missing in mock mode, where the run flags use TUFReplay's own icons. */
   gameIcons?: GameIconApi;
 }

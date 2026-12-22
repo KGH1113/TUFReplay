@@ -148,6 +148,9 @@ export function mapActivityRun(dto: ActivityRunDto) {
     replayPlayable: dto.ReplayPlayable,
     replayUnavailableReason: dto.ReplayUnavailableReason,
     locked: dto.Locked,
+    /** The video last made from this run is still on the computer running ADOFAI. */
+    hasRenderedVideo: dto.HasRenderedVideo,
+    youTubeVideo: dto.YouTubeVideo,
   };
 }
 

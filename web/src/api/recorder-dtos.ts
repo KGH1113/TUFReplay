@@ -108,6 +108,7 @@ export function toRunDto(value: Run) {
     GameplayStartSongPosition: value.gameplayStartSongPosition,
     HasCameraRecording: value.hasCameraRecording,
     HasMicrophoneRecording: value.hasMicrophoneRecording,
+    HasRenderedVideo: value.hasRenderedVideo,
     HitContextBytes: value.hitContextBytes,
     HitContextCount: value.hitContextCount,
     Id: value.id,
@@ -135,6 +136,7 @@ export function toRunDto(value: Run) {
     StartTile: value.startTile,
     TufLevelId: value.tufLevelId,
     XAccuracy: value.xAccuracy,
+    YouTubeVideo: value.youTubeVideo,
   };
 }
 

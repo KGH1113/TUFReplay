@@ -6,6 +6,7 @@ import { createRenderApiMock } from "@/mocks/render/create-render-api-mock";
 import { createReplayApiMock } from "@/mocks/replay/replay-api-mock";
 import { createWebcamApiMock } from "@/mocks/webcam/create-webcam-api-mock";
 import { mockCameraRecording } from "@/mocks/webcam/mock-camera-recording";
+import { createYouTubeApiMock } from "@/mocks/youtube/create-youtube-api-mock";
 import {
   mapActivityChart,
   mapActivityRun,
@@ -39,6 +40,10 @@ export function createMockApi(): AppApi {
   const fixture = createActivityWireFixture();
   const source = createAppEventSource();
   let activityRevision = 0;
+  const render = createRenderApiMock(source.emit, (runId) => {
+    fixture.setRenderedVideo(runId);
+    source.emit("activity.changed", { revision: ++activityRevision, runId });
+  });
   return {
     events: source.events,
     health: {
@@ -152,7 +157,17 @@ export function createMockApi(): AppApi {
         source.emit("activity.changed", { revision: ++activityRevision, runId: null });
     }),
     downloads: createDownloadsApiMock((state) => source.emit("downloads.changed", state)),
-    render: createRenderApiMock(source.emit),
+    render,
+    youTube: createYouTubeApiMock({
+      linkChanged: (link) => source.emit("youtube-link.changed", link),
+      uploadChanged: (upload) => source.emit("youtube-upload.changed", upload),
+      uploaded: (runId, video) => {
+        fixture.setYouTubeVideo(runId, video);
+        source.emit("activity.changed", { revision: ++activityRevision, runId });
+      },
+      hasVideo: fixture.hasRenderedVideo,
+      openVideo: () => render.readRenderVideo("mock-render"),
+    }),
     microphone: {
       async getDevices() {
         return mapMicrophoneDevicesState(

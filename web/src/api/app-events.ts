@@ -9,6 +9,7 @@ import type {
 } from "@/models/render/render-model";
 import type { ReplayStatus } from "@/models/replay/replay-model";
 import type { WebcamState } from "@/models/webcam/webcam-model";
+import type { YouTubeLink, YouTubeUpload } from "@/models/youtube/youtube-model";
 import type { Dispose, NamespaceStatus, SessionState } from "@/ports/local-message-peer";
 
 export interface AppEventMap {
@@ -25,6 +26,8 @@ export interface AppEventMap {
   "replay.changed": ReplayStatus;
   "calibration.changed": CalibrationStatus;
   "microphone.changed": MicrophoneDevicesState;
+  "youtube-link.changed": YouTubeLink;
+  "youtube-upload.changed": YouTubeUpload;
   "connection.changed": SessionState;
 }
 

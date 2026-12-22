@@ -1,3 +1,5 @@
+import type { YouTubeVideo } from "@/models/youtube/youtube-model";
+
 export interface ActivityLevelSessionOverview {
   Id: string;
   LogicalLevelId: string;
@@ -104,6 +106,8 @@ export interface ActivityRun {
     | "unsupported_format"
     | "payload_missing"
     | null;
+  HasRenderedVideo: boolean;
+  YouTubeVideo: YouTubeVideo | null;
 }
 
 export interface MicrophoneRecordingDeleteResult {

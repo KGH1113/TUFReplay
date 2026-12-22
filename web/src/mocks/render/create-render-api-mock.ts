@@ -10,6 +10,7 @@ import {
 
 export function createRenderApiMock(
   emit: <K extends keyof AppEventMap>(name: K, state: AppEventMap[K]) => void = () => {},
+  rendered: (runId: string) => void = () => {},
 ): RenderApi {
   let defaults = { ...defaultRenderOptions, outputDirectory: "/Users/example/Videos/TUFReplay" };
   let preferences: RenderPreferences = { mode: "recommended", quality: null };
@@ -83,7 +84,7 @@ export function createRenderApiMock(
     async openOutputDirectory() {
       return { opened: true };
     },
-    async startRender(_runId: string, options: RenderOptions) {
+    async startRender(runId: string, options: RenderOptions) {
       renderStep = 0;
       const extension =
         options.videoCodec === "ProRes" ? ".mov" : options.videoCodec === "VP9" ? ".webm" : ".mp4";
@@ -115,7 +116,10 @@ export function createRenderApiMock(
         currentJob.progress = Math.min(1, renderStep / 4);
         currentJob.canOpenOutput = currentJob.state === "completed";
         emit("render-state.changed", { ...currentJob });
-        if (currentJob.state === "completed") clearInterval(renderTimer);
+        if (currentJob.state === "completed") {
+          clearInterval(renderTimer);
+          rendered(runId);
+        }
       }, 250);
       return { ...currentJob };
     },

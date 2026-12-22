@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { youTubeVideoSchema } from "@/schemas/youtube/youtube-schema";
 
 export const judgmentDifficultySchema = z.enum(["Lenient", "Normal", "Strict"]);
 export const judgmentSystemSchema = z.enum(["Legacy", "ModernClassic", "ModernCompetitive"]);
@@ -131,6 +132,8 @@ export const activityRunDtoSchema = z
         "payload_missing",
       ])
       .nullable(),
+    HasRenderedVideo: z.boolean().default(false),
+    YouTubeVideo: youTubeVideoSchema.nullable().default(null),
   })
   .passthrough();
 

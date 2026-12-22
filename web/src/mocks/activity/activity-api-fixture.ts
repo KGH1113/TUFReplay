@@ -22,6 +22,7 @@ import type {
   RunJudgmentTimeline,
   TimelineJudgmentKind,
 } from "@/models/activity/judgment-timeline";
+import type { YouTubeVideo } from "@/models/youtube/youtube-model";
 import level5Text from "./levels/tuf-5.adofai?raw";
 import level303Text from "./levels/tuf-303.adofai?raw";
 import level871Text from "./levels/tuf-871.adofai?raw";
@@ -66,6 +67,9 @@ interface ActivityWireFixture {
   setCameraRetentionDays(days: number): boolean;
   judgmentTimelines(runIds: string[]): RunJudgmentTimeline[];
   assertCameraRecording(runId: string): void;
+  hasRenderedVideo(runId: string): boolean;
+  setRenderedVideo(runId: string): void;
+  setYouTubeVideo(runId: string, video: YouTubeVideo): void;
   playReplay(runId: string, levelPath?: string): Promise<ReplayStatus>;
   getReplayStatus(): Promise<ReplayStatus>;
   pickReplayLevelFile(runId: string): Promise<ReplayLevelFilePickerResult>;
@@ -152,6 +156,8 @@ export function createActivityWireFixture(): ActivityWireFixture {
     if (!level) throw new Error(`Unknown mock level session: ${id}`);
     return level;
   };
+  const findRun = (runId: string) =>
+    levels.flatMap((level) => level.runs).find((run) => run.Id === runId);
   let cameraRetentionDays = 7;
   const keptCameraRuns = new Set<string>();
   const removeLevel = (index: number) => {
@@ -243,6 +249,15 @@ export function createActivityWireFixture(): ActivityWireFixture {
         }
         return [];
       }),
+    hasRenderedVideo: (runId) => findRun(runId)?.HasRenderedVideo === true,
+    setRenderedVideo: (runId) => {
+      const run = findRun(runId);
+      if (run) run.HasRenderedVideo = true;
+    },
+    setYouTubeVideo: (runId, video) => {
+      const run = findRun(runId);
+      if (run) run.YouTubeVideo = video;
+    },
     assertCameraRecording: (runId) => {
       for (const level of levels) {
         const run = level.runs.find((candidate) => candidate.Id === runId);
@@ -649,6 +664,8 @@ function createRun(
     ReplayPlayable: true,
     Locked: false,
     ReplayUnavailableReason: null,
+    HasRenderedVideo: cleared,
+    YouTubeVideo: null,
   };
 }
 
@@ -703,6 +720,7 @@ function createPracticeLevel(): MockLevel {
     run.JudgmentCounts.Miss = cleared ? 0 : 1;
     run.NoFailMode = index === 33;
     run.Locked = cleared || index === 17;
+    run.HasRenderedVideo = cleared;
     if (run.Locked) {
       run.MicrophoneRecordingPermanent = run.HasMicrophoneRecording;
       run.MicrophoneRecordingExpiresAtUtc = null;

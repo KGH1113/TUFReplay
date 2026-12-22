@@ -14,6 +14,7 @@ import { createRenderApi } from "@/api/render/create-render-api";
 import { createReplayApi } from "@/api/replay/create-replay-api";
 import { createRunApi } from "@/api/run/create-run-api";
 import { createWebcamApi } from "@/api/webcam/create-webcam-api";
+import { createYouTubeApi } from "@/api/youtube/create-youtube-api";
 
 let apiPromise: Promise<AppApi> | null = null;
 
@@ -32,6 +33,7 @@ export function getProductionApi(): Promise<AppApi> {
       webcam: createWebcamApi(clients, createCameraPreviewDownloads()),
       render: createRenderApi(clients),
       downloads: createDownloadsApi(clients),
+      youTube: createYouTubeApi(clients),
       gameIcons: createGameIconApi(clients, createImageDownloads()),
     });
   }
