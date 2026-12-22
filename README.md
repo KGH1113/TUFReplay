@@ -30,7 +30,7 @@ https://github.com/user-attachments/assets/3f516781-16d8-4dbb-806e-d28e161f12f5
 
 ### Make a video
 
-Turn a run into a video with [OrbitRender](https://github.com/imnyang/OrbitRender).
+Turn a run into a video with [OrbitRender](https://github.com/imnyang/OrbitRender), then upload it to your own YouTube channel.
 
 https://github.com/user-attachments/assets/4ff8e560-0aed-4fb5-8450-0f57c5941387
 
@@ -91,7 +91,7 @@ VITE_WEB_ADOFAI_EMBED_URL=http://127.0.0.1:5173/embed/chart ./scripts/run.sh web
 
 ### Repository layout
 
-- `src/TUFReplay/`: the mod, grouped by feature (`Activity`, `Replay`, `Recording`, `Microphone`, `Webcam`, `Calibration`, `ModApi`).
+- `src/TUFReplay/`: the mod, grouped by feature (`Activity`, `Replay`, `Recording`, `Microphone`, `Webcam`, `Calibration`, `YouTube`, `ModApi`).
 - `src/TUFReplay.Bootstrap/`, `src/TUFReplay.UpdateEngine/`: the launcher and the self-updater.
 - `tests/`: C# tests (`TUFReplay.Tests`, `TUFReplay.IpcTests`).
 - `native/`: native code, one folder per build output (macOS input shim and helper app, Windows DLL, camera relay). See [its README](native/README.md).
