@@ -502,7 +502,9 @@ public sealed partial class TUFReplayIpcFeature
     }
   }
 
-  private void OnAppConnected(ReplayApiApp app) =>
+  private void OnAppConnected(ReplayApiApp app)
+  {
+    SendYouTubeState(app);
     UnityMainThread.Post(() =>
     {
       if (!_active || app.CancellationToken.IsCancellationRequested)
@@ -554,8 +556,8 @@ public sealed partial class TUFReplayIpcFeature
           app.CancellationToken
         )
       );
-      SendYouTubeState(app);
     });
+  }
 
   private void OnAppDisconnected(ReplayApiApp app) =>
     UnityMainThread.Post(() => FfmpegInstallCoordinator.CancelPendingRequest(app.SessionId));

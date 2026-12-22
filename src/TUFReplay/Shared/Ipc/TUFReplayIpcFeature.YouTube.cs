@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using AdofaiIpc;
 using TUFReplay.Composition;
 using TUFReplay.Replay.Export;
@@ -106,16 +107,20 @@ public sealed partial class TUFReplayIpcFeature
     );
   }
 
-  // A companion that just connected learns about a link or an upload that is already going on.
-  private static void SendYouTubeState(ReplayApiApp app)
-  {
-    YouTubeFeature youTube = FeatureRegistry.YouTube;
-    YouTubeLinkState link = Map(youTube.Link.Snapshot());
-    Notify(() => app.YouTubeLinkChangedAsync(new YouTubeLinkChangedRequest { Value = link }, app.CancellationToken));
-    YouTubeUploadState upload = Map(youTube.Uploads.Snapshot());
-    if (upload != null)
-      Notify(() =>
-        app.YouTubeUploadChangedAsync(new YouTubeUploadChangedRequest { Value = upload }, app.CancellationToken)
-      );
-  }
+  // A companion that just connected learns about a link or an upload that is already going on. Kept
+  // off the game thread, since reading the state can wait for an upload that is being saved.
+  private void SendYouTubeState(ReplayApiApp app) =>
+    Task.Run(() =>
+    {
+      YouTubeFeature youTube = FeatureRegistry.YouTube;
+      if (!_active || youTube == null)
+        return;
+      YouTubeLinkState link = Map(youTube.Link.Snapshot());
+      Notify(() => app.YouTubeLinkChangedAsync(new YouTubeLinkChangedRequest { Value = link }, app.CancellationToken));
+      YouTubeUploadState upload = Map(youTube.Uploads.Snapshot());
+      if (upload != null)
+        Notify(() =>
+          app.YouTubeUploadChangedAsync(new YouTubeUploadChangedRequest { Value = upload }, app.CancellationToken)
+        );
+    });
 }
