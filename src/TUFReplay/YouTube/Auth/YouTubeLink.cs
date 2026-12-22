@@ -60,6 +60,7 @@ internal sealed class YouTubeLink : IDisposable
   /// <summary>The sign-in or unlink that is running, or the last one.</summary>
   internal Task Work { get; private set; } = Task.CompletedTask;
 
+  /// <param name="clientId">The Google client to link with, or null when this build has no complete one.</param>
   public YouTubeLink(
     string clientId,
     IGoogleOAuthApi oauth,
@@ -131,7 +132,7 @@ internal sealed class YouTubeLink : IDisposable
     lock (_gate)
     {
       if (!Available)
-        throw new YouTubeException(YouTubeErrors.Unavailable, "This build has no Google OAuth client ID.");
+        throw new YouTubeException(YouTubeErrors.Unavailable, "This build has no Google OAuth client.");
       address = BeginSignIn();
     }
     if (address != null)

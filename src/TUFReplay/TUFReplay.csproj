@@ -120,4 +120,24 @@
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="8.0.*" />
     <PackageReference Include="SourceGear.sqlite3" Version="3.50.4.1" />
   </ItemGroup>
+
+  <!-- The secret half of YouTubeOAuthClient, from .env (see that class). It is only written to obj/. -->
+  <Target Name="WriteYouTubeOAuthClientSecret" BeforeTargets="CoreCompile" DependsOnTargets="PrepareForBuild">
+    <Error
+      Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(TUFREPLAY_GOOGLE_CLIENT_SECRET)', '^[A-Za-z0-9_-]*$'))"
+      Text="TUFREPLAY_GOOGLE_CLIENT_SECRET is not a Google client secret. Copy it again without quotes or spaces inside."
+    />
+    <PropertyGroup>
+      <YouTubeOAuthClientSecretFile>$(IntermediateOutputPath)YouTubeOAuthClientSecret.g.cs</YouTubeOAuthClientSecretFile>
+    </PropertyGroup>
+    <WriteLinesToFile
+      File="$(YouTubeOAuthClientSecretFile)"
+      Lines="namespace TUFReplay.YouTube.Auth%3B;internal static partial class YouTubeOAuthClient;{;  public const string ClientSecret = &quot;$(TUFREPLAY_GOOGLE_CLIENT_SECRET)&quot;%3B;}"
+      Overwrite="true"
+      WriteOnlyWhenDifferent="true"
+    />
+    <ItemGroup>
+      <Compile Include="$(YouTubeOAuthClientSecretFile)" />
+    </ItemGroup>
+  </Target>
 </Project>

@@ -14,6 +14,7 @@ using TUFReplay.YouTube.Auth;
 internal sealed class FakeYouTube : HttpMessageHandler
 {
   public const string ClientId = "test-client.apps.googleusercontent.com";
+  public const string ClientSecret = "test-client-secret";
   public const int Block = 256 * 1024;
 
   private readonly object _gate = new();
@@ -75,7 +76,9 @@ internal sealed class FakeYouTube : HttpMessageHandler
   private HttpResponseMessage Token(Dictionary<string, string> form)
   {
     TestFixture.Assert(form["client_id"] == ClientId, "A token request did not name the client.");
-    TestFixture.Assert(!form.ContainsKey("client_secret"), "A token request carried a client secret.");
+    // Like the real one, which wants it from desktop apps too.
+    if (!form.TryGetValue("client_secret", out string secret) || secret != ClientSecret)
+      return Json(HttpStatusCode.BadRequest, new JObject { ["error"] = "invalid_request" });
     var tokens = new JObject { ["expires_in"] = 3599, ["token_type"] = "Bearer" };
     if (form["grant_type"] == "authorization_code")
     {

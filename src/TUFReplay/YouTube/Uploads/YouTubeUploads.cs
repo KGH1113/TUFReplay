@@ -168,7 +168,7 @@ internal sealed class YouTubeUploads : IDisposable
   {
     YouTubeLinkSnapshot link = _link.Snapshot();
     if (!link.Available)
-      throw new YouTubeException(YouTubeErrors.Unavailable, "This build has no Google OAuth client ID.");
+      throw new YouTubeException(YouTubeErrors.Unavailable, "This build has no Google OAuth client.");
     if (link.Status != YouTubeLinkStatus.Linked)
       throw new YouTubeException(
         link.Status == YouTubeLinkStatus.Expired ? YouTubeErrors.LinkExpired : YouTubeErrors.NotLinked,

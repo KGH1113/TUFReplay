@@ -4,8 +4,14 @@ set -euo pipefail
 TASK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../../lib/context.sh
 source "$TASK_DIR/../../lib/context.sh"
+# shellcheck source=../../lib/logging.sh
+source "$TASK_DIR/../../lib/logging.sh"
 
 configuration="${1:-Debug}"
+
+if [ -z "${TUFREPLAY_GOOGLE_CLIENT_SECRET:-}" ]; then
+  log_skip "YouTube upload (set TUFREPLAY_GOOGLE_CLIENT_SECRET in .env to include it)"
+fi
 
 DOTNET_ROOT="$DOTNET_ROOT" DOTNET_ROOT_ARM64="$DOTNET_ROOT_ARM64" \
   "$DOTNET_EXE" build "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/TUFReplay.csproj" \

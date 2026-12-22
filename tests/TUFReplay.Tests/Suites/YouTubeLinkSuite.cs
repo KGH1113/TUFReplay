@@ -63,6 +63,7 @@ internal static class YouTubeLinkSuite
     );
     Assert(setup.Store.Secret == "refresh-secret", "Something other than the refresh token was stored.");
     Assert(!setup.DatabaseText().Contains("refresh-secret"), "The refresh token is in the database.");
+    Assert(!setup.Address.Contains(FakeYouTube.ClientSecret), "The client secret went through the browser.");
     Assert(
       page.Contains("data-outcome=\"linked\"") && page.Contains("Guhyeon &lt;ADOFAI&gt;"),
       "The page did not show the channel's name as text."
@@ -349,7 +350,7 @@ internal static class YouTubeLinkSuite
   private static void TestBuildWithoutClientIdOffersNothing(string root)
   {
     using var setup = new Setup(root, "youtube-unavailable");
-    using YouTubeLink link = setup.CreateLink("");
+    using YouTubeLink link = setup.CreateLink(null);
     link.Restore();
     Assert(!link.Snapshot().Available, "A build without a client ID offered to link.");
     Assert(CodeOf(() => link.Start()) == YouTubeErrors.Unavailable && setup.Opened.Count == 0, "A page was opened.");
@@ -434,7 +435,7 @@ internal static class YouTubeLinkSuite
 
     public YouTubeLink CreateLink(string clientId)
     {
-      var oauth = new GoogleOAuthApi(_http, clientId);
+      var oauth = new GoogleOAuthApi(_http, clientId, FakeYouTube.ClientSecret);
       return new YouTubeLink(
         clientId,
         oauth,

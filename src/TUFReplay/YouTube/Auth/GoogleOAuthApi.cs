@@ -56,11 +56,13 @@ internal sealed class GoogleOAuthApi : IGoogleOAuthApi
 
   private readonly Lazy<HttpClient> _http;
   private readonly string _clientId;
+  private readonly string _clientSecret;
 
-  public GoogleOAuthApi(Lazy<HttpClient> http, string clientId)
+  public GoogleOAuthApi(Lazy<HttpClient> http, string clientId, string clientSecret)
   {
     _http = http;
     _clientId = clientId;
+    _clientSecret = clientSecret;
   }
 
   public Task<GoogleTokens> ExchangeCodeAsync(
@@ -105,6 +107,7 @@ internal sealed class GoogleOAuthApi : IGoogleOAuthApi
   {
     using CancellationTokenSource timeout = Limit(cancellation);
     fields["client_id"] = _clientId;
+    fields["client_secret"] = _clientSecret;
     DateTimeOffset asked = DateTimeOffset.UtcNow;
     using var content = new FormUrlEncodedContent(fields);
     using HttpResponseMessage response = await _http

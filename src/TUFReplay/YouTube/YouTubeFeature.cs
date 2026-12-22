@@ -25,10 +25,11 @@ public sealed class YouTubeFeature
   public void Enable()
   {
     _http = new Lazy<HttpClient>(() => CreateHttpClient());
-    var oauth = new GoogleOAuthApi(_http, YouTubeOAuthClient.ClientId);
+    var oauth = new GoogleOAuthApi(_http, YouTubeOAuthClient.ClientId, YouTubeOAuthClient.ClientSecret);
     var youTube = new YouTubeApi(_http);
     var access = new YouTubeAccess(CredentialStore.Create("YouTube:" + YouTubeOAuthClient.ClientId), oauth);
-    Link = new YouTubeLink(YouTubeOAuthClient.ClientId, oauth, youTube, access, OpenBrowser);
+    string clientId = YouTubeOAuthClient.IsComplete ? YouTubeOAuthClient.ClientId : null;
+    Link = new YouTubeLink(clientId, oauth, youTube, access, OpenBrowser);
     Uploads = new YouTubeUploads(Link, new ResumableUpload(youTube, Link.GetAccessTokenAsync, new GameplayPause()));
     try
     {
