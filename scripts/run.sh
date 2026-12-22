@@ -14,6 +14,7 @@ Commands:
   mod-check   Build and test the mod without installing it
   renderer-test Test the installer against the latest OrbitRender release
   ffmpeg-mono-test Verify the built FFmpeg installer lock in standalone Mono
+  youtube-mono-test Run the YouTube sign-in listener and uploader on the game's own Mono runtime (macOS)
   linux-test  Build and run the Linux input tests over ssh (set TUFREPLAY_LINUX_HOST)
   mod-format  Format changed C# files (use 'mod-format check' to verify)
   camera-copy-bench  Compare camera frame copy paths in standalone Mono
@@ -50,6 +51,9 @@ case "$command_name" in
     ;;
   ffmpeg-mono-test)
     exec bash "$SCRIPTS_DIR/tasks/test/ffmpeg-mono.sh"
+    ;;
+  youtube-mono-test)
+    exec bash "$SCRIPTS_DIR/tasks/test/youtube-mono.sh"
     ;;
   linux-test)
     exec "$SCRIPTS_DIR/workflows/linux-test.sh"
