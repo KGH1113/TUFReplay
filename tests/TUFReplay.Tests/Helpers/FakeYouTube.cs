@@ -275,6 +275,10 @@ internal sealed class FakeYouTube : HttpMessageHandler
   private static Uri Session(int number) =>
     new("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&upload_id=session-" + number);
 
+  /// <summary>What YouTube says about a session it no longer has: plain text, unlike its other errors.</summary>
+  public static Task<HttpResponseMessage> SessionGone(HttpRequestMessage request) =>
+    Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("Not Found") });
+
   private static HttpResponseMessage Json(HttpStatusCode status, JObject body) =>
     new(status) { Content = new StringContent(body.ToString(), Encoding.UTF8, "application/json") };
 

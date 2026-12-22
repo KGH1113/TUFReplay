@@ -123,7 +123,7 @@ internal static class YouTubeUploadSuite
     {
       setup.Server.NextUploadAnswers.Enqueue(null);
       setup.Server.NextUploadAnswers.Enqueue(null);
-      setup.Server.NextUploadAnswers.Enqueue(FakeYouTube.Refuse(404, "notFound"));
+      setup.Server.NextUploadAnswers.Enqueue(FakeYouTube.SessionGone);
       setup.Uploads.Start("run", "Cry", setup.Details);
       Assert(setup.Finish().State == YouTubeUploadStates.Completed, "An expired session ended the upload.");
       Assert(
