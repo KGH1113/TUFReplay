@@ -102,6 +102,8 @@ internal static class IpcDtoMapper
       ReplayPlayable = value.ReplayPlayable,
       ReplayUnavailableReason = value.ReplayUnavailableReason,
       Locked = value.Locked,
+      HasRenderedVideo = value.HasRenderedVideo,
+      YouTubeVideo = Map(value.YouTubeVideo),
     };
 
   public static Api.JudgmentCounts Map(TUFReplay.Activity.Ipc.JudgmentCountsDto value) =>
@@ -282,6 +284,77 @@ internal static class IpcDtoMapper
       LevelSessionId = value.LevelSessionId,
       FloorCount = value.FloorCount,
       File = TUFReplay.Activity.Ipc.ActivityChartDownloads.Create(value),
+    };
+
+  public static Api.YouTubeVideo Map(TUFReplay.YouTube.Models.YouTubeVideoRecord value) =>
+    value == null
+      ? null
+      : new Api.YouTubeVideo
+      {
+        VideoId = value.VideoId,
+        Url = value.Url,
+        Title = value.Title,
+        Privacy = value.Privacy,
+        ChannelTitle = value.ChannelTitle,
+        UploadedAtUtc = value.UploadedAtUtc,
+      };
+
+  public static Api.YouTubeLinkState Map(TUFReplay.YouTube.Auth.YouTubeLinkSnapshot value) =>
+    new Api.YouTubeLinkState
+    {
+      Available = value.Available,
+      Status = value.Status,
+      // A linked channel whose name the person kept to themselves has nothing to show.
+      Channel =
+        value.Channel?.Id == null
+          ? null
+          : new Api.YouTubeChannel
+          {
+            Id = value.Channel.Id,
+            Title = value.Channel.Title ?? "",
+            Handle = value.Channel.Handle,
+            AvatarUrl = value.Channel.AvatarUrl,
+          },
+      ErrorCode = value.ErrorCode,
+      Message = value.Message,
+    };
+
+  public static Api.YouTubeUploadState Map(TUFReplay.YouTube.Uploads.YouTubeUploadSnapshot value) =>
+    value == null
+      ? null
+      : new Api.YouTubeUploadState
+      {
+        UploadId = value.Id,
+        RunId = value.RunId,
+        LevelName = value.LevelName,
+        Details = new Api.YouTubeVideoDetails
+        {
+          Title = value.Details.Title,
+          Description = value.Details.Description,
+          Tags = value.Details.Tags,
+          CategoryId = value.Details.CategoryId,
+          Privacy = value.Details.Privacy,
+          MadeForKids = value.Details.MadeForKids,
+        },
+        State = value.State,
+        UploadedBytes = value.UploadedBytes,
+        TotalBytes = value.TotalBytes,
+        BytesPerSecond = value.BytesPerSecond,
+        Video = Map(value.Video),
+        ErrorCode = value.ErrorCode,
+        Message = value.Message,
+        CanResume = value.CanResume,
+      };
+
+  public static TUFReplay.YouTube.Models.VideoDetails FromApi(Api.YouTubeVideoDetails value) =>
+    new TUFReplay.YouTube.Models.VideoDetails
+    {
+      Title = value.Title,
+      Description = value.Description,
+      Tags = value.Tags,
+      CategoryId = value.CategoryId,
+      Privacy = value.Privacy,
+      MadeForKids = value.MadeForKids,
     };
 
   public static Api.FfmpegState Map(TUFReplay.Shared.Media.FfmpegInstallState value) =>

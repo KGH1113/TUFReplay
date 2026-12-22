@@ -50,6 +50,10 @@ namespace ReplayApi {
     hasCameraRecording: boolean; cameraRecordingBytes: safeint;
     cameraRecordingPermanent: boolean; cameraRecordingExpiresAtUtc: string | null;
     replayPlayable: boolean; replayUnavailableReason: string | null; locked: boolean;
+    /** The video last made from this run is still on this computer. */
+    hasRenderedVideo: boolean;
+    /** Where TUFReplay uploaded this run, or null. */
+    youTubeVideo: YouTubeVideo | null;
   }
   model Chart { levelSessionId: string; floorCount: int32; file: ipc.File; }
   // Non-perfect judgments of a run over its timeline, the marks the in-game replay timeline shows
@@ -150,6 +154,51 @@ namespace ReplayApi {
     errorCode: string | null; errorMessage: string | null; errorDetails: RenderErrorDetails | null;
   }
 
+  model RenderedVideo {
+    runId: string; fileName: string; directory: string; sizeBytes: safeint;
+    width: int32; height: int32; renderedAtUtc: string;
+  }
+  // YouTube upload. Google's tokens stay in the mod: the companion only sees whose channel it is.
+  model YouTubeChannel { id: string; title: string; handle: string | null; avatarUrl: string | null; }
+  model YouTubeLinkState {
+    /** False in a build without a Google OAuth client ID. */
+    available: boolean;
+    /**
+     * "expired": Google no longer accepts the link, so the channel has to be linked again.
+     * "linking" with a channel: that one stays linked until another one takes its place.
+     */
+    status: "unlinked" | "linking" | "linked" | "expired" | "unlinking";
+    /** Null while unlinked, and when the person did not let TUFReplay see the channel. */
+    channel: YouTubeChannel | null;
+    errorCode: string | null; message: string | null;
+  }
+  model YouTubeVideo {
+    videoId: string; url: string; title: string;
+    /** What YouTube applied, which can differ from what was asked for. */
+    privacy: "public" | "unlisted" | "private";
+    channelTitle: string | null; uploadedAtUtc: string;
+  }
+  model YouTubeVideoDetails {
+    title: string; description: string; tags: string[]; categoryId: string;
+    privacy: "public" | "unlisted" | "private"; madeForKids: boolean;
+  }
+  model YouTubeUploadState {
+    uploadId: string; runId: string;
+    /** What the companion calls the run's level, for showing the upload away from its run. */
+    levelName: string;
+    details: YouTubeVideoDetails;
+    /**
+     * "paused": waits while ADOFAI judges input. "waiting": the connection is down and is tried
+     * again. "interrupted": stopped before the end, such as by closing the game.
+     */
+    state: "preparing" | "uploading" | "paused" | "waiting" | "interrupted" | "completed" | "failed" | "cancelled";
+    uploadedBytes: safeint; totalBytes: safeint; bytesPerSecond: float64 | null;
+    video: YouTubeVideo | null;
+    errorCode: string | null; message: string | null;
+    /** resumeYouTubeUpload can continue it with the same video and details. */
+    canResume: boolean;
+  }
+
   op readHealth(): Health;
   op listAppSessions(offset?: int32, limit?: int32): AppSession[];
   op readLegacyReplayStatus(): LegacyReplayStatus;
@@ -207,6 +256,17 @@ namespace ReplayApi {
   op startRender(runId: string, options: RenderRequest, levelPath?: string | null): RenderJobState;
   op readRenderState(): RenderJobState | null;
   op cancelRender(jobId: string): RenderJobState;
+  op readRenderedVideo(runId: string): RenderedVideo | null;
+  op readRenderedVideoFile(runId: string): ipc.File;
+  op revealRenderedVideo(runId: string): boolean;
+  op readYouTubeLink(): YouTubeLinkState;
+  op startYouTubeLink(): YouTubeLinkState;
+  op cancelYouTubeLink(): YouTubeLinkState;
+  op unlinkYouTube(): YouTubeLinkState;
+  op startYouTubeUpload(runId: string, levelName: string, details: YouTubeVideoDetails): YouTubeUploadState;
+  op readYouTubeUpload(): YouTubeUploadState | null;
+  op resumeYouTubeUpload(uploadId: string): YouTubeUploadState;
+  op cancelYouTubeUpload(uploadId: string): YouTubeUploadState;
 
   @ipc.app
   interface Companion {
@@ -220,5 +280,7 @@ namespace ReplayApi {
     ffmpegStateChanged(value: FfmpegState): void;
     downloadsStateChanged(value: DownloadsState): void;
     renderStateChanged(value: RenderJobState): void;
+    youTubeLinkChanged(value: YouTubeLinkState): void;
+    youTubeUploadChanged(value: YouTubeUploadState): void;
   }
 }

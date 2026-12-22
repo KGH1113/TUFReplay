@@ -58,6 +58,8 @@ const handlers: ReplayApiAppHandlers = {
   renderStateChanged: noOp,
   replayStateChanged: noOp,
   webcamStateChanged: noOp,
+  youTubeLinkChanged: noOp,
+  youTubeUploadChanged: noOp,
 };
 function code(error: unknown) {
   return typeof error === "object" && error !== null && "code" in error ? error.code : undefined;

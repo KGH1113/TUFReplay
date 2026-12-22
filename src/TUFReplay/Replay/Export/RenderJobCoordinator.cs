@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using TUFReplay.Activity.Tracking;
 using TUFReplay.ModApi.Models;
 using TUFReplay.ModApi.Playback;
 using TUFReplay.ModApi.Repositories;
@@ -137,6 +138,12 @@ public static class RenderJobCoordinator
         throw Domain("render_job_not_found", "The completed render is no longer available.");
       path = _job.OutputFile;
     }
+    return OpenFile(path, reveal);
+  }
+
+  /// <summary>Plays a rendered video in the system's player, or shows it in its folder.</summary>
+  internal static bool OpenFile(string path, bool reveal)
+  {
     if (!File.Exists(path))
       throw Domain("render_output_missing", "The rendered video no longer exists.");
     try
@@ -520,9 +527,27 @@ public static class RenderJobCoordinator
       job.ErrorCode = null;
       job.ErrorMessage = null;
       job.ErrorDetails = null;
+      Remember(job);
     }
     RenderBundleExportService.Discard(job.BundleJobId);
     Publish(job);
+  }
+
+  // The run keeps its video after this job is gone, so it can still be uploaded later. Written right
+  // here, although on the game thread: the companion may ask for the video as soon as it is ready.
+  private static void Remember(Job job)
+  {
+    if (string.IsNullOrEmpty(job.OutputFile))
+      return;
+    try
+    {
+      if (RenderedVideoRepository.Save(job.RunId, job.OutputFile, job.Options.Width, job.Options.Height))
+        ActivityChanges.Notify(job.RunId);
+    }
+    catch (Exception exception)
+    {
+      Main.Instance?.LogException("Render/Remember", exception);
+    }
   }
 
   private static void Fail(Job job, string code, string message, RenderErrorDetails details)

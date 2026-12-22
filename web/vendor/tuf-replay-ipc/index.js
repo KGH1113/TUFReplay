@@ -2,7 +2,7 @@
 import { defineContract } from "adofai-ipc";
 export const ReplayApiContract = defineContract({
     "id": "tuf-replay",
-    "hash": "166b377b97079547cca5ec3022665b9fbe06e1ddf7591a3cdecf4fafc45f74d4",
+    "hash": "2f381e73089f2af078e7b272f24b6f8e6e4feff7baefb6c00ef426d550454c7d",
     "models": {
         "ActivityChanged": {
             "object": {
@@ -321,6 +321,17 @@ export const ReplayApiContract = defineContract({
                 "microphoneOffsetMs": "int32"
             }
         },
+        "RenderedVideo": {
+            "object": {
+                "directory": "string",
+                "fileName": "string",
+                "height": "int32",
+                "renderedAtUtc": "string",
+                "runId": "string",
+                "sizeBytes": "safeint",
+                "width": "int32"
+            }
+        },
         "RenderErrorDetails": {
             "object": {
                 "field": {
@@ -484,6 +495,7 @@ export const ReplayApiContract = defineContract({
                 },
                 "hasCameraRecording": "boolean",
                 "hasMicrophoneRecording": "boolean",
+                "hasRenderedVideo": "boolean",
                 "hitContextBytes": "safeint",
                 "hitContextCount": "int32",
                 "id": "string",
@@ -544,6 +556,11 @@ export const ReplayApiContract = defineContract({
                 },
                 "xAccuracy": {
                     "nullable": "float64"
+                },
+                "youTubeVideo": {
+                    "nullable": {
+                        "model": "YouTubeVideo"
+                    }
                 }
             }
         },
@@ -708,6 +725,118 @@ export const ReplayApiContract = defineContract({
                 },
                 "supported": "boolean"
             }
+        },
+        "YouTubeChannel": {
+            "object": {
+                "avatarUrl": {
+                    "nullable": "string"
+                },
+                "handle": {
+                    "nullable": "string"
+                },
+                "id": "string",
+                "title": "string"
+            }
+        },
+        "YouTubeLinkState": {
+            "object": {
+                "available": "boolean",
+                "channel": {
+                    "nullable": {
+                        "model": "YouTubeChannel"
+                    }
+                },
+                "errorCode": {
+                    "nullable": "string"
+                },
+                "message": {
+                    "nullable": "string"
+                },
+                "status": {
+                    "enum": [
+                        "expired",
+                        "linked",
+                        "linking",
+                        "unlinked",
+                        "unlinking"
+                    ]
+                }
+            }
+        },
+        "YouTubeUploadState": {
+            "object": {
+                "bytesPerSecond": {
+                    "nullable": "float64"
+                },
+                "canResume": "boolean",
+                "details": {
+                    "model": "YouTubeVideoDetails"
+                },
+                "errorCode": {
+                    "nullable": "string"
+                },
+                "levelName": "string",
+                "message": {
+                    "nullable": "string"
+                },
+                "runId": "string",
+                "state": {
+                    "enum": [
+                        "cancelled",
+                        "completed",
+                        "failed",
+                        "interrupted",
+                        "paused",
+                        "preparing",
+                        "uploading",
+                        "waiting"
+                    ]
+                },
+                "totalBytes": "safeint",
+                "uploadedBytes": "safeint",
+                "uploadId": "string",
+                "video": {
+                    "nullable": {
+                        "model": "YouTubeVideo"
+                    }
+                }
+            }
+        },
+        "YouTubeVideo": {
+            "object": {
+                "channelTitle": {
+                    "nullable": "string"
+                },
+                "privacy": {
+                    "enum": [
+                        "private",
+                        "public",
+                        "unlisted"
+                    ]
+                },
+                "title": "string",
+                "uploadedAtUtc": "string",
+                "url": "string",
+                "videoId": "string"
+            }
+        },
+        "YouTubeVideoDetails": {
+            "object": {
+                "categoryId": "string",
+                "description": "string",
+                "madeForKids": "boolean",
+                "privacy": {
+                    "enum": [
+                        "private",
+                        "public",
+                        "unlisted"
+                    ]
+                },
+                "tags": {
+                    "array": "string"
+                },
+                "title": "string"
+            }
         }
     },
     "mod": {
@@ -747,6 +876,26 @@ export const ReplayApiContract = defineContract({
             },
             "output": {
                 "model": "DownloadsState"
+            }
+        },
+        "cancelYouTubeLink": {
+            "wireName": "rpc.mod.cancelyoutubelink",
+            "input": {
+                "object": {}
+            },
+            "output": {
+                "model": "YouTubeLinkState"
+            }
+        },
+        "cancelYouTubeUpload": {
+            "wireName": "rpc.mod.cancelyoutubeupload",
+            "input": {
+                "object": {
+                    "uploadId": "string"
+                }
+            },
+            "output": {
+                "model": "YouTubeUploadState"
             }
         },
         "changeCalibrationOffset": {
@@ -1107,6 +1256,28 @@ export const ReplayApiContract = defineContract({
                 "model": "Chart"
             }
         },
+        "readRenderedVideo": {
+            "wireName": "rpc.mod.readrenderedvideo",
+            "input": {
+                "object": {
+                    "runId": "string"
+                }
+            },
+            "output": {
+                "nullable": {
+                    "model": "RenderedVideo"
+                }
+            }
+        },
+        "readRenderedVideoFile": {
+            "wireName": "rpc.mod.readrenderedvideofile",
+            "input": {
+                "object": {
+                    "runId": "string"
+                }
+            },
+            "output": "file"
+        },
         "readRenderState": {
             "wireName": "rpc.mod.readrenderstate",
             "input": {
@@ -1163,6 +1334,26 @@ export const ReplayApiContract = defineContract({
             "output": {
                 "nullable": {
                     "model": "WebcamPreview"
+                }
+            }
+        },
+        "readYouTubeLink": {
+            "wireName": "rpc.mod.readyoutubelink",
+            "input": {
+                "object": {}
+            },
+            "output": {
+                "model": "YouTubeLinkState"
+            }
+        },
+        "readYouTubeUpload": {
+            "wireName": "rpc.mod.readyoutubeupload",
+            "input": {
+                "object": {}
+            },
+            "output": {
+                "nullable": {
+                    "model": "YouTubeUploadState"
                 }
             }
         },
@@ -1271,6 +1462,17 @@ export const ReplayApiContract = defineContract({
                 "model": "DownloadsState"
             }
         },
+        "resumeYouTubeUpload": {
+            "wireName": "rpc.mod.resumeyoutubeupload",
+            "input": {
+                "object": {
+                    "uploadId": "string"
+                }
+            },
+            "output": {
+                "model": "YouTubeUploadState"
+            }
+        },
         "retainCameraRecording": {
             "wireName": "rpc.mod.retaincamerarecording",
             "input": {
@@ -1292,6 +1494,15 @@ export const ReplayApiContract = defineContract({
             "output": {
                 "model": "RetainResult"
             }
+        },
+        "revealRenderedVideo": {
+            "wireName": "rpc.mod.revealrenderedvideo",
+            "input": {
+                "object": {
+                    "runId": "string"
+                }
+            },
+            "output": "boolean"
         },
         "revealRenderFile": {
             "wireName": "rpc.mod.revealrenderfile",
@@ -1357,6 +1568,30 @@ export const ReplayApiContract = defineContract({
                 "model": "ReplayState"
             }
         },
+        "startYouTubeLink": {
+            "wireName": "rpc.mod.startyoutubelink",
+            "input": {
+                "object": {}
+            },
+            "output": {
+                "model": "YouTubeLinkState"
+            }
+        },
+        "startYouTubeUpload": {
+            "wireName": "rpc.mod.startyoutubeupload",
+            "input": {
+                "object": {
+                    "details": {
+                        "model": "YouTubeVideoDetails"
+                    },
+                    "levelName": "string",
+                    "runId": "string"
+                }
+            },
+            "output": {
+                "model": "YouTubeUploadState"
+            }
+        },
         "stopCalibrationPreview": {
             "wireName": "rpc.mod.stopcalibrationpreview",
             "input": {
@@ -1366,6 +1601,15 @@ export const ReplayApiContract = defineContract({
             },
             "output": {
                 "model": "CalibrationState"
+            }
+        },
+        "unlinkYouTube": {
+            "wireName": "rpc.mod.unlinkyoutube",
+            "input": {
+                "object": {}
+            },
+            "output": {
+                "model": "YouTubeLinkState"
             }
         }
     },
@@ -1475,6 +1719,28 @@ export const ReplayApiContract = defineContract({
                 "object": {
                     "value": {
                         "model": "WebcamState"
+                    }
+                }
+            },
+            "output": "void"
+        },
+        "youTubeLinkChanged": {
+            "wireName": "rpc.app.youtubelinkchanged",
+            "input": {
+                "object": {
+                    "value": {
+                        "model": "YouTubeLinkState"
+                    }
+                }
+            },
+            "output": "void"
+        },
+        "youTubeUploadChanged": {
+            "wireName": "rpc.app.youtubeuploadchanged",
+            "input": {
+                "object": {
+                    "value": {
+                        "model": "YouTubeUploadState"
                     }
                 }
             },

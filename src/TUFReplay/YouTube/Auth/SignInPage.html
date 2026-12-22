@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="{{language}}" data-outcome="{{outcome}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TUFReplay</title>
+    <style>
+      [data-outcome="linked"] .failed,
+      [data-outcome="failed"] .linked {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>{{title}}</h1>
+    <p class="linked">{{channel}}</p>
+    <p>{{message}}</p>
+    <p class="failed"><a href="{{retryLink}}">{{retry}}</a></p>
+    <p class="failed">{{close}}</p>
+  </body>
+</html>

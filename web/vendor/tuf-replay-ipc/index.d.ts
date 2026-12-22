@@ -164,6 +164,15 @@ export interface MicrophoneDevices {
 export interface MicrophoneTiming {
     microphoneOffsetMs: number;
 }
+export interface RenderedVideo {
+    directory: string;
+    fileName: string;
+    height: number;
+    renderedAtUtc: string;
+    runId: string;
+    sizeBytes: number;
+    width: number;
+}
 export interface RenderErrorDetails {
     field: string | null;
     file: string | null;
@@ -237,6 +246,7 @@ export interface Run {
     gameplayStartSongPosition: number | null;
     hasCameraRecording: boolean;
     hasMicrophoneRecording: boolean;
+    hasRenderedVideo: boolean;
     hitContextBytes: number;
     hitContextCount: number;
     id: string;
@@ -264,6 +274,7 @@ export interface Run {
     startTile: number;
     tufLevelId: number | null;
     xAccuracy: number | null;
+    youTubeVideo: YouTubeVideo | null;
 }
 export interface RunBatchDeleteResult {
     deletedRunCount: number;
@@ -329,6 +340,49 @@ export interface WebcamState {
     status: "error" | "off" | "ready" | "recording" | "saving" | "warming";
     supported: boolean;
 }
+export interface YouTubeChannel {
+    avatarUrl: string | null;
+    handle: string | null;
+    id: string;
+    title: string;
+}
+export interface YouTubeLinkState {
+    available: boolean;
+    channel: YouTubeChannel | null;
+    errorCode: string | null;
+    message: string | null;
+    status: "expired" | "linked" | "linking" | "unlinked" | "unlinking";
+}
+export interface YouTubeUploadState {
+    bytesPerSecond: number | null;
+    canResume: boolean;
+    details: YouTubeVideoDetails;
+    errorCode: string | null;
+    levelName: string;
+    message: string | null;
+    runId: string;
+    state: "cancelled" | "completed" | "failed" | "interrupted" | "paused" | "preparing" | "uploading" | "waiting";
+    totalBytes: number;
+    uploadedBytes: number;
+    uploadId: string;
+    video: YouTubeVideo | null;
+}
+export interface YouTubeVideo {
+    channelTitle: string | null;
+    privacy: "private" | "public" | "unlisted";
+    title: string;
+    uploadedAtUtc: string;
+    url: string;
+    videoId: string;
+}
+export interface YouTubeVideoDetails {
+    categoryId: string;
+    description: string;
+    madeForKids: boolean;
+    privacy: "private" | "public" | "unlisted";
+    tags: Array<string>;
+    title: string;
+}
 export interface ReplayApiMod {
     "cancelFfmpeg"(): Promise<FfmpegState>;
     "cancelFfmpegDownload"(): Promise<DownloadsState>;
@@ -336,6 +390,10 @@ export interface ReplayApiMod {
         jobId: string;
     }): Promise<RenderJobState>;
     "cancelRendererDownload"(): Promise<DownloadsState>;
+    "cancelYouTubeLink"(): Promise<YouTubeLinkState>;
+    "cancelYouTubeUpload"(request: {
+        uploadId: string;
+    }): Promise<YouTubeUploadState>;
     "changeCalibrationOffset"(request: {
         offsetMs: number;
         operationId: string;
@@ -418,6 +476,12 @@ export interface ReplayApiMod {
     "readLogicalLevelChart"(request: {
         id: string;
     }): Promise<Chart>;
+    "readRenderedVideo"(request: {
+        runId: string;
+    }): Promise<RenderedVideo | null>;
+    "readRenderedVideoFile"(request: {
+        runId: string;
+    }): Promise<ReceivedFile>;
     "readRenderState"(): Promise<RenderJobState | null>;
     "readRenderVideo"(request: {
         jobId: string;
@@ -429,6 +493,8 @@ export interface ReplayApiMod {
     "readWebcamPreview"(request: {
         deviceId: string | null;
     }): Promise<WebcamPreview | null>;
+    "readYouTubeLink"(): Promise<YouTubeLinkState>;
+    "readYouTubeUpload"(): Promise<YouTubeUploadState | null>;
     "refreshMicrophoneDevices"(): Promise<MicrophoneDevices>;
     "refreshWebcamState"(request: {
         refreshDevices?: boolean;
@@ -450,12 +516,18 @@ export interface ReplayApiMod {
     "requestFfmpeg"(): Promise<FfmpegState>;
     "requestFfmpegDownload"(): Promise<DownloadsState>;
     "requestRendererDownload"(): Promise<DownloadsState>;
+    "resumeYouTubeUpload"(request: {
+        uploadId: string;
+    }): Promise<YouTubeUploadState>;
     "retainCameraRecording"(request: {
         runId: string;
     }): Promise<RetainResult>;
     "retainMicrophoneRecording"(request: {
         runId: string;
     }): Promise<RetainResult>;
+    "revealRenderedVideo"(request: {
+        runId: string;
+    }): Promise<boolean>;
     "revealRenderFile"(request: {
         jobId: string;
     }): Promise<boolean>;
@@ -472,9 +544,16 @@ export interface ReplayApiMod {
         levelPath?: string | null;
         runId: string;
     }): Promise<ReplayState>;
+    "startYouTubeLink"(): Promise<YouTubeLinkState>;
+    "startYouTubeUpload"(request: {
+        details: YouTubeVideoDetails;
+        levelName: string;
+        runId: string;
+    }): Promise<YouTubeUploadState>;
     "stopCalibrationPreview"(request: {
         operationId: string;
     }): Promise<CalibrationState>;
+    "unlinkYouTube"(): Promise<YouTubeLinkState>;
 }
 export interface ReplayApiAppHandlers {
     "activityChanged"(request: {
@@ -506,6 +585,12 @@ export interface ReplayApiAppHandlers {
     }): void | Promise<void>;
     "webcamStateChanged"(request: {
         value: WebcamState;
+    }): void | Promise<void>;
+    "youTubeLinkChanged"(request: {
+        value: YouTubeLinkState;
+    }): void | Promise<void>;
+    "youTubeUploadChanged"(request: {
+        value: YouTubeUploadState;
     }): void | Promise<void>;
 }
 export declare const ReplayApiContract: IpcContract<ReplayApiMod, ReplayApiAppHandlers>;

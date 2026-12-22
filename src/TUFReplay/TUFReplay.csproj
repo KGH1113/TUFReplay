@@ -15,6 +15,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="YouTube/Auth/SignInPage.html" LogicalName="TUFReplay.YouTube.Auth.SignInPage.html" />
     <Compile Include="../TUFReplay.Bootstrap/BundledIpcFiles.cs" Link="Shared/Ipc/BundledIpcFiles.cs" />
     <Compile Include="../TUFReplay.Bootstrap/SdkMigration.cs" Link="Shared/Ipc/SdkMigration.cs" />
     <Reference Include="ElementUI.Core">

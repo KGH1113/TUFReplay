@@ -46,6 +46,10 @@ public class RunRecord
   public bool ReplayPlayable;
   public string ReplayUnavailableReason;
   public bool Locked;
+
+  /// <summary>The video last made from this run is still where it was saved.</summary>
+  public bool HasRenderedVideo;
+  public TUFReplay.YouTube.Models.YouTubeVideoRecord YouTubeVideo;
   public TUFReplay.Replay.Models.ReplayArtifact ReplayArtifact;
 
   /// <summary>

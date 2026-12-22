@@ -5,8 +5,10 @@ using TUFReplay.Activity.Models;
 using TUFReplay.Composition;
 using TUFReplay.Microphone.Repositories;
 using TUFReplay.ModApi.Repositories;
+using TUFReplay.Replay.Export;
 using TUFReplay.Replay.Models;
 using TUFReplay.Shared.Database;
+using TUFReplay.YouTube.Repositories;
 using DatabaseStore = TUFReplay.Shared.Database.Database;
 
 namespace TUFReplay.Activity.Repositories;
@@ -176,8 +178,7 @@ run_id,engine_id,format_version,input_count,hit_context_count,input_csv,hit_cont
     if (!r.Read())
       return null;
     RunRecord result = Read(r);
-    MicrophoneRecordingRepository.PopulateMetadata(new[] { result });
-    FeatureRegistry.WebcamRecording?.Store?.PopulateMetadata(new[] { result }, Main.Settings.WebcamRetentionDays);
+    PopulateMetadata(new[] { result });
     return result;
   }
 
@@ -438,8 +439,7 @@ WHERE id=@app
     using SqliteDataReader x = q.ExecuteReader();
     while (x.Read())
       result.Add(Read(x));
-    MicrophoneRecordingRepository.PopulateMetadata(result);
-    FeatureRegistry.WebcamRecording?.Store?.PopulateMetadata(result, Main.Settings.WebcamRetentionDays);
+    PopulateMetadata(result);
     return result;
   }
 
@@ -473,9 +473,17 @@ WHERE id=@app
     using SqliteDataReader x = q.ExecuteReader();
     while (x.Read())
       result.Add(Read(x));
-    MicrophoneRecordingRepository.PopulateMetadata(result);
-    FeatureRegistry.WebcamRecording?.Store?.PopulateMetadata(result, Main.Settings.WebcamRetentionDays);
+    PopulateMetadata(result);
     return result;
+  }
+
+  // What other features keep about the runs, apart from the runs table.
+  private static void PopulateMetadata(IList<RunRecord> runs)
+  {
+    MicrophoneRecordingRepository.PopulateMetadata(runs);
+    FeatureRegistry.WebcamRecording?.Store?.PopulateMetadata(runs, Main.Settings.WebcamRetentionDays);
+    RenderedVideoRepository.PopulateMetadata(runs);
+    YouTubeRepository.PopulateMetadata(runs);
   }
 
   public static StoredReplayRun GetReplayRun(string runId)

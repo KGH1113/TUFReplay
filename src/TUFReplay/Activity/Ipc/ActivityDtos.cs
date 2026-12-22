@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TUFReplay.Activity.Charts;
 using TUFReplay.Activity.Models;
+using TUFReplay.YouTube.Models;
 
 namespace TUFReplay.Activity.Ipc;
 
@@ -153,6 +154,8 @@ public sealed class ActivityRunDto
   public bool ReplayPlayable;
   public string ReplayUnavailableReason;
   public bool Locked;
+  public bool HasRenderedVideo;
+  public YouTubeVideoRecord YouTubeVideo;
 
   public static ActivityRunDto From(RunRecord r) =>
     new ActivityRunDto
@@ -196,6 +199,8 @@ public sealed class ActivityRunDto
       ReplayPlayable = r.ReplayPlayable,
       ReplayUnavailableReason = r.ReplayUnavailableReason,
       Locked = r.Locked,
+      HasRenderedVideo = r.HasRenderedVideo,
+      YouTubeVideo = r.YouTubeVideo,
     };
 }
 

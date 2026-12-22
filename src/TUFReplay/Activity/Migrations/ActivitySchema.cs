@@ -15,6 +15,7 @@ public static partial class ActivitySchema
     {
       CreateCurrent(connection);
       EnsureRunStateTables(connection);
+      EnsureRunVideoTables(connection);
       return;
     }
 
@@ -24,6 +25,7 @@ public static partial class ActivitySchema
       );
     EnsureAdditiveColumns(connection);
     EnsureRunStateTables(connection);
+    EnsureRunVideoTables(connection);
     EnsureRunReasons(connection);
   }
 

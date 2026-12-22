@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Microsoft.Data.Sqlite;
+using Newtonsoft.Json;
+using TUFReplay.Activity.Models;
+using TUFReplay.Activity.Repositories;
+using TUFReplay.Shared.Database;
+using TUFReplay.YouTube.Models;
+using DatabaseStore = TUFReplay.Shared.Database.Database;
+
+namespace TUFReplay.YouTube.Repositories;
+
+/// <summary>What TUFReplay remembers about YouTube: the linked channel, uploaded videos and an unfinished upload.</summary>
+internal static class YouTubeRepository
+{
+  public static YouTubeChannelRecord LoadChannel(string clientId)
+  {
+    using SqliteConnection connection = DatabaseStore.OpenConnection();
+    using SqliteCommand command = connection.CreateCommand();
+    command.CommandText =
+      "SELECT channel_id,title,handle,avatar_url,expired FROM youtube_channels WHERE client_id=@client";
+    command.Parameters.AddWithValue("@client", clientId);
+    using SqliteDataReader reader = command.ExecuteReader();
+    return reader.Read()
+      ? new YouTubeChannelRecord
+      {
+        Id = DbValue.NullableString(reader, 0),
+        Title = DbValue.NullableString(reader, 1),
+        Handle = DbValue.NullableString(reader, 2),
+        AvatarUrl = DbValue.NullableString(reader, 3),
+        Expired = reader.GetInt32(4) != 0,
+      }
+      : null;
+  }
+
+  public static void SaveChannel(string clientId, YouTubeChannelRecord channel)
+  {
+    using SqliteConnection connection = DatabaseStore.OpenConnection();
+    using SqliteCommand command = connection.CreateCommand();
+    command.CommandText =
+      @"INSERT OR REPLACE INTO youtube_channels(client_id,channel_id,title,handle,avatar_url,expired,linked_at_utc)
+VALUES(@client,@channel,@title,@handle,@avatar,0,@at)";
+    command.Parameters.AddWithValue("@client", clientId);
+    command.Parameters.AddWithValue("@channel", DbValue.From(channel.Id));
+    command.Parameters.AddWithValue("@title", DbValue.From(channel.Title));
+    command.Parameters.AddWithValue("@handle", DbValue.From(channel.Handle));
+    command.Parameters.AddWithValue("@avatar", DbValue.From(channel.AvatarUrl));
+    command.Parameters.AddWithValue("@at", DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
+    DatabaseStore.ExecuteNonQueryWithLockRetry(command);
+  }
+
+  public static void MarkChannelExpired(string clientId)
+  {
+    using SqliteConnection connection = DatabaseStore.OpenConnection();
+    using SqliteCommand command = connection.CreateCommand();
+    command.CommandText = "UPDATE youtube_channels SET expired=1 WHERE client_id=@client";
+    command.Parameters.AddWithValue("@client", clientId);
+    DatabaseStore.ExecuteNonQueryWithLockRetry(command);
+  }
+
+  /// <summary>Deletes everything that came from YouTube, as its rules ask for once access is taken back.</summary>
+  public static void Forget(string clientId)
+  {
+    using SqliteConnection connection = DatabaseStore.OpenConnection();
+    using SqliteTransaction transaction = connection.BeginTransaction();
+    using SqliteCommand command = connection.CreateCommand();
+    command.Transaction = transaction;
+    command.CommandText =
+      @"DELETE FROM youtube_channels WHERE client_id=@client;
+DELETE FROM youtube_videos;
+DELETE FROM youtube_unfinished_uploads;";
+    command.Parameters.AddWithValue("@client", clientId);
+    command.ExecuteNonQuery();
+    transaction.Commit();
+  }
+
+  /// <summary>False when the run was deleted while its video was uploading.</summary>
+  public static bool SaveVideo(YouTubeVideoRecord video)
+  {
+    using SqliteConnection connection = DatabaseStore.OpenConnection();
+    using SqliteCommand command = connection.CreateCommand();
+    command.CommandText =
+      @"INSERT OR REPLACE INTO youtube_videos(run_id,video_id,title,privacy,channel_title,uploaded_at_utc)
+SELECT id,@video,@title,@privacy,@channel,@at FROM runs WHERE id=@run";
+    command.Parameters.AddWithValue("@run", video.RunId);
+    command.Parameters.AddWithValue("@video", video.VideoId);
+    command.Parameters.AddWithValue("@title", video.Title);
+    command.Parameters.AddWithValue("@privacy", video.Privacy);
+    command.Parameters.AddWithValue("@channel", DbValue.From(video.ChannelTitle));
+    command.Parameters.AddWithValue("@at", video.UploadedAtUtc);
+    return DatabaseStore.ExecuteNonQueryWithLockRetry(command) != 0;
+  }
+
+  public static void PopulateMetadata(IList<RunRecord> runs) =>
+    RunRecordLookup.Fill(
+      runs,
+      "SELECT run_id,video_id,title,privacy,channel_title,uploaded_at_utc FROM youtube_videos",
+      (row, run) =>
+        run.YouTubeVideo = new YouTubeVideoRecord
+        {
+          RunId = run.Id,
+          VideoId = row.GetString(1),
+          Title = row.GetString(2),
+          Privacy = row.GetString(3),
+          ChannelTitle = DbValue.NullableString(row, 4),
+          UploadedAtUtc = row.GetString(5),
+        }
+    );
+
+  /// <summary>Remembers the upload that is running. There is only ever one, so it replaces any other.</summary>
+  public static void SaveUnfinished(UnfinishedUpload upload)
+  {
+    using SqliteConnection connection = DatabaseStore.OpenConnection();
+    using SqliteTransaction transaction = connection.BeginTransaction();
+    using SqliteCommand command = connection.CreateCommand();
+    command.Transaction = transaction;
+    command.CommandText =
+      @"DELETE FROM youtube_unfinished_uploads;
+INSERT INTO youtube_unfinished_uploads(
+  run_id,upload_id,level_name,channel_id,path,size_bytes,modified_at_utc,details_json,session_url,uploaded_bytes
+) SELECT id,@upload,@level,@channel,@path,@size,@modified,@details,@session,@uploaded FROM runs WHERE id=@run;";
+    command.Parameters.AddWithValue("@run", upload.RunId);
+    command.Parameters.AddWithValue("@upload", upload.Id);
+    command.Parameters.AddWithValue("@level", upload.LevelName);
+    command.Parameters.AddWithValue("@channel", DbValue.From(upload.ChannelId));
+    command.Parameters.AddWithValue("@path", upload.File.Path);
+    command.Parameters.AddWithValue("@size", upload.File.Size);
+    command.Parameters.AddWithValue("@modified", upload.File.ModifiedAtUtc);
+    command.Parameters.AddWithValue("@details", JsonConvert.SerializeObject(upload.Details));
+    command.Parameters.AddWithValue("@session", DbValue.From(upload.SessionUrl));
+    command.Parameters.AddWithValue("@uploaded", upload.UploadedBytes);
+    command.ExecuteNonQuery();
+    transaction.Commit();
+  }
+
+  public static UnfinishedUpload LoadUnfinished()
+  {
+    using SqliteConnection connection = DatabaseStore.OpenConnection();
+    using SqliteCommand command = connection.CreateCommand();
+    command.CommandText =
+      @"SELECT upload_id,run_id,level_name,channel_id,path,size_bytes,modified_at_utc,details_json,session_url,uploaded_bytes
+FROM youtube_unfinished_uploads LIMIT 1";
+    using SqliteDataReader reader = command.ExecuteReader();
+    return reader.Read()
+      ? new UnfinishedUpload
+      {
+        Id = reader.GetString(0),
+        RunId = reader.GetString(1),
+        LevelName = reader.GetString(2),
+        ChannelId = DbValue.NullableString(reader, 3),
+        File = new VideoFile
+        {
+          Path = reader.GetString(4),
+          Size = reader.GetInt64(5),
+          ModifiedAtUtc = reader.GetString(6),
+        },
+        Details = JsonConvert.DeserializeObject<VideoDetails>(reader.GetString(7)),
+        SessionUrl = DbValue.NullableString(reader, 8),
+        UploadedBytes = reader.GetInt64(9),
+      }
+      : null;
+  }
+
+  public static void DeleteUnfinished(string uploadId)
+  {
+    using SqliteConnection connection = DatabaseStore.OpenConnection();
+    using SqliteCommand command = connection.CreateCommand();
+    command.CommandText = "DELETE FROM youtube_unfinished_uploads WHERE upload_id=@upload";
+    command.Parameters.AddWithValue("@upload", uploadId);
+    DatabaseStore.ExecuteNonQueryWithLockRetry(command);
+  }
+}

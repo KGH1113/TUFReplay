@@ -12,6 +12,7 @@ using TUFReplay.Shared.Media;
 using TUFReplay.Shared.Threading;
 using TUFReplay.Webcam.Playback;
 using TUFReplay.Webcam.Recording;
+using TUFReplay.YouTube;
 
 namespace TUFReplay.Composition;
 
@@ -26,6 +27,7 @@ public static class FeatureRegistry
   public static MicrophoneRecordingFeature MicrophoneRecording { get; private set; }
   public static MicrophoneCalibrationFeature MicrophoneCalibration { get; private set; }
   public static WebcamRecordingFeature WebcamRecording { get; private set; }
+  public static YouTubeFeature YouTube { get; private set; }
 
   public static void Initialize()
   {
@@ -38,6 +40,7 @@ public static class FeatureRegistry
     MicrophoneRecording = new MicrophoneRecordingFeature();
     MicrophoneCalibration = new MicrophoneCalibrationFeature();
     WebcamRecording = new WebcamRecordingFeature();
+    YouTube = new YouTubeFeature();
 
     _harmony = new Harmony(HarmonyId);
     GameplayIdleGate.WorkFailed += LogDeferredWorkFailure;
@@ -55,6 +58,7 @@ public static class FeatureRegistry
       Replay.Enable();
       MicrophonePermissionWarningCoordinator.Initialize();
       RenderJobCoordinator.Initialize();
+      YouTube.Enable();
       Ipc.Enable();
     }
     catch
@@ -71,6 +75,7 @@ public static class FeatureRegistry
     GameplayIdleGate.WorkFailed -= LogDeferredWorkFailure;
     RenderJobCoordinator.Shutdown();
     Ipc?.Disable();
+    YouTube?.Disable();
     MicrophonePermissionWarningCoordinator.Shutdown();
     CameraFirstRunCoordinator.Shutdown();
     Replay?.Disable();
@@ -88,6 +93,7 @@ public static class FeatureRegistry
     MicrophoneRecording = null;
     MicrophoneCalibration = null;
     WebcamRecording = null;
+    YouTube = null;
     Recording = null;
     Ipc = null;
   }

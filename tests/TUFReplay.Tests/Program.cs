@@ -18,6 +18,13 @@ internal static class Program
         ManagedRendererSuite.RunAll(root);
         return 0;
       }
+      if (args.Length == 1 && args[0] == "--youtube")
+      {
+        NativeSqliteLoader.Initialize();
+        YouTubeLinkSuite.RunAll(root);
+        YouTubeUploadSuite.RunAll(root);
+        return 0;
+      }
       // Linux devices, the system SQLite and the Linux camera relay, without the macOS test natives.
       if (args.Length == 1 && args[0] == "--linux")
       {
@@ -29,6 +36,7 @@ internal static class Program
         Mp4CameraDurationSuite.RunAll(root);
         RenderWebcamSuite.RunAll(root);
         LinuxWebcamSuite.RunAll(root);
+        LinuxCredentialStoreSuite.RunAll(root);
         Console.WriteLine("TUFReplay Linux tests passed.");
         return 0;
       }
@@ -64,6 +72,8 @@ internal static class Program
       ReplayApiSuite.RunAll(root);
       RenderHostSuite.RunAll(root);
       RenderWebcamSuite.RunAll(root);
+      YouTubeLinkSuite.RunAll(root);
+      YouTubeUploadSuite.RunAll(root);
       ActivityChartDownloadSuite.RunAll();
       ReplayNativeInputSuite.RunAll();
       LinuxNativeInputSuite.RunAll();

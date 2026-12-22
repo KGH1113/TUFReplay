@@ -35,6 +35,8 @@ export function createRecorderSnapshots() {
     ffmpegStateChanged: ({ value }) => publish("ffmpegStateChanged", value),
     downloadsStateChanged: ({ value }) => publish("downloadsStateChanged", value),
     renderStateChanged: ({ value }) => publish("renderStateChanged", value),
+    youTubeLinkChanged: ({ value }) => publish("youTubeLinkChanged", value),
+    youTubeUploadChanged: ({ value }) => publish("youTubeUploadChanged", value),
   };
   const on: RecorderClient["on"] = (name, listener) => {
     const set = listeners.get(name) ?? new Set();

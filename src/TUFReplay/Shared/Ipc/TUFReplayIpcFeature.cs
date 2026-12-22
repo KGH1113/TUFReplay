@@ -26,7 +26,7 @@ using static TUFReplay.Shared.Ipc.IpcDtoMapper;
 
 namespace TUFReplay.Shared.Ipc;
 
-public sealed class TUFReplayIpcFeature
+public sealed partial class TUFReplayIpcFeature
 {
   private bool _active;
   private ModRegistration<ReplayApiApp> _namespace;
@@ -77,6 +77,8 @@ public sealed class TUFReplayIpcFeature
       ReplayPlaybackCoordinator.StatusChanged += OnReplayChanged;
       FeatureRegistry.MicrophoneCalibration.StatusChanged += OnCalibrationChanged;
       FeatureRegistry.Recording.GameplayStateChanged += PublishMicrophoneAccess;
+      FeatureRegistry.YouTube.Link.Changed += OnYouTubeLinkChanged;
+      FeatureRegistry.YouTube.Uploads.Changed += OnYouTubeUploadChanged;
       _namespace.MarkReady();
       Main.Instance.Log("[IPC] Typed API ready: tuf-replay");
     }
@@ -344,6 +346,7 @@ public sealed class TUFReplayIpcFeature
       (r, _) => RenderJobCoordinator.Cancel(Required(r.JobId, "invalid_render_job_id")),
       true
     );
+    RegisterYouTubeHandlers();
   }
 
   private void Register<TRequest, TResult>(
@@ -551,6 +554,7 @@ public sealed class TUFReplayIpcFeature
           app.CancellationToken
         )
       );
+      SendYouTubeState(app);
     });
 
   private void OnAppDisconnected(ReplayApiApp app) =>
@@ -701,6 +705,11 @@ public sealed class TUFReplayIpcFeature
       FeatureRegistry.Recording.GameplayStateChanged -= PublishMicrophoneAccess;
     if (FeatureRegistry.MicrophoneCalibration != null)
       FeatureRegistry.MicrophoneCalibration.StatusChanged -= OnCalibrationChanged;
+    if (FeatureRegistry.YouTube != null)
+    {
+      FeatureRegistry.YouTube.Link.Changed -= OnYouTubeLinkChanged;
+      FeatureRegistry.YouTube.Uploads.Changed -= OnYouTubeUploadChanged;
+    }
     RenderBundleExportService.Shutdown();
     foreach (var app in _namespace.Apps)
       FfmpegInstallCoordinator.CancelPendingRequest(app.SessionId);

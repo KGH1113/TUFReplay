@@ -211,6 +211,17 @@ public sealed class MicrophoneTiming
   [JsonProperty("microphoneOffsetMs")] public int MicrophoneOffsetMs { get; set; } = default!;
 }
 
+public sealed class RenderedVideo
+{
+  [JsonProperty("directory")] public string Directory { get; set; } = default!;
+  [JsonProperty("fileName")] public string FileName { get; set; } = default!;
+  [JsonProperty("height")] public int Height { get; set; } = default!;
+  [JsonProperty("renderedAtUtc")] public string RenderedAtUtc { get; set; } = default!;
+  [JsonProperty("runId")] public string RunId { get; set; } = default!;
+  [JsonProperty("sizeBytes")] public long SizeBytes { get; set; } = default!;
+  [JsonProperty("width")] public int Width { get; set; } = default!;
+}
+
 public sealed class RenderErrorDetails
 {
   [JsonProperty("field")] public string? Field { get; set; } = default!;
@@ -297,6 +308,7 @@ public sealed class Run
   [JsonProperty("gameplayStartSongPosition")] public double? GameplayStartSongPosition { get; set; } = default!;
   [JsonProperty("hasCameraRecording")] public bool HasCameraRecording { get; set; } = default!;
   [JsonProperty("hasMicrophoneRecording")] public bool HasMicrophoneRecording { get; set; } = default!;
+  [JsonProperty("hasRenderedVideo")] public bool HasRenderedVideo { get; set; } = default!;
   [JsonProperty("hitContextBytes")] public long HitContextBytes { get; set; } = default!;
   [JsonProperty("hitContextCount")] public int HitContextCount { get; set; } = default!;
   [JsonProperty("id")] public string Id { get; set; } = default!;
@@ -324,6 +336,7 @@ public sealed class Run
   [JsonProperty("startTile")] public int StartTile { get; set; } = default!;
   [JsonProperty("tufLevelId")] public int? TufLevelId { get; set; } = default!;
   [JsonProperty("xAccuracy")] public double? XAccuracy { get; set; } = default!;
+  [JsonProperty("youTubeVideo")] public YouTubeVideo? YouTubeVideo { get; set; } = default!;
 }
 
 public sealed class RunBatchDeleteResult
@@ -404,9 +417,67 @@ public sealed class WebcamState
   [JsonProperty("supported")] public bool Supported { get; set; } = default!;
 }
 
+public sealed class YouTubeChannel
+{
+  [JsonProperty("avatarUrl")] public string? AvatarUrl { get; set; } = default!;
+  [JsonProperty("handle")] public string? Handle { get; set; } = default!;
+  [JsonProperty("id")] public string Id { get; set; } = default!;
+  [JsonProperty("title")] public string Title { get; set; } = default!;
+}
+
+public sealed class YouTubeLinkState
+{
+  [JsonProperty("available")] public bool Available { get; set; } = default!;
+  [JsonProperty("channel")] public YouTubeChannel? Channel { get; set; } = default!;
+  [JsonProperty("errorCode")] public string? ErrorCode { get; set; } = default!;
+  [JsonProperty("message")] public string? Message { get; set; } = default!;
+  [JsonProperty("status")] public string Status { get; set; } = default!;
+}
+
+public sealed class YouTubeUploadState
+{
+  [JsonProperty("bytesPerSecond")] public double? BytesPerSecond { get; set; } = default!;
+  [JsonProperty("canResume")] public bool CanResume { get; set; } = default!;
+  [JsonProperty("details")] public YouTubeVideoDetails Details { get; set; } = default!;
+  [JsonProperty("errorCode")] public string? ErrorCode { get; set; } = default!;
+  [JsonProperty("levelName")] public string LevelName { get; set; } = default!;
+  [JsonProperty("message")] public string? Message { get; set; } = default!;
+  [JsonProperty("runId")] public string RunId { get; set; } = default!;
+  [JsonProperty("state")] public string State { get; set; } = default!;
+  [JsonProperty("totalBytes")] public long TotalBytes { get; set; } = default!;
+  [JsonProperty("uploadedBytes")] public long UploadedBytes { get; set; } = default!;
+  [JsonProperty("uploadId")] public string UploadId { get; set; } = default!;
+  [JsonProperty("video")] public YouTubeVideo? Video { get; set; } = default!;
+}
+
+public sealed class YouTubeVideo
+{
+  [JsonProperty("channelTitle")] public string? ChannelTitle { get; set; } = default!;
+  [JsonProperty("privacy")] public string Privacy { get; set; } = default!;
+  [JsonProperty("title")] public string Title { get; set; } = default!;
+  [JsonProperty("uploadedAtUtc")] public string UploadedAtUtc { get; set; } = default!;
+  [JsonProperty("url")] public string Url { get; set; } = default!;
+  [JsonProperty("videoId")] public string VideoId { get; set; } = default!;
+}
+
+public sealed class YouTubeVideoDetails
+{
+  [JsonProperty("categoryId")] public string CategoryId { get; set; } = default!;
+  [JsonProperty("description")] public string Description { get; set; } = default!;
+  [JsonProperty("madeForKids")] public bool MadeForKids { get; set; } = default!;
+  [JsonProperty("privacy")] public string Privacy { get; set; } = default!;
+  [JsonProperty("tags")] public string[] Tags { get; set; } = default!;
+  [JsonProperty("title")] public string Title { get; set; } = default!;
+}
+
 public sealed class CancelRenderRequest
 {
   [JsonProperty("jobId")] public string JobId { get; set; } = default!;
+}
+
+public sealed class CancelYouTubeUploadRequest
+{
+  [JsonProperty("uploadId")] public string UploadId { get; set; } = default!;
 }
 
 public sealed class ChangeCalibrationOffsetRequest
@@ -524,6 +595,16 @@ public sealed class ReadLogicalLevelChartRequest
   [JsonProperty("id")] public string Id { get; set; } = default!;
 }
 
+public sealed class ReadRenderedVideoRequest
+{
+  [JsonProperty("runId")] public string RunId { get; set; } = default!;
+}
+
+public sealed class ReadRenderedVideoFileRequest
+{
+  [JsonProperty("runId")] public string RunId { get; set; } = default!;
+}
+
 public sealed class ReadRenderVideoRequest
 {
   [JsonProperty("jobId")] public string JobId { get; set; } = default!;
@@ -565,12 +646,22 @@ public sealed class RemoveRunRequest
   [JsonProperty("runId")] public string RunId { get; set; } = default!;
 }
 
+public sealed class ResumeYouTubeUploadRequest
+{
+  [JsonProperty("uploadId")] public string UploadId { get; set; } = default!;
+}
+
 public sealed class RetainCameraRecordingRequest
 {
   [JsonProperty("runId")] public string RunId { get; set; } = default!;
 }
 
 public sealed class RetainMicrophoneRecordingRequest
+{
+  [JsonProperty("runId")] public string RunId { get; set; } = default!;
+}
+
+public sealed class RevealRenderedVideoRequest
 {
   [JsonProperty("runId")] public string RunId { get; set; } = default!;
 }
@@ -595,6 +686,13 @@ public sealed class StartRenderRequest
 public sealed class StartReplayRequest
 {
   [JsonProperty("levelPath")] public IpcOptional<string?> LevelPath { get; set; } = default!;
+  [JsonProperty("runId")] public string RunId { get; set; } = default!;
+}
+
+public sealed class StartYouTubeUploadRequest
+{
+  [JsonProperty("details")] public YouTubeVideoDetails Details { get; set; } = default!;
+  [JsonProperty("levelName")] public string LevelName { get; set; } = default!;
   [JsonProperty("runId")] public string RunId { get; set; } = default!;
 }
 
@@ -653,6 +751,16 @@ public sealed class WebcamStateChangedRequest
   [JsonProperty("value")] public WebcamState Value { get; set; } = default!;
 }
 
+public sealed class YouTubeLinkChangedRequest
+{
+  [JsonProperty("value")] public YouTubeLinkState Value { get; set; } = default!;
+}
+
+public sealed class YouTubeUploadChangedRequest
+{
+  [JsonProperty("value")] public YouTubeUploadState Value { get; set; } = default!;
+}
+
 internal static class ReplayApiSchemas
 {
   internal static IpcSchema ActivityChanged() => IpcSchema.Object(IpcSchema.Field("revision", IpcSchema.SafeInt), IpcSchema.Field("runId", IpcSchema.Nullable(IpcSchema.String)));
@@ -675,13 +783,14 @@ internal static class ReplayApiSchemas
   internal static IpcSchema MicrophoneDevice() => IpcSchema.Object(IpcSchema.Field("bluetooth", IpcSchema.Boolean), IpcSchema.Field("id", IpcSchema.String), IpcSchema.Field("maxFrequency", IpcSchema.Int32), IpcSchema.Field("minFrequency", IpcSchema.Int32), IpcSchema.Field("name", IpcSchema.String));
   internal static IpcSchema MicrophoneDevices() => IpcSchema.Object(IpcSchema.Field("defaultDeviceBluetooth", IpcSchema.Boolean), IpcSchema.Field("devices", IpcSchema.Array(ReplayApiSchemas.MicrophoneDevice())), IpcSchema.Field("enabled", IpcSchema.Boolean), IpcSchema.Field("microphoneOffsetMs", IpcSchema.Int32), IpcSchema.Field("selectedDeviceId", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("toggleLocked", IpcSchema.Boolean));
   internal static IpcSchema MicrophoneTiming() => IpcSchema.Object(IpcSchema.Field("microphoneOffsetMs", IpcSchema.Int32));
+  internal static IpcSchema RenderedVideo() => IpcSchema.Object(IpcSchema.Field("directory", IpcSchema.String), IpcSchema.Field("fileName", IpcSchema.String), IpcSchema.Field("height", IpcSchema.Int32), IpcSchema.Field("renderedAtUtc", IpcSchema.String), IpcSchema.Field("runId", IpcSchema.String), IpcSchema.Field("sizeBytes", IpcSchema.SafeInt), IpcSchema.Field("width", IpcSchema.Int32));
   internal static IpcSchema RenderErrorDetails() => IpcSchema.Object(IpcSchema.Field("field", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("file", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("line", IpcSchema.Nullable(IpcSchema.Int32)));
   internal static IpcSchema RendererState() => IpcSchema.Object(IpcSchema.Field("downloadedBytes", IpcSchema.SafeInt), IpcSchema.Field("error", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("errorCode", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("installationDirectory", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("source", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("status", IpcSchema.String), IpcSchema.Field("takesBitrateKbps", IpcSchema.Boolean), IpcSchema.Field("totalBytes", IpcSchema.Nullable(IpcSchema.SafeInt)), IpcSchema.Field("version", IpcSchema.Nullable(IpcSchema.String)));
   internal static IpcSchema RenderJobState() => IpcSchema.Object(IpcSchema.Field("errorCode", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("errorDetails", IpcSchema.Nullable(ReplayApiSchemas.RenderErrorDetails())), IpcSchema.Field("errorMessage", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("jobId", IpcSchema.String), IpcSchema.Field("outputFile", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("progress", IpcSchema.Float64), IpcSchema.Field("runId", IpcSchema.String), IpcSchema.Field("stage", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("state", IpcSchema.StringEnum("cancelled", "completed", "compositing", "exporting", "failed", "preparing", "rendering")), IpcSchema.Field("waitingForGameFocus", IpcSchema.Boolean), IpcSchema.Field("warnings", IpcSchema.Array(IpcSchema.String)));
   internal static IpcSchema RenderRequest() => IpcSchema.Object(IpcSchema.Field("audioGainDb", IpcSchema.Float64), IpcSchema.Field("bgaMode", IpcSchema.Boolean), IpcSchema.Field("bitDepth", IpcSchema.Int32), IpcSchema.Field("bitrateKbps", IpcSchema.Int32), IpcSchema.Field("captureAudio", IpcSchema.Boolean), IpcSchema.Field("clearScreenLimitSeconds", IpcSchema.Optional(IpcSchema.Int32)), IpcSchema.Field("endDelaySeconds", IpcSchema.Float64), IpcSchema.Field("height", IpcSchema.Int32), IpcSchema.Field("includeMicrophone", IpcSchema.Boolean), IpcSchema.Field("includeWebcam", IpcSchema.Boolean), IpcSchema.Field("outputDirectory", IpcSchema.Optional(IpcSchema.String)), IpcSchema.Field("proResProfile", IpcSchema.Optional(IpcSchema.String)), IpcSchema.Field("showCountdown", IpcSchema.Boolean), IpcSchema.Field("showHitJudgments", IpcSchema.Boolean), IpcSchema.Field("showPlanetRings", IpcSchema.Boolean), IpcSchema.Field("showResultText", IpcSchema.Boolean), IpcSchema.Field("showSongTitle", IpcSchema.Boolean), IpcSchema.Field("targetFps", IpcSchema.Int32), IpcSchema.Field("videoCodec", IpcSchema.String), IpcSchema.Field("videoFps", IpcSchema.Int32), IpcSchema.Field("width", IpcSchema.Int32));
   internal static IpcSchema ReplayState() => IpcSchema.Object(IpcSchema.Field("errorCode", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("message", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("operationId", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("runId", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("state", IpcSchema.StringEnum("cancelled", "completed", "error", "idle", "opening_level", "playing", "preparing", "returning_to_editor", "starting", "waiting_for_focus")));
   internal static IpcSchema RetainResult() => IpcSchema.Object(IpcSchema.Field("permanent", IpcSchema.Boolean), IpcSchema.Field("runId", IpcSchema.String));
-  internal static IpcSchema Run() => IpcSchema.Object(IpcSchema.Field("cameraRecordingBytes", IpcSchema.SafeInt), IpcSchema.Field("cameraRecordingExpiresAtUtc", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("cameraRecordingPermanent", IpcSchema.Boolean), IpcSchema.Field("effectivePitch", IpcSchema.Nullable(IpcSchema.Float64)), IpcSchema.Field("endedAtUtc", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("floorCount", IpcSchema.Int32), IpcSchema.Field("gameplayStartSongPosition", IpcSchema.Nullable(IpcSchema.Float64)), IpcSchema.Field("hasCameraRecording", IpcSchema.Boolean), IpcSchema.Field("hasMicrophoneRecording", IpcSchema.Boolean), IpcSchema.Field("hitContextBytes", IpcSchema.SafeInt), IpcSchema.Field("hitContextCount", IpcSchema.Int32), IpcSchema.Field("id", IpcSchema.String), IpcSchema.Field("inputBytes", IpcSchema.SafeInt), IpcSchema.Field("inputCount", IpcSchema.Int32), IpcSchema.Field("judgmentCounts", ReplayApiSchemas.JudgmentCounts()), IpcSchema.Field("judgmentDifficulty", IpcSchema.Nullable(IpcSchema.StringEnum("Lenient", "Normal", "Strict"))), IpcSchema.Field("judgmentSystem", IpcSchema.StringEnum("Legacy", "ModernClassic", "ModernCompetitive")), IpcSchema.Field("lastTile", IpcSchema.Nullable(IpcSchema.Int32)), IpcSchema.Field("levelPitchPercent", IpcSchema.Nullable(IpcSchema.Int32)), IpcSchema.Field("levelSessionId", IpcSchema.String), IpcSchema.Field("locked", IpcSchema.Boolean), IpcSchema.Field("microphoneChannels", IpcSchema.Nullable(IpcSchema.Int32)), IpcSchema.Field("microphoneDurationSeconds", IpcSchema.Nullable(IpcSchema.Float64)), IpcSchema.Field("microphoneRecordingBytes", IpcSchema.SafeInt), IpcSchema.Field("microphoneRecordingExpiresAtUtc", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("microphoneRecordingPermanent", IpcSchema.Boolean), IpcSchema.Field("microphoneSampleRate", IpcSchema.Nullable(IpcSchema.Int32)), IpcSchema.Field("noFailMode", IpcSchema.Boolean), IpcSchema.Field("replayPlayable", IpcSchema.Boolean), IpcSchema.Field("replayUnavailableReason", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("result", IpcSchema.String), IpcSchema.Field("runIndex", IpcSchema.Int32), IpcSchema.Field("startedAtUtc", IpcSchema.String), IpcSchema.Field("startTile", IpcSchema.Int32), IpcSchema.Field("tufLevelId", IpcSchema.Nullable(IpcSchema.Int32)), IpcSchema.Field("xAccuracy", IpcSchema.Nullable(IpcSchema.Float64)));
+  internal static IpcSchema Run() => IpcSchema.Object(IpcSchema.Field("cameraRecordingBytes", IpcSchema.SafeInt), IpcSchema.Field("cameraRecordingExpiresAtUtc", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("cameraRecordingPermanent", IpcSchema.Boolean), IpcSchema.Field("effectivePitch", IpcSchema.Nullable(IpcSchema.Float64)), IpcSchema.Field("endedAtUtc", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("floorCount", IpcSchema.Int32), IpcSchema.Field("gameplayStartSongPosition", IpcSchema.Nullable(IpcSchema.Float64)), IpcSchema.Field("hasCameraRecording", IpcSchema.Boolean), IpcSchema.Field("hasMicrophoneRecording", IpcSchema.Boolean), IpcSchema.Field("hasRenderedVideo", IpcSchema.Boolean), IpcSchema.Field("hitContextBytes", IpcSchema.SafeInt), IpcSchema.Field("hitContextCount", IpcSchema.Int32), IpcSchema.Field("id", IpcSchema.String), IpcSchema.Field("inputBytes", IpcSchema.SafeInt), IpcSchema.Field("inputCount", IpcSchema.Int32), IpcSchema.Field("judgmentCounts", ReplayApiSchemas.JudgmentCounts()), IpcSchema.Field("judgmentDifficulty", IpcSchema.Nullable(IpcSchema.StringEnum("Lenient", "Normal", "Strict"))), IpcSchema.Field("judgmentSystem", IpcSchema.StringEnum("Legacy", "ModernClassic", "ModernCompetitive")), IpcSchema.Field("lastTile", IpcSchema.Nullable(IpcSchema.Int32)), IpcSchema.Field("levelPitchPercent", IpcSchema.Nullable(IpcSchema.Int32)), IpcSchema.Field("levelSessionId", IpcSchema.String), IpcSchema.Field("locked", IpcSchema.Boolean), IpcSchema.Field("microphoneChannels", IpcSchema.Nullable(IpcSchema.Int32)), IpcSchema.Field("microphoneDurationSeconds", IpcSchema.Nullable(IpcSchema.Float64)), IpcSchema.Field("microphoneRecordingBytes", IpcSchema.SafeInt), IpcSchema.Field("microphoneRecordingExpiresAtUtc", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("microphoneRecordingPermanent", IpcSchema.Boolean), IpcSchema.Field("microphoneSampleRate", IpcSchema.Nullable(IpcSchema.Int32)), IpcSchema.Field("noFailMode", IpcSchema.Boolean), IpcSchema.Field("replayPlayable", IpcSchema.Boolean), IpcSchema.Field("replayUnavailableReason", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("result", IpcSchema.String), IpcSchema.Field("runIndex", IpcSchema.Int32), IpcSchema.Field("startedAtUtc", IpcSchema.String), IpcSchema.Field("startTile", IpcSchema.Int32), IpcSchema.Field("tufLevelId", IpcSchema.Nullable(IpcSchema.Int32)), IpcSchema.Field("xAccuracy", IpcSchema.Nullable(IpcSchema.Float64)), IpcSchema.Field("youTubeVideo", IpcSchema.Nullable(ReplayApiSchemas.YouTubeVideo())));
   internal static IpcSchema RunBatchDeleteResult() => IpcSchema.Object(IpcSchema.Field("deletedRunCount", IpcSchema.Int32), IpcSchema.Field("keptInUseRunCount", IpcSchema.Int32), IpcSchema.Field("keptLockedRunCount", IpcSchema.Int32));
   internal static IpcSchema RunJudgmentTimeline() => IpcSchema.Object(IpcSchema.Field("durationMs", IpcSchema.Int32), IpcSchema.Field("kinds", IpcSchema.Array(IpcSchema.StringEnum("Early", "EarlyPerfect", "Late", "LatePerfect", "Miss", "Overload", "TooEarly", "TooLate"))), IpcSchema.Field("runId", IpcSchema.String), IpcSchema.Field("timesMs", IpcSchema.Array(IpcSchema.Int32)));
   internal static IpcSchema WebcamCrop() => IpcSchema.Object(IpcSchema.Field("height", IpcSchema.Float64), IpcSchema.Field("width", IpcSchema.Float64), IpcSchema.Field("x", IpcSchema.Float64), IpcSchema.Field("y", IpcSchema.Float64));
@@ -689,6 +798,11 @@ internal static class ReplayApiSchemas
   internal static IpcSchema WebcamPreview() => IpcSchema.Object(IpcSchema.Field("file", IpcSchema.File), IpcSchema.Field("height", IpcSchema.Int32), IpcSchema.Field("width", IpcSchema.Int32));
   internal static IpcSchema WebcamSettings() => IpcSchema.Object(IpcSchema.Field("crop", IpcSchema.Optional(ReplayApiSchemas.CropPatch())), IpcSchema.Field("deviceId", IpcSchema.Optional(IpcSchema.Nullable(IpcSchema.String))), IpcSchema.Field("enabled", IpcSchema.Optional(IpcSchema.Boolean)), IpcSchema.Field("flipVertical", IpcSchema.Optional(IpcSchema.Boolean)), IpcSchema.Field("liveVisible", IpcSchema.Optional(IpcSchema.Boolean)), IpcSchema.Field("mirror", IpcSchema.Optional(IpcSchema.Boolean)), IpcSchema.Field("offsetMs", IpcSchema.Optional(IpcSchema.Int32)), IpcSchema.Field("overlayWidth", IpcSchema.Optional(IpcSchema.Float64)), IpcSchema.Field("overlayX", IpcSchema.Optional(IpcSchema.Float64)), IpcSchema.Field("overlayY", IpcSchema.Optional(IpcSchema.Float64)), IpcSchema.Field("playbackVisible", IpcSchema.Optional(IpcSchema.Boolean)), IpcSchema.Field("quality", IpcSchema.Optional(IpcSchema.StringEnum("balanced", "compact", "quality"))), IpcSchema.Field("recordingLimitMb", IpcSchema.Optional(IpcSchema.Int32)), IpcSchema.Field("retentionDays", IpcSchema.Optional(IpcSchema.Int32)));
   internal static IpcSchema WebcamState() => IpcSchema.Object(IpcSchema.Field("backend", IpcSchema.StringEnum("avfoundation", "ffmpeg", "unsupported")), IpcSchema.Field("captureLocked", IpcSchema.Boolean), IpcSchema.Field("crop", ReplayApiSchemas.WebcamCrop()), IpcSchema.Field("devices", IpcSchema.Array(ReplayApiSchemas.WebcamDevice())), IpcSchema.Field("enabled", IpcSchema.Boolean), IpcSchema.Field("error", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("flipVertical", IpcSchema.Boolean), IpcSchema.Field("liveVisible", IpcSchema.Boolean), IpcSchema.Field("mirror", IpcSchema.Boolean), IpcSchema.Field("offsetMs", IpcSchema.Int32), IpcSchema.Field("overlayWidth", IpcSchema.Float64), IpcSchema.Field("overlayX", IpcSchema.Float64), IpcSchema.Field("overlayY", IpcSchema.Float64), IpcSchema.Field("playbackVisible", IpcSchema.Boolean), IpcSchema.Field("quality", IpcSchema.StringEnum("balanced", "compact", "quality")), IpcSchema.Field("recordingLimitMb", IpcSchema.Int32), IpcSchema.Field("retentionDays", IpcSchema.Int32), IpcSchema.Field("selectedDeviceId", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("status", IpcSchema.StringEnum("error", "off", "ready", "recording", "saving", "warming")), IpcSchema.Field("supported", IpcSchema.Boolean));
+  internal static IpcSchema YouTubeChannel() => IpcSchema.Object(IpcSchema.Field("avatarUrl", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("handle", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("id", IpcSchema.String), IpcSchema.Field("title", IpcSchema.String));
+  internal static IpcSchema YouTubeLinkState() => IpcSchema.Object(IpcSchema.Field("available", IpcSchema.Boolean), IpcSchema.Field("channel", IpcSchema.Nullable(ReplayApiSchemas.YouTubeChannel())), IpcSchema.Field("errorCode", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("message", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("status", IpcSchema.StringEnum("expired", "linked", "linking", "unlinked", "unlinking")));
+  internal static IpcSchema YouTubeUploadState() => IpcSchema.Object(IpcSchema.Field("bytesPerSecond", IpcSchema.Nullable(IpcSchema.Float64)), IpcSchema.Field("canResume", IpcSchema.Boolean), IpcSchema.Field("details", ReplayApiSchemas.YouTubeVideoDetails()), IpcSchema.Field("errorCode", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("levelName", IpcSchema.String), IpcSchema.Field("message", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("runId", IpcSchema.String), IpcSchema.Field("state", IpcSchema.StringEnum("cancelled", "completed", "failed", "interrupted", "paused", "preparing", "uploading", "waiting")), IpcSchema.Field("totalBytes", IpcSchema.SafeInt), IpcSchema.Field("uploadedBytes", IpcSchema.SafeInt), IpcSchema.Field("uploadId", IpcSchema.String), IpcSchema.Field("video", IpcSchema.Nullable(ReplayApiSchemas.YouTubeVideo())));
+  internal static IpcSchema YouTubeVideo() => IpcSchema.Object(IpcSchema.Field("channelTitle", IpcSchema.Nullable(IpcSchema.String)), IpcSchema.Field("privacy", IpcSchema.StringEnum("private", "public", "unlisted")), IpcSchema.Field("title", IpcSchema.String), IpcSchema.Field("uploadedAtUtc", IpcSchema.String), IpcSchema.Field("url", IpcSchema.String), IpcSchema.Field("videoId", IpcSchema.String));
+  internal static IpcSchema YouTubeVideoDetails() => IpcSchema.Object(IpcSchema.Field("categoryId", IpcSchema.String), IpcSchema.Field("description", IpcSchema.String), IpcSchema.Field("madeForKids", IpcSchema.Boolean), IpcSchema.Field("privacy", IpcSchema.StringEnum("private", "public", "unlisted")), IpcSchema.Field("tags", IpcSchema.Array(IpcSchema.String)), IpcSchema.Field("title", IpcSchema.String));
 }
 
 public static class ReplayApiMethods
@@ -697,6 +811,8 @@ public static class ReplayApiMethods
   public static readonly IpcMethod<IpcUnit, DownloadsState> CancelFfmpegDownload = new IpcMethod<IpcUnit, DownloadsState>("cancelFfmpegDownload", "rpc.mod.cancelffmpegdownload", new IpcCodec<IpcUnit>(IpcSchema.Object()), new IpcCodec<DownloadsState>(ReplayApiSchemas.DownloadsState()));
   public static readonly IpcMethod<CancelRenderRequest, RenderJobState> CancelRender = new IpcMethod<CancelRenderRequest, RenderJobState>("cancelRender", "rpc.mod.cancelrender", new IpcCodec<CancelRenderRequest>(IpcSchema.Object(IpcSchema.Field("jobId", IpcSchema.String))), new IpcCodec<RenderJobState>(ReplayApiSchemas.RenderJobState()));
   public static readonly IpcMethod<IpcUnit, DownloadsState> CancelRendererDownload = new IpcMethod<IpcUnit, DownloadsState>("cancelRendererDownload", "rpc.mod.cancelrendererdownload", new IpcCodec<IpcUnit>(IpcSchema.Object()), new IpcCodec<DownloadsState>(ReplayApiSchemas.DownloadsState()));
+  public static readonly IpcMethod<IpcUnit, YouTubeLinkState> CancelYouTubeLink = new IpcMethod<IpcUnit, YouTubeLinkState>("cancelYouTubeLink", "rpc.mod.cancelyoutubelink", new IpcCodec<IpcUnit>(IpcSchema.Object()), new IpcCodec<YouTubeLinkState>(ReplayApiSchemas.YouTubeLinkState()));
+  public static readonly IpcMethod<CancelYouTubeUploadRequest, YouTubeUploadState> CancelYouTubeUpload = new IpcMethod<CancelYouTubeUploadRequest, YouTubeUploadState>("cancelYouTubeUpload", "rpc.mod.cancelyoutubeupload", new IpcCodec<CancelYouTubeUploadRequest>(IpcSchema.Object(IpcSchema.Field("uploadId", IpcSchema.String))), new IpcCodec<YouTubeUploadState>(ReplayApiSchemas.YouTubeUploadState()));
   public static readonly IpcMethod<ChangeCalibrationOffsetRequest, CalibrationState> ChangeCalibrationOffset = new IpcMethod<ChangeCalibrationOffsetRequest, CalibrationState>("changeCalibrationOffset", "rpc.mod.changecalibrationoffset", new IpcCodec<ChangeCalibrationOffsetRequest>(IpcSchema.Object(IpcSchema.Field("offsetMs", IpcSchema.Int32), IpcSchema.Field("operationId", IpcSchema.String))), new IpcCodec<CalibrationState>(ReplayApiSchemas.CalibrationState()));
   public static readonly IpcMethod<ChangeMicrophoneAccessRequest, MicrophoneDevices> ChangeMicrophoneAccess = new IpcMethod<ChangeMicrophoneAccessRequest, MicrophoneDevices>("changeMicrophoneAccess", "rpc.mod.changemicrophoneaccess", new IpcCodec<ChangeMicrophoneAccessRequest>(IpcSchema.Object(IpcSchema.Field("enabled", IpcSchema.Boolean))), new IpcCodec<MicrophoneDevices>(ReplayApiSchemas.MicrophoneDevices()));
   public static readonly IpcMethod<ChangeMicrophoneOffsetRequest, MicrophoneTiming> ChangeMicrophoneOffset = new IpcMethod<ChangeMicrophoneOffsetRequest, MicrophoneTiming>("changeMicrophoneOffset", "rpc.mod.changemicrophoneoffset", new IpcCodec<ChangeMicrophoneOffsetRequest>(IpcSchema.Object(IpcSchema.Field("offsetMs", IpcSchema.Int32))), new IpcCodec<MicrophoneTiming>(ReplayApiSchemas.MicrophoneTiming()));
@@ -727,11 +843,15 @@ public static class ReplayApiMethods
   public static readonly IpcMethod<ReadLevelSessionChartRequest, Chart> ReadLevelSessionChart = new IpcMethod<ReadLevelSessionChartRequest, Chart>("readLevelSessionChart", "rpc.mod.readlevelsessionchart", new IpcCodec<ReadLevelSessionChartRequest>(IpcSchema.Object(IpcSchema.Field("id", IpcSchema.String))), new IpcCodec<Chart>(ReplayApiSchemas.Chart()));
   public static readonly IpcMethod<ReadLogicalLevelRequest, LogicalLevel> ReadLogicalLevel = new IpcMethod<ReadLogicalLevelRequest, LogicalLevel>("readLogicalLevel", "rpc.mod.readlogicallevel", new IpcCodec<ReadLogicalLevelRequest>(IpcSchema.Object(IpcSchema.Field("id", IpcSchema.String))), new IpcCodec<LogicalLevel>(ReplayApiSchemas.LogicalLevel()));
   public static readonly IpcMethod<ReadLogicalLevelChartRequest, Chart> ReadLogicalLevelChart = new IpcMethod<ReadLogicalLevelChartRequest, Chart>("readLogicalLevelChart", "rpc.mod.readlogicallevelchart", new IpcCodec<ReadLogicalLevelChartRequest>(IpcSchema.Object(IpcSchema.Field("id", IpcSchema.String))), new IpcCodec<Chart>(ReplayApiSchemas.Chart()));
+  public static readonly IpcMethod<ReadRenderedVideoRequest, RenderedVideo?> ReadRenderedVideo = new IpcMethod<ReadRenderedVideoRequest, RenderedVideo?>("readRenderedVideo", "rpc.mod.readrenderedvideo", new IpcCodec<ReadRenderedVideoRequest>(IpcSchema.Object(IpcSchema.Field("runId", IpcSchema.String))), new IpcCodec<RenderedVideo?>(IpcSchema.Nullable(ReplayApiSchemas.RenderedVideo())));
+  public static readonly IpcMethod<ReadRenderedVideoFileRequest, IpcFile> ReadRenderedVideoFile = new IpcMethod<ReadRenderedVideoFileRequest, IpcFile>("readRenderedVideoFile", "rpc.mod.readrenderedvideofile", new IpcCodec<ReadRenderedVideoFileRequest>(IpcSchema.Object(IpcSchema.Field("runId", IpcSchema.String))), new IpcCodec<IpcFile>(IpcSchema.File));
   public static readonly IpcMethod<IpcUnit, RenderJobState?> ReadRenderState = new IpcMethod<IpcUnit, RenderJobState?>("readRenderState", "rpc.mod.readrenderstate", new IpcCodec<IpcUnit>(IpcSchema.Object()), new IpcCodec<RenderJobState?>(IpcSchema.Nullable(ReplayApiSchemas.RenderJobState())));
   public static readonly IpcMethod<ReadRenderVideoRequest, IpcFile> ReadRenderVideo = new IpcMethod<ReadRenderVideoRequest, IpcFile>("readRenderVideo", "rpc.mod.readrendervideo", new IpcCodec<ReadRenderVideoRequest>(IpcSchema.Object(IpcSchema.Field("jobId", IpcSchema.String))), new IpcCodec<IpcFile>(IpcSchema.File));
   public static readonly IpcMethod<IpcUnit, ReplayState> ReadReplayState = new IpcMethod<IpcUnit, ReplayState>("readReplayState", "rpc.mod.readreplaystate", new IpcCodec<IpcUnit>(IpcSchema.Object()), new IpcCodec<ReplayState>(ReplayApiSchemas.ReplayState()));
   public static readonly IpcMethod<ReadRunJudgmentTimelinesRequest, RunJudgmentTimeline[]> ReadRunJudgmentTimelines = new IpcMethod<ReadRunJudgmentTimelinesRequest, RunJudgmentTimeline[]>("readRunJudgmentTimelines", "rpc.mod.readrunjudgmenttimelines", new IpcCodec<ReadRunJudgmentTimelinesRequest>(IpcSchema.Object(IpcSchema.Field("runIds", IpcSchema.Array(IpcSchema.String)))), new IpcCodec<RunJudgmentTimeline[]>(IpcSchema.Array(ReplayApiSchemas.RunJudgmentTimeline())));
   public static readonly IpcMethod<ReadWebcamPreviewRequest, WebcamPreview?> ReadWebcamPreview = new IpcMethod<ReadWebcamPreviewRequest, WebcamPreview?>("readWebcamPreview", "rpc.mod.readwebcampreview", new IpcCodec<ReadWebcamPreviewRequest>(IpcSchema.Object(IpcSchema.Field("deviceId", IpcSchema.Nullable(IpcSchema.String)))), new IpcCodec<WebcamPreview?>(IpcSchema.Nullable(ReplayApiSchemas.WebcamPreview())));
+  public static readonly IpcMethod<IpcUnit, YouTubeLinkState> ReadYouTubeLink = new IpcMethod<IpcUnit, YouTubeLinkState>("readYouTubeLink", "rpc.mod.readyoutubelink", new IpcCodec<IpcUnit>(IpcSchema.Object()), new IpcCodec<YouTubeLinkState>(ReplayApiSchemas.YouTubeLinkState()));
+  public static readonly IpcMethod<IpcUnit, YouTubeUploadState?> ReadYouTubeUpload = new IpcMethod<IpcUnit, YouTubeUploadState?>("readYouTubeUpload", "rpc.mod.readyoutubeupload", new IpcCodec<IpcUnit>(IpcSchema.Object()), new IpcCodec<YouTubeUploadState?>(IpcSchema.Nullable(ReplayApiSchemas.YouTubeUploadState())));
   public static readonly IpcMethod<IpcUnit, MicrophoneDevices> RefreshMicrophoneDevices = new IpcMethod<IpcUnit, MicrophoneDevices>("refreshMicrophoneDevices", "rpc.mod.refreshmicrophonedevices", new IpcCodec<IpcUnit>(IpcSchema.Object()), new IpcCodec<MicrophoneDevices>(ReplayApiSchemas.MicrophoneDevices()));
   public static readonly IpcMethod<RefreshWebcamStateRequest, WebcamState> RefreshWebcamState = new IpcMethod<RefreshWebcamStateRequest, WebcamState>("refreshWebcamState", "rpc.mod.refreshwebcamstate", new IpcCodec<RefreshWebcamStateRequest>(IpcSchema.Object(IpcSchema.Field("refreshDevices", IpcSchema.Optional(IpcSchema.Boolean)))), new IpcCodec<WebcamState>(ReplayApiSchemas.WebcamState()));
   public static readonly IpcMethod<IpcUnit, FfmpegState> ReleaseFfmpeg = new IpcMethod<IpcUnit, FfmpegState>("releaseFfmpeg", "rpc.mod.releaseffmpeg", new IpcCodec<IpcUnit>(IpcSchema.Object()), new IpcCodec<FfmpegState>(ReplayApiSchemas.FfmpegState()));
@@ -742,14 +862,19 @@ public static class ReplayApiMethods
   public static readonly IpcMethod<IpcUnit, FfmpegState> RequestFfmpeg = new IpcMethod<IpcUnit, FfmpegState>("requestFfmpeg", "rpc.mod.requestffmpeg", new IpcCodec<IpcUnit>(IpcSchema.Object()), new IpcCodec<FfmpegState>(ReplayApiSchemas.FfmpegState()));
   public static readonly IpcMethod<IpcUnit, DownloadsState> RequestFfmpegDownload = new IpcMethod<IpcUnit, DownloadsState>("requestFfmpegDownload", "rpc.mod.requestffmpegdownload", new IpcCodec<IpcUnit>(IpcSchema.Object()), new IpcCodec<DownloadsState>(ReplayApiSchemas.DownloadsState()));
   public static readonly IpcMethod<IpcUnit, DownloadsState> RequestRendererDownload = new IpcMethod<IpcUnit, DownloadsState>("requestRendererDownload", "rpc.mod.requestrendererdownload", new IpcCodec<IpcUnit>(IpcSchema.Object()), new IpcCodec<DownloadsState>(ReplayApiSchemas.DownloadsState()));
+  public static readonly IpcMethod<ResumeYouTubeUploadRequest, YouTubeUploadState> ResumeYouTubeUpload = new IpcMethod<ResumeYouTubeUploadRequest, YouTubeUploadState>("resumeYouTubeUpload", "rpc.mod.resumeyoutubeupload", new IpcCodec<ResumeYouTubeUploadRequest>(IpcSchema.Object(IpcSchema.Field("uploadId", IpcSchema.String))), new IpcCodec<YouTubeUploadState>(ReplayApiSchemas.YouTubeUploadState()));
   public static readonly IpcMethod<RetainCameraRecordingRequest, RetainResult> RetainCameraRecording = new IpcMethod<RetainCameraRecordingRequest, RetainResult>("retainCameraRecording", "rpc.mod.retaincamerarecording", new IpcCodec<RetainCameraRecordingRequest>(IpcSchema.Object(IpcSchema.Field("runId", IpcSchema.String))), new IpcCodec<RetainResult>(ReplayApiSchemas.RetainResult()));
   public static readonly IpcMethod<RetainMicrophoneRecordingRequest, RetainResult> RetainMicrophoneRecording = new IpcMethod<RetainMicrophoneRecordingRequest, RetainResult>("retainMicrophoneRecording", "rpc.mod.retainmicrophonerecording", new IpcCodec<RetainMicrophoneRecordingRequest>(IpcSchema.Object(IpcSchema.Field("runId", IpcSchema.String))), new IpcCodec<RetainResult>(ReplayApiSchemas.RetainResult()));
+  public static readonly IpcMethod<RevealRenderedVideoRequest, bool> RevealRenderedVideo = new IpcMethod<RevealRenderedVideoRequest, bool>("revealRenderedVideo", "rpc.mod.revealrenderedvideo", new IpcCodec<RevealRenderedVideoRequest>(IpcSchema.Object(IpcSchema.Field("runId", IpcSchema.String))), new IpcCodec<bool>(IpcSchema.Boolean));
   public static readonly IpcMethod<RevealRenderFileRequest, bool> RevealRenderFile = new IpcMethod<RevealRenderFileRequest, bool>("revealRenderFile", "rpc.mod.revealrenderfile", new IpcCodec<RevealRenderFileRequest>(IpcSchema.Object(IpcSchema.Field("jobId", IpcSchema.String))), new IpcCodec<bool>(IpcSchema.Boolean));
   public static readonly IpcMethod<IpcUnit, CalibrationState> StartCalibration = new IpcMethod<IpcUnit, CalibrationState>("startCalibration", "rpc.mod.startcalibration", new IpcCodec<IpcUnit>(IpcSchema.Object()), new IpcCodec<CalibrationState>(ReplayApiSchemas.CalibrationState()));
   public static readonly IpcMethod<StartCalibrationPreviewRequest, CalibrationState> StartCalibrationPreview = new IpcMethod<StartCalibrationPreviewRequest, CalibrationState>("startCalibrationPreview", "rpc.mod.startcalibrationpreview", new IpcCodec<StartCalibrationPreviewRequest>(IpcSchema.Object(IpcSchema.Field("operationId", IpcSchema.String))), new IpcCodec<CalibrationState>(ReplayApiSchemas.CalibrationState()));
   public static readonly IpcMethod<StartRenderRequest, RenderJobState> StartRender = new IpcMethod<StartRenderRequest, RenderJobState>("startRender", "rpc.mod.startrender", new IpcCodec<StartRenderRequest>(IpcSchema.Object(IpcSchema.Field("levelPath", IpcSchema.Optional(IpcSchema.Nullable(IpcSchema.String))), IpcSchema.Field("options", ReplayApiSchemas.RenderRequest()), IpcSchema.Field("runId", IpcSchema.String))), new IpcCodec<RenderJobState>(ReplayApiSchemas.RenderJobState()));
   public static readonly IpcMethod<StartReplayRequest, ReplayState> StartReplay = new IpcMethod<StartReplayRequest, ReplayState>("startReplay", "rpc.mod.startreplay", new IpcCodec<StartReplayRequest>(IpcSchema.Object(IpcSchema.Field("levelPath", IpcSchema.Optional(IpcSchema.Nullable(IpcSchema.String))), IpcSchema.Field("runId", IpcSchema.String))), new IpcCodec<ReplayState>(ReplayApiSchemas.ReplayState()));
+  public static readonly IpcMethod<IpcUnit, YouTubeLinkState> StartYouTubeLink = new IpcMethod<IpcUnit, YouTubeLinkState>("startYouTubeLink", "rpc.mod.startyoutubelink", new IpcCodec<IpcUnit>(IpcSchema.Object()), new IpcCodec<YouTubeLinkState>(ReplayApiSchemas.YouTubeLinkState()));
+  public static readonly IpcMethod<StartYouTubeUploadRequest, YouTubeUploadState> StartYouTubeUpload = new IpcMethod<StartYouTubeUploadRequest, YouTubeUploadState>("startYouTubeUpload", "rpc.mod.startyoutubeupload", new IpcCodec<StartYouTubeUploadRequest>(IpcSchema.Object(IpcSchema.Field("details", ReplayApiSchemas.YouTubeVideoDetails()), IpcSchema.Field("levelName", IpcSchema.String), IpcSchema.Field("runId", IpcSchema.String))), new IpcCodec<YouTubeUploadState>(ReplayApiSchemas.YouTubeUploadState()));
   public static readonly IpcMethod<StopCalibrationPreviewRequest, CalibrationState> StopCalibrationPreview = new IpcMethod<StopCalibrationPreviewRequest, CalibrationState>("stopCalibrationPreview", "rpc.mod.stopcalibrationpreview", new IpcCodec<StopCalibrationPreviewRequest>(IpcSchema.Object(IpcSchema.Field("operationId", IpcSchema.String))), new IpcCodec<CalibrationState>(ReplayApiSchemas.CalibrationState()));
+  public static readonly IpcMethod<IpcUnit, YouTubeLinkState> UnlinkYouTube = new IpcMethod<IpcUnit, YouTubeLinkState>("unlinkYouTube", "rpc.mod.unlinkyoutube", new IpcCodec<IpcUnit>(IpcSchema.Object()), new IpcCodec<YouTubeLinkState>(ReplayApiSchemas.YouTubeLinkState()));
 }
 
 internal static class ReplayApiAppMethods
@@ -764,6 +889,8 @@ internal static class ReplayApiAppMethods
   public static readonly IpcMethod<RenderStateChangedRequest, IpcUnit> RenderStateChanged = new IpcMethod<RenderStateChangedRequest, IpcUnit>("renderStateChanged", "rpc.app.renderstatechanged", new IpcCodec<RenderStateChangedRequest>(IpcSchema.Object(IpcSchema.Field("value", ReplayApiSchemas.RenderJobState()))), new IpcCodec<IpcUnit>(IpcSchema.Null));
   public static readonly IpcMethod<ReplayStateChangedRequest, IpcUnit> ReplayStateChanged = new IpcMethod<ReplayStateChangedRequest, IpcUnit>("replayStateChanged", "rpc.app.replaystatechanged", new IpcCodec<ReplayStateChangedRequest>(IpcSchema.Object(IpcSchema.Field("value", ReplayApiSchemas.ReplayState()))), new IpcCodec<IpcUnit>(IpcSchema.Null));
   public static readonly IpcMethod<WebcamStateChangedRequest, IpcUnit> WebcamStateChanged = new IpcMethod<WebcamStateChangedRequest, IpcUnit>("webcamStateChanged", "rpc.app.webcamstatechanged", new IpcCodec<WebcamStateChangedRequest>(IpcSchema.Object(IpcSchema.Field("value", ReplayApiSchemas.WebcamState()))), new IpcCodec<IpcUnit>(IpcSchema.Null));
+  public static readonly IpcMethod<YouTubeLinkChangedRequest, IpcUnit> YouTubeLinkChanged = new IpcMethod<YouTubeLinkChangedRequest, IpcUnit>("youTubeLinkChanged", "rpc.app.youtubelinkchanged", new IpcCodec<YouTubeLinkChangedRequest>(IpcSchema.Object(IpcSchema.Field("value", ReplayApiSchemas.YouTubeLinkState()))), new IpcCodec<IpcUnit>(IpcSchema.Null));
+  public static readonly IpcMethod<YouTubeUploadChangedRequest, IpcUnit> YouTubeUploadChanged = new IpcMethod<YouTubeUploadChangedRequest, IpcUnit>("youTubeUploadChanged", "rpc.app.youtubeuploadchanged", new IpcCodec<YouTubeUploadChangedRequest>(IpcSchema.Object(IpcSchema.Field("value", ReplayApiSchemas.YouTubeUploadState()))), new IpcCodec<IpcUnit>(IpcSchema.Null));
 }
 
 public sealed class ReplayApiApp : IpcApp
@@ -779,10 +906,12 @@ public sealed class ReplayApiApp : IpcApp
   public Task RenderStateChangedAsync(RenderStateChangedRequest request, CancellationToken cancellationToken = default) => InvokeVoidAsync(ReplayApiAppMethods.RenderStateChanged, request, cancellationToken);
   public Task ReplayStateChangedAsync(ReplayStateChangedRequest request, CancellationToken cancellationToken = default) => InvokeVoidAsync(ReplayApiAppMethods.ReplayStateChanged, request, cancellationToken);
   public Task WebcamStateChangedAsync(WebcamStateChangedRequest request, CancellationToken cancellationToken = default) => InvokeVoidAsync(ReplayApiAppMethods.WebcamStateChanged, request, cancellationToken);
+  public Task YouTubeLinkChangedAsync(YouTubeLinkChangedRequest request, CancellationToken cancellationToken = default) => InvokeVoidAsync(ReplayApiAppMethods.YouTubeLinkChanged, request, cancellationToken);
+  public Task YouTubeUploadChangedAsync(YouTubeUploadChangedRequest request, CancellationToken cancellationToken = default) => InvokeVoidAsync(ReplayApiAppMethods.YouTubeUploadChanged, request, cancellationToken);
 }
 
 public sealed class ReplayApiContract : ModContract<ReplayApiApp>
 {
   public static readonly ReplayApiContract Instance = new ReplayApiContract();
-  private ReplayApiContract() : base("tuf-replay", "166b377b97079547cca5ec3022665b9fbe06e1ddf7591a3cdecf4fafc45f74d4", new IpcMethod[] { ReplayApiMethods.CancelFfmpeg, ReplayApiMethods.CancelFfmpegDownload, ReplayApiMethods.CancelRender, ReplayApiMethods.CancelRendererDownload, ReplayApiMethods.ChangeCalibrationOffset, ReplayApiMethods.ChangeMicrophoneAccess, ReplayApiMethods.ChangeMicrophoneOffset, ReplayApiMethods.ChangeRunLock, ReplayApiMethods.ChangeWebcamSettings, ReplayApiMethods.ChooseLevelFile, ReplayApiMethods.ChooseMicrophoneDevice, ReplayApiMethods.ChooseRenderOutputDirectory, ReplayApiMethods.CloseCalibration, ReplayApiMethods.ConfirmFfmpeg, ReplayApiMethods.ConfirmFfmpegDownload, ReplayApiMethods.ConfirmRendererDownload, ReplayApiMethods.DeclineFfmpeg, ReplayApiMethods.ExportCameraRecording, ReplayApiMethods.ExportMicrophoneRecording, ReplayApiMethods.ListAppSessions, ReplayApiMethods.ListLevelSessionRuns, ReplayApiMethods.ListLogicalLevelRuns, ReplayApiMethods.OpenRenderFile, ReplayApiMethods.ReadCalibrationResult, ReplayApiMethods.ReadCalibrationState, ReplayApiMethods.ReadDownloadsState, ReplayApiMethods.ReadFfmpegState, ReplayApiMethods.ReadGameIcon, ReplayApiMethods.ReadHealth, ReplayApiMethods.ReadLegacyReplayStatus, ReplayApiMethods.ReadLevelSession, ReplayApiMethods.ReadLevelSessionChart, ReplayApiMethods.ReadLogicalLevel, ReplayApiMethods.ReadLogicalLevelChart, ReplayApiMethods.ReadRenderState, ReplayApiMethods.ReadRenderVideo, ReplayApiMethods.ReadReplayState, ReplayApiMethods.ReadRunJudgmentTimelines, ReplayApiMethods.ReadWebcamPreview, ReplayApiMethods.RefreshMicrophoneDevices, ReplayApiMethods.RefreshWebcamState, ReplayApiMethods.ReleaseFfmpeg, ReplayApiMethods.RemoveAppSessionRuns, ReplayApiMethods.RemoveCameraRecording, ReplayApiMethods.RemoveMicrophoneRecording, ReplayApiMethods.RemoveRun, ReplayApiMethods.RequestFfmpeg, ReplayApiMethods.RequestFfmpegDownload, ReplayApiMethods.RequestRendererDownload, ReplayApiMethods.RetainCameraRecording, ReplayApiMethods.RetainMicrophoneRecording, ReplayApiMethods.RevealRenderFile, ReplayApiMethods.StartCalibration, ReplayApiMethods.StartCalibrationPreview, ReplayApiMethods.StartRender, ReplayApiMethods.StartReplay, ReplayApiMethods.StopCalibrationPreview }, invoker => new ReplayApiApp(invoker)) { }
+  private ReplayApiContract() : base("tuf-replay", "2f381e73089f2af078e7b272f24b6f8e6e4feff7baefb6c00ef426d550454c7d", new IpcMethod[] { ReplayApiMethods.CancelFfmpeg, ReplayApiMethods.CancelFfmpegDownload, ReplayApiMethods.CancelRender, ReplayApiMethods.CancelRendererDownload, ReplayApiMethods.CancelYouTubeLink, ReplayApiMethods.CancelYouTubeUpload, ReplayApiMethods.ChangeCalibrationOffset, ReplayApiMethods.ChangeMicrophoneAccess, ReplayApiMethods.ChangeMicrophoneOffset, ReplayApiMethods.ChangeRunLock, ReplayApiMethods.ChangeWebcamSettings, ReplayApiMethods.ChooseLevelFile, ReplayApiMethods.ChooseMicrophoneDevice, ReplayApiMethods.ChooseRenderOutputDirectory, ReplayApiMethods.CloseCalibration, ReplayApiMethods.ConfirmFfmpeg, ReplayApiMethods.ConfirmFfmpegDownload, ReplayApiMethods.ConfirmRendererDownload, ReplayApiMethods.DeclineFfmpeg, ReplayApiMethods.ExportCameraRecording, ReplayApiMethods.ExportMicrophoneRecording, ReplayApiMethods.ListAppSessions, ReplayApiMethods.ListLevelSessionRuns, ReplayApiMethods.ListLogicalLevelRuns, ReplayApiMethods.OpenRenderFile, ReplayApiMethods.ReadCalibrationResult, ReplayApiMethods.ReadCalibrationState, ReplayApiMethods.ReadDownloadsState, ReplayApiMethods.ReadFfmpegState, ReplayApiMethods.ReadGameIcon, ReplayApiMethods.ReadHealth, ReplayApiMethods.ReadLegacyReplayStatus, ReplayApiMethods.ReadLevelSession, ReplayApiMethods.ReadLevelSessionChart, ReplayApiMethods.ReadLogicalLevel, ReplayApiMethods.ReadLogicalLevelChart, ReplayApiMethods.ReadRenderedVideo, ReplayApiMethods.ReadRenderedVideoFile, ReplayApiMethods.ReadRenderState, ReplayApiMethods.ReadRenderVideo, ReplayApiMethods.ReadReplayState, ReplayApiMethods.ReadRunJudgmentTimelines, ReplayApiMethods.ReadWebcamPreview, ReplayApiMethods.ReadYouTubeLink, ReplayApiMethods.ReadYouTubeUpload, ReplayApiMethods.RefreshMicrophoneDevices, ReplayApiMethods.RefreshWebcamState, ReplayApiMethods.ReleaseFfmpeg, ReplayApiMethods.RemoveAppSessionRuns, ReplayApiMethods.RemoveCameraRecording, ReplayApiMethods.RemoveMicrophoneRecording, ReplayApiMethods.RemoveRun, ReplayApiMethods.RequestFfmpeg, ReplayApiMethods.RequestFfmpegDownload, ReplayApiMethods.RequestRendererDownload, ReplayApiMethods.ResumeYouTubeUpload, ReplayApiMethods.RetainCameraRecording, ReplayApiMethods.RetainMicrophoneRecording, ReplayApiMethods.RevealRenderedVideo, ReplayApiMethods.RevealRenderFile, ReplayApiMethods.StartCalibration, ReplayApiMethods.StartCalibrationPreview, ReplayApiMethods.StartRender, ReplayApiMethods.StartReplay, ReplayApiMethods.StartYouTubeLink, ReplayApiMethods.StartYouTubeUpload, ReplayApiMethods.StopCalibrationPreview, ReplayApiMethods.UnlinkYouTube }, invoker => new ReplayApiApp(invoker)) { }
 }
