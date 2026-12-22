@@ -72,10 +72,10 @@ version 4. Replay metadata includes
 level's pitch (the editor's Ctrl+Space speed, a speed trial or practice mode) and is already
 part of `effectivePitch`. The host shows it after the level name the way the game does;
 bundles without it played at 1x. New recordings capture ADOFAI's gameplay hit limit
-(`None`, `PerfectsOnly`, or `PurePerfectOnly`) when gameplay starts. Older recordings omit
-the setting; consumers must preserve their legacy behavior when it is absent.
-Renderer versions that do not read `hitMarginLimit` will continue to use their existing
-judgment behavior until updated.
+(`None`, `PerfectsOnly`, or `PurePerfectOnly`) when gameplay starts. The hosted replay keeps
+that limit for the whole render, like an in-game replay: a press it refused is in `hits.csv`
+and leaves the planet on its tile. Older recordings omit the setting and render with `None`;
+consumers must preserve their legacy behavior when it is absent.
 Version 1 exports runs from tile 0 and recorded mid-level/checkpoint starts. The renderer
 restores the native checkpoint state and music position. Negative start tiles are invalid;
 the renderer also checks that the tile exists in the loaded level. `result` preserves

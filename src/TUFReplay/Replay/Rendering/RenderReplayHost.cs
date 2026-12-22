@@ -209,8 +209,18 @@ internal sealed class RenderReplayHost
         throw new RecordingFormatException("The recording uses an unsupported judgment difficulty.");
       GCS.difficulty = difficulty;
     }
+    // It decides which judgments pass a tile, so under any other limit than the recorded one the
+    // hits after a refused press no longer fit their tiles.
+    GCS.hitMarginLimit = RecordedHitMarginLimit(replay);
     RDC.auto = false;
   }
+
+  // Bundles from before the limit was recorded render without one.
+  private static HitMarginLimit RecordedHitMarginLimit(ReplayManifest replay) =>
+    Enum.TryParse(replay.HitMarginLimit, false, out HitMarginLimit limit)
+    && Enum.IsDefined(typeof(HitMarginLimit), limit)
+      ? limit
+      : HitMarginLimit.None;
 
   /// <summary>
   /// The music is scheduled and the song position anchored to video frame zero.
@@ -525,13 +535,11 @@ internal sealed class RenderReplayHost
     RecordedHitEvent hit = _bundle.Hits[index];
     HitMargin margin = _margins[hit.Margin];
     bool previousInfinite = controller.noFailInfiniteMargin;
-    HitMarginLimit previousLimit = GCS.hitMarginLimit;
     scrFloor nextFloor = controller.currFloor.nextfloor;
     bool previousNextAuto = nextFloor != null && nextFloor.auto;
     try
     {
       ApplyingRecordedHit = true;
-      GCS.hitMarginLimit = HitMarginLimit.None;
       if (nextFloor != null)
         nextFloor.auto = hit.NextFloorAuto;
       // Keep the simulation clock: hit.TimeUs may be the time of a stalled recording frame.
@@ -546,7 +554,6 @@ internal sealed class RenderReplayHost
     {
       ApplyingRecordedHit = false;
       controller.noFailInfiniteMargin = previousInfinite;
-      GCS.hitMarginLimit = previousLimit;
       if (nextFloor != null)
         nextFloor.auto = previousNextAuto;
     }
@@ -600,6 +607,7 @@ internal sealed class RenderReplayHost
     private readonly bool _noFail = ADOBase.controller.noFail;
     private readonly bool _noFailInfinite = ADOBase.controller.noFailInfiniteMargin;
     private readonly Difficulty _difficulty = GCS.difficulty;
+    private readonly HitMarginLimit _hitMarginLimit = GCS.hitMarginLimit;
     private readonly scrConductor _conductor = ADOBase.conductor;
     private readonly float _pitch = ADOBase.conductor.song.pitch;
     private readonly float _pitch2 = ADOBase.conductor.song2 != null ? ADOBase.conductor.song2.pitch : 1f;
@@ -613,6 +621,7 @@ internal sealed class RenderReplayHost
     {
       RDC.auto = _auto;
       GCS.difficulty = _difficulty;
+      GCS.hitMarginLimit = _hitMarginLimit;
       scrConductor.currentPreset.inputOffset = _inputOffset;
       if (_controller != null)
       {
