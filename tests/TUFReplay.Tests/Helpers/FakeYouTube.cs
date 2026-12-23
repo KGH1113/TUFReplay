@@ -28,6 +28,10 @@ internal sealed class FakeYouTube : HttpMessageHandler
   /// <summary>Taken one by one by upload requests, before the normal answer. Null means the normal one.</summary>
   public readonly Queue<Func<HttpRequestMessage, Task<HttpResponseMessage>>> NextUploadAnswers = new();
 
+  /// <summary>The same for thumbnails.</summary>
+  public readonly Queue<Func<HttpRequestMessage, Task<HttpResponseMessage>>> NextThumbnailAnswers = new();
+  public byte[] Thumbnail;
+
   public bool Offline;
   public bool AccessLost;
   public bool HasChannel = true;
@@ -70,6 +74,8 @@ internal sealed class FakeYouTube : HttpMessageHandler
     );
     if (path == "/youtube/v3/channels")
       return Channels();
+    if (path == "/upload/youtube/v3/thumbnails/set")
+      return await SetThumbnailAsync(request);
     return await UploadAsync(request);
   }
 
@@ -136,6 +142,22 @@ internal sealed class FakeYouTube : HttpMessageHandler
           : new JArray(),
       }
     );
+
+  private async Task<HttpResponseMessage> SetThumbnailAsync(HttpRequestMessage request)
+  {
+    lock (_gate)
+      Log.Add("thumbnail");
+    if (NextThumbnailAnswers.TryDequeue(out var answer) && answer != null)
+      return await answer(request);
+    TestFixture.Assert(
+      request.Method == HttpMethod.Post
+        && request.RequestUri.Query == "?uploadType=media&videoId=video-" + _sessions
+        && request.Content.Headers.ContentType.MediaType == "image/jpeg",
+      "The thumbnail was sent wrongly: " + request.RequestUri + ", " + request.Content.Headers.ContentType
+    );
+    Thumbnail = await request.Content.ReadAsByteArrayAsync();
+    return Json(HttpStatusCode.OK, new JObject { ["kind"] = "youtube#thumbnailSetResponse" });
+  }
 
   private async Task<HttpResponseMessage> UploadAsync(HttpRequestMessage request)
   {

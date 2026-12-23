@@ -10,6 +10,7 @@ public static partial class ActivitySchema
   //
   // youtube_channels holds nothing secret: the refresh token is in the system's credential store.
   // session_url lets whoever has it finish that one upload for about a week, and nothing else.
+  // An unfinished upload's picture has its own table, because the upload is written every few seconds.
   private static void EnsureRunVideoTables(SqliteConnection connection)
   {
     using SqliteCommand command = connection.CreateCommand();
@@ -19,7 +20,8 @@ public static partial class ActivitySchema
   path TEXT NOT NULL,
   width INTEGER NOT NULL,
   height INTEGER NOT NULL,
-  rendered_at_utc TEXT NOT NULL
+  rendered_at_utc TEXT NOT NULL,
+  frame_rate INTEGER
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS youtube_channels (
   client_id TEXT PRIMARY KEY,
@@ -48,8 +50,16 @@ CREATE TABLE IF NOT EXISTS youtube_unfinished_uploads (
   modified_at_utc TEXT NOT NULL,
   details_json TEXT NOT NULL,
   session_url TEXT,
-  uploaded_bytes INTEGER NOT NULL DEFAULT 0
-) WITHOUT ROWID;";
+  uploaded_bytes INTEGER NOT NULL DEFAULT 0,
+  video_id TEXT
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS youtube_unfinished_thumbnails (
+  upload_id TEXT PRIMARY KEY,
+  run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+  image BLOB NOT NULL
+);";
     command.ExecuteNonQuery();
+    AddColumnIfMissing(connection, "rendered_videos", "frame_rate", "INTEGER");
+    AddColumnIfMissing(connection, "youtube_unfinished_uploads", "video_id", "TEXT");
   }
 }

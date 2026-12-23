@@ -29,6 +29,9 @@ internal sealed class YouTubeApiException : Exception
 
   private const string DailyLimit = "quotaExceeded";
 
+  // A channel can only change so many thumbnails in a day, although YouTube calls it a rate.
+  private const string ThumbnailLimit = "uploadRateLimitExceeded";
+
   // Google's newer quotas answer "too many requests" for both a minute's and a day's limit. Only the
   // first is worth waiting for, and the unit tells them apart: "1/min/{project}" or "1/d/{project}".
   private static bool IsDailyLimit(JToken error, string message)
@@ -47,7 +50,7 @@ internal sealed class YouTubeApiException : Exception
   {
     get
     {
-      if (Reason == DailyLimit)
+      if (Reason == DailyLimit || Reason == ThumbnailLimit)
         return false;
       switch (StatusCode)
       {
@@ -65,8 +68,7 @@ internal sealed class YouTubeApiException : Exception
   }
 
   /// <summary>
-  /// The error in TUFReplay's words. Reasons: https://developers.google.com/youtube/v3/docs/errors and
-  /// https://developers.google.com/youtube/v3/docs/videos/insert#errors.
+  /// The error in TUFReplay's words. Reasons: https://developers.google.com/youtube/v3/docs/errors.
   /// </summary>
   public YouTubeException Describe() => new YouTubeException(Code(), Message, this);
 
@@ -78,6 +80,7 @@ internal sealed class YouTubeApiException : Exception
       case "dailyLimitExceeded":
         return YouTubeErrors.QuotaExceeded;
       case "uploadLimitExceeded":
+      case ThumbnailLimit:
         return YouTubeErrors.UploadLimitReached;
       case "youtubeSignupRequired":
         return YouTubeErrors.ChannelMissing;
@@ -96,6 +99,10 @@ internal sealed class YouTubeApiException : Exception
       case "invalidFilename":
       case "forbiddenPrivacySetting":
         return YouTubeErrors.DetailsRejected;
+      case "invalidImage":
+      case "mediaBodyRequired":
+      case "uploadTooLarge":
+        return YouTubeErrors.ThumbnailInvalid;
     }
     if (IsTemporary)
       return YouTubeErrors.ConnectionLost;

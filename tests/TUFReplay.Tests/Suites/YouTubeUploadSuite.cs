@@ -34,6 +34,10 @@ internal static class YouTubeUploadSuite
     TestOneUploadAtATime(root);
     TestDeletedRun(root);
     TestUnlinkForgetsVideos(root);
+    TestThumbnailFollowsTheVideo(root);
+    TestVideoArrivesWithoutItsThumbnail(root);
+    TestThumbnailSurvivesARestart(root);
+    TestThumbnailRules();
     TestDetailsRules();
     TestTransferRate();
     TestExistingDatabaseGainsVideoTables(root);
@@ -452,6 +456,228 @@ internal static class YouTubeUploadSuite
     Console.WriteLine("PASS unlinking forgets what came from YouTube and keeps the video file");
   }
 
+  private static void TestThumbnailFollowsTheVideo(string root)
+  {
+    using var setup = new Setup(root, "thumbnail", 3 * Block);
+    // YouTube does not know the video everywhere yet, then has trouble of its own.
+    setup.Server.NextThumbnailAnswers.Enqueue(FakeYouTube.Refuse(404, "videoNotFound"));
+    setup.Server.NextThumbnailAnswers.Enqueue(FakeYouTube.Refuse(503, "backendError"));
+    setup.Server.NextThumbnailAnswers.Enqueue(FakeYouTube.Refuse(401, "authError"));
+    string cancelled = null;
+    setup.Uploads.Changed += upload =>
+    {
+      if (upload.State != YouTubeUploadStates.Finishing)
+        return;
+      Assert(upload.Video?.VideoId == "video-1", "The video's link was not known yet.");
+      Assert(RunRepository.Get("run").YouTubeVideo != null, "The run's link waited for the thumbnail.");
+      cancelled = setup.Uploads.Cancel(upload.Id).State;
+    };
+    YouTubeUploadSnapshot started = setup.Uploads.Start("run", "Cry", setup.Details, setup.Thumbnail);
+    Assert(started.Thumbnail.State == YouTubeThumbnailStates.Waiting, "The thumbnail did not wait for the video.");
+    YouTubeUploadSnapshot done = setup.Finish();
+
+    Assert(
+      done.State == YouTubeUploadStates.Completed && done.Thumbnail.State == YouTubeThumbnailStates.Set,
+      "It ended as " + done.State + " with the thumbnail " + done.Thumbnail.State + ", " + done.Thumbnail.ErrorCode
+    );
+    Assert(setup.Server.Thumbnail.SequenceEqual(setup.Thumbnail.Image), "YouTube got another picture.");
+    Assert(setup.Server.Received.SequenceEqual(setup.Video), "The video did not arrive whole.");
+    Assert(setup.Server.Log.Last() == "thumbnail" && setup.Delays.Count == 2, "It did not try as expected.");
+    Assert(cancelled == YouTubeUploadStates.Finishing, "A video on YouTube could still be cancelled: " + cancelled);
+    Assert(CountThumbnails() == 0, "A thumbnail that arrived was kept.");
+    Assert(
+      setup.Uploads.Thumbnail(done.Id) == setup.Thumbnail && setup.Uploads.Thumbnail("other") == null,
+      "The companion could not show the thumbnail."
+    );
+    Console.WriteLine("PASS a chosen thumbnail follows its video");
+  }
+
+  private static void TestVideoArrivesWithoutItsThumbnail(string root)
+  {
+    void Check(int status, string reason, string code, int delays = 0)
+    {
+      using var setup = new Setup(root, "thumbnail-" + reason, Block);
+      for (int answer = 0; answer <= delays; answer++)
+        setup.Server.NextThumbnailAnswers.Enqueue(FakeYouTube.Refuse(status, reason, "In YouTube's words."));
+      setup.Uploads.Start("run", "Cry", setup.Details, setup.Thumbnail);
+      YouTubeUploadSnapshot done = setup.Finish();
+      Assert(
+        done.State == YouTubeUploadStates.Completed && done.ErrorCode == null && done.Video != null,
+        "A refused thumbnail ended the upload as " + done.State + ", " + done.ErrorCode
+      );
+      Assert(
+        done.Thumbnail.State == YouTubeThumbnailStates.Failed
+          && done.Thumbnail.ErrorCode == code
+          && done.Thumbnail.Message.Contains("In YouTube's words."),
+        reason + " ended as " + done.Thumbnail.State + ", " + done.Thumbnail.ErrorCode
+      );
+      Assert(setup.Delays.Count == delays, reason + " was tried " + setup.Delays.Count + " more times.");
+      Assert(YouTubeRepository.LoadUnfinished() == null, "The upload would come back after a restart.");
+
+      // The person did something about it.
+      YouTubeUploadSnapshot again = setup.Uploads.RetryThumbnail(done.Id);
+      Assert(
+        again.State == YouTubeUploadStates.Completed
+          && again.Thumbnail.State is YouTubeThumbnailStates.Sending or YouTubeThumbnailStates.Set,
+        "The second try did not start."
+      );
+      done = setup.Finish();
+      Assert(done.Thumbnail.State == YouTubeThumbnailStates.Set, "The second try failed: " + done.Thumbnail.ErrorCode);
+      Assert(setup.Server.Sessions == 1, "The video was uploaded again for its thumbnail.");
+      Assert(
+        YouTubeLinkSuite.CodeOf(() => setup.Uploads.RetryThumbnail(done.Id)) == YouTubeErrors.UploadNotFound,
+        "A thumbnail that is there was sent again."
+      );
+    }
+
+    // A channel that is not verified gets this one.
+    Check(403, "forbidden", YouTubeErrors.Forbidden);
+    Check(429, "uploadRateLimitExceeded", YouTubeErrors.UploadLimitReached);
+    Check(400, "invalidImage", YouTubeErrors.ThumbnailInvalid);
+    Check(403, "quotaExceeded", YouTubeErrors.QuotaExceeded);
+    Check(503, "backendError", YouTubeErrors.ConnectionLost, delays: 4);
+    Console.WriteLine("PASS a video arrives without its thumbnail, which can be sent again");
+  }
+
+  private static void TestThumbnailSurvivesARestart(string root)
+  {
+    using (var setup = new Setup(root, "thumbnail-restart", 4 * Block))
+    {
+      setup.Server.NextUploadAnswers.Enqueue(null);
+      setup.Server.NextUploadAnswers.Enqueue(setup.Server.DropAfter(Block, before: () => setup.Uploads.Dispose()));
+      setup.Uploads.Start("run", "Cry", setup.Details, setup.Thumbnail);
+      setup.Uploads.Work.Wait();
+      YouTubeUploads restarted = setup.CreateUploads();
+      restarted.Restore();
+      Assert(restarted.Snapshot().Thumbnail.State == YouTubeThumbnailStates.Waiting, "The thumbnail was forgotten.");
+      restarted.Resume(restarted.Snapshot().Id);
+      restarted.Work.Wait();
+      Assert(restarted.Snapshot().Thumbnail.State == YouTubeThumbnailStates.Set, "The thumbnail was not sent.");
+      Assert(setup.Server.Thumbnail.SequenceEqual(setup.Thumbnail.Image), "The thumbnail changed on the way.");
+    }
+    using (var setup = new Setup(root, "thumbnail-late-restart", 2 * Block))
+    {
+      // The video has arrived, and the game closes before its thumbnail does.
+      setup.Server.NextThumbnailAnswers.Enqueue(_ =>
+      {
+        setup.Uploads.Dispose();
+        throw new HttpRequestException("The connection was closed.");
+      });
+      setup.Uploads.Start("run", "Cry", setup.Details, setup.Thumbnail);
+      setup.Uploads.Work.Wait();
+      YouTubeUploads restarted = setup.CreateUploads();
+      restarted.Restore();
+      YouTubeUploadSnapshot waiting = restarted.Snapshot();
+      Assert(
+        waiting.State == YouTubeUploadStates.Interrupted
+          && waiting.CanResume
+          && waiting.Video?.VideoId == "video-1"
+          && waiting.UploadedBytes == waiting.TotalBytes
+          && waiting.Thumbnail.State == YouTubeThumbnailStates.Waiting,
+        "A thumbnail that was still missing was forgotten: " + waiting.State
+      );
+      int before = setup.Server.Log.Count;
+      restarted.Resume(waiting.Id);
+      restarted.Work.Wait();
+      YouTubeUploadSnapshot done = restarted.Snapshot();
+      Assert(
+        done.State == YouTubeUploadStates.Completed && done.Thumbnail.State == YouTubeThumbnailStates.Set,
+        "The thumbnail did not follow after the restart: " + done.State + ", " + done.Thumbnail.State
+      );
+      Assert(
+        setup.Server.Log.Skip(before).SequenceEqual(new[] { "thumbnail" }),
+        "The video was touched again: " + string.Join(", ", setup.Server.Log.Skip(before))
+      );
+      Assert(CountThumbnails() == 0 && YouTubeRepository.LoadUnfinished() == null, "Something was left behind.");
+    }
+    using (var setup = new Setup(root, "thumbnail-given-up", 2 * Block))
+    {
+      setup.Server.NextThumbnailAnswers.Enqueue(_ =>
+      {
+        setup.Uploads.Dispose();
+        throw new HttpRequestException("The connection was closed.");
+      });
+      setup.Uploads.Start("run", "Cry", setup.Details, setup.Thumbnail);
+      setup.Uploads.Work.Wait();
+      YouTubeUploads restarted = setup.CreateUploads();
+      restarted.Restore();
+      YouTubeUploadSnapshot done = restarted.Cancel(restarted.Snapshot().Id);
+      Assert(
+        done.State == YouTubeUploadStates.Completed && done.Video != null && done.Thumbnail == null && !done.CanResume,
+        "Giving up a waiting thumbnail ended as " + done.State
+      );
+      Assert(CountThumbnails() == 0 && YouTubeRepository.LoadUnfinished() == null, "It would come back.");
+    }
+    using (var setup = new Setup(root, "thumbnail-cancelled", 4 * Block))
+    {
+      setup.Server.NextUploadAnswers.Enqueue(null);
+      setup.Server.NextUploadAnswers.Enqueue(setup.Server.DropAfter(Block, before: () => setup.Uploads.Dispose()));
+      setup.Uploads.Start("run", "Cry", setup.Details, setup.Thumbnail);
+      setup.Uploads.Work.Wait();
+      setup.Uploads.Cancel(setup.Uploads.Snapshot().Id);
+      Assert(CountThumbnails() == 0, "A cancelled upload left its thumbnail behind.");
+      setup.Uploads.Start("run", "Cry", setup.Details);
+      YouTubeUploadSnapshot done = setup.Finish();
+      Assert(done.Thumbnail == null && setup.Server.Thumbnail == null, "Another upload got the old thumbnail.");
+    }
+    Console.WriteLine("PASS a thumbnail survives closing the game");
+  }
+
+  private static void TestThumbnailRules()
+  {
+    byte[] Picture(int size, params byte[] signature)
+    {
+      var picture = new byte[size];
+      new Random(size).NextBytes(picture);
+      signature.CopyTo(picture, 0);
+      return picture;
+    }
+    string Refused(byte[] picture) => YouTubeLinkSuite.CodeOf(() => VideoThumbnail.Read(picture));
+
+    Assert(VideoThumbnail.Read(Picture(64, 0x89, 0x50, 0x4E, 0x47)).ContentType == "image/png", "A PNG was refused.");
+    Assert(Refused(Picture(64, 0x47, 0x49, 0x46)) == YouTubeErrors.ThumbnailInvalid, "A GIF passed.");
+    Assert(Refused(new byte[] { 0xFF }) == YouTubeErrors.ThumbnailInvalid, "One byte passed.");
+    byte[] largest = Picture(VideoThumbnail.MaximumBytes, 0xFF, 0xD8, 0xFF);
+    Assert(VideoThumbnail.Read(largest).Image.SequenceEqual(largest), "It was not kept as it is.");
+
+    // The companion hands it over in pieces.
+    var inbox = new ThumbnailInbox();
+    string Add(string id, byte[] picture, int from, int to) =>
+      YouTubeLinkSuite.CodeOf(() => inbox.Add(id, from, Convert.ToBase64String(picture[from..to])));
+    string Take(string id) => YouTubeLinkSuite.CodeOf(() => inbox.Take(id));
+    byte[] small = Picture(100, 0xFF, 0xD8, 0xFF);
+    Assert(inbox.Take(null) == null && inbox.Take("") == null, "A thumbnail is not required.");
+    Assert(Take("a") == YouTubeErrors.ThumbnailInvalid, "A thumbnail that never came was used.");
+    for (int from = 0; from < largest.Length; from += 1 << 20)
+      Assert(Add("a", largest, from, from + (1 << 20)) == null, "A piece was refused.");
+    Assert(inbox.Take("a").Image.SequenceEqual(largest), "The pieces were put together wrongly.");
+    Assert(Take("a") == YouTubeErrors.ThumbnailInvalid, "A thumbnail was used twice.");
+    Assert(Add("b", small, 0, 40) == null, "A new picture was refused.");
+    Assert(Add("b", small, 50, 100) == YouTubeErrors.ThumbnailInvalid, "A missing piece was not noticed.");
+    Assert(Add("c", small, 40, 100) == YouTubeErrors.ThumbnailInvalid, "Two pictures were put together.");
+    Assert(Add("d", small, 0, 100) == null && Take("b") == YouTubeErrors.ThumbnailInvalid, "An older one stayed.");
+    Assert(inbox.Take("d").Image.SequenceEqual(small), "The newest one was lost.");
+    Assert(
+      YouTubeLinkSuite.CodeOf(() => inbox.Add("e", 0, "not base64!")) == YouTubeErrors.ThumbnailInvalid,
+      "Broken text passed."
+    );
+    Assert(Add("f", largest, 0, largest.Length) == null, "The largest thumbnail was refused.");
+    Assert(
+      YouTubeLinkSuite.CodeOf(() => inbox.Add("f", largest.Length, "AAAA")) == YouTubeErrors.ThumbnailInvalid
+        && Take("f") == YouTubeErrors.ThumbnailInvalid,
+      "Too large a thumbnail passed."
+    );
+    Console.WriteLine("PASS a thumbnail arrives whole or not at all");
+  }
+
+  private static int CountThumbnails()
+  {
+    using SqliteConnection connection = Database.OpenConnection();
+    using SqliteCommand command = connection.CreateCommand();
+    command.CommandText = "SELECT COUNT(*) FROM youtube_unfinished_thumbnails";
+    return Convert.ToInt32(command.ExecuteScalar());
+  }
+
   private static void TestDetailsRules()
   {
     VideoDetails Details(Action<VideoDetails> change)
@@ -499,9 +725,20 @@ internal static class YouTubeUploadSuite
     using var setup = new Setup(root, "upload-old-database", Block);
     using SqliteConnection connection = Database.OpenConnection();
     using SqliteCommand command = connection.CreateCommand();
+    // A database from the first builds with this feature keeps its video.
+    command.CommandText =
+      @"ALTER TABLE rendered_videos DROP COLUMN frame_rate; ALTER TABLE youtube_unfinished_uploads DROP COLUMN video_id;
+DROP TABLE youtube_unfinished_thumbnails;";
+    command.ExecuteNonQuery();
+    TUFReplay.Activity.Migrations.ActivitySchema.Ensure(connection);
+    Assert(
+      RenderedVideoRepository.Get("run") is { FrameRate: null, Width: 1920 }
+        && YouTubeRepository.LoadUnfinished() == null,
+      "A database from an earlier build broke."
+    );
     command.CommandText =
       @"DROP TABLE rendered_videos; DROP TABLE youtube_channels; DROP TABLE youtube_videos;
-DROP TABLE youtube_unfinished_uploads;";
+DROP TABLE youtube_unfinished_uploads; DROP TABLE youtube_unfinished_thumbnails;";
     command.ExecuteNonQuery();
     TUFReplay.Activity.Migrations.ActivitySchema.Ensure(connection);
     TUFReplay.Activity.Migrations.ActivitySchema.Ensure(connection);
@@ -585,8 +822,9 @@ INSERT INTO level_sessions(id,level_id,app_session_id,opened_at_utc) VALUES('vis
       new Random(size).NextBytes(Video);
       Path = System.IO.Path.Combine(root, name + ".mp4");
       File.WriteAllBytes(Path, Video);
-      Assert(RenderedVideoRepository.Save("run", Path, 1920, 1080), "The rendered video was not remembered.");
-      Assert(!RenderedVideoRepository.Save("missing", Path, 1920, 1080), "A video was kept for no run.");
+      Assert(RenderedVideoRepository.Save("run", Path, 1920, 1080, 60), "The rendered video was not remembered.");
+      Assert(RenderedVideoRepository.Get("run").FrameRate == 60, "The video's frame rate was not remembered.");
+      Assert(!RenderedVideoRepository.Save("missing", Path, 1920, 1080, 60), "A video was kept for no run.");
       Uploads = CreateUploads();
       Uploads.Changed += upload =>
       {
@@ -601,25 +839,23 @@ INSERT INTO level_sessions(id,level_id,app_session_id,opened_at_utc) VALUES('vis
     }
 
     public VideoDetails Details { get; } = NewDetails();
+    public VideoThumbnail Thumbnail { get; } = VideoThumbnail.Read(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4 });
     public FakeYouTube Server => Account.Server;
     public YouTubeLink Link => Account.Link;
 
     public YouTubeUploads CreateUploads() =>
       new(
         Link,
-        new ResumableUpload(
-          Account.Api,
-          Link.GetAccessTokenAsync,
-          Pause,
-          (delay, _) =>
-          {
-            Delays.Add(delay);
-            return Task.CompletedTask;
-          },
-          2 * Block
-        ),
+        new ResumableUpload(Account.Api, Link.GetAccessTokenAsync, Pause, Delay, 2 * Block),
+        new ThumbnailUpload(Account.Api, Link.GetAccessTokenAsync, Pause, Delay),
         _progressEvery
       );
+
+    private Task Delay(TimeSpan delay, CancellationToken cancellation)
+    {
+      Delays.Add(delay);
+      return Task.CompletedTask;
+    }
 
     public YouTubeUploadSnapshot Finish()
     {

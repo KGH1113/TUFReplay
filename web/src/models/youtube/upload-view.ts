@@ -113,6 +113,7 @@ export interface UploadProblem {
     | "description"
     | "tags"
     | "details"
+    | "thumbnail"
     | "video"
     | "videoChanged"
     | "channel"
@@ -135,6 +136,7 @@ const problems: Record<string, UploadProblem> = {
   youtube_description_invalid: { text: "description", field: "description", action: "edit" },
   youtube_tags_invalid: { text: "tags", field: "tags", action: "edit" },
   youtube_details_rejected: { text: "details", action: "edit" },
+  youtube_thumbnail_invalid: { text: "thumbnail", action: "edit" },
   youtube_upload_rejected: { text: "video", action: "retry" },
   youtube_video_changed: { text: "videoChanged", action: "retry" },
   youtube_forbidden: { text: "channel", action: "retry" },

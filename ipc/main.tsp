@@ -156,7 +156,10 @@ namespace ReplayApi {
 
   model RenderedVideo {
     runId: string; fileName: string; directory: string; sizeBytes: safeint;
-    width: int32; height: int32; renderedAtUtc: string;
+    width: int32; height: int32;
+    /** Null for a video from before TUFReplay kept it. */
+    frameRate: int32 | null;
+    renderedAtUtc: string;
   }
   // YouTube upload. Google's tokens stay in the mod: the companion only sees whose channel it is.
   model YouTubeChannel { id: string; title: string; handle: string | null; avatarUrl: string | null; }
@@ -182,17 +185,27 @@ namespace ReplayApi {
     title: string; description: string; tags: string[]; categoryId: string;
     privacy: "public" | "unlisted" | "private"; madeForKids: boolean;
   }
+  /** The picture a person chose for the video. The video does not depend on it. */
+  model YouTubeThumbnailState {
+    /** "waiting" for the video, "sending", on YouTube ("set"), or "failed". */
+    state: "waiting" | "sending" | "set" | "failed";
+    errorCode: string | null; message: string | null;
+  }
   model YouTubeUploadState {
     uploadId: string; runId: string;
     /** What the companion calls the run's level, for showing the upload away from its run. */
     levelName: string;
     details: YouTubeVideoDetails;
+    /** Null when YouTube picks a picture itself. */
+    thumbnail: YouTubeThumbnailState | null;
     /**
      * "paused": waits while ADOFAI judges input. "waiting": the connection is down and is tried
-     * again. "interrupted": stopped before the end, such as by closing the game.
+     * again. "finishing": the video is on YouTube and its thumbnail follows. "interrupted": stopped
+     * before the end, such as by closing the game.
      */
-    state: "preparing" | "uploading" | "paused" | "waiting" | "interrupted" | "completed" | "failed" | "cancelled";
+    state: "preparing" | "uploading" | "paused" | "waiting" | "finishing" | "interrupted" | "completed" | "failed" | "cancelled";
     uploadedBytes: safeint; totalBytes: safeint; bytesPerSecond: float64 | null;
+    /** Known as soon as YouTube has the whole video. */
     video: YouTubeVideo | null;
     errorCode: string | null; message: string | null;
     /** resumeYouTubeUpload can continue it with the same video and details. */
@@ -263,10 +276,21 @@ namespace ReplayApi {
   op startYouTubeLink(): YouTubeLinkState;
   op cancelYouTubeLink(): YouTubeLinkState;
   op unlinkYouTube(): YouTubeLinkState;
-  op startYouTubeUpload(runId: string, levelName: string, details: YouTubeVideoDetails): YouTubeUploadState;
+  /**
+   * Hands over a thumbnail, a JPEG or PNG, before the upload that uses it. It comes in order and in
+   * small Base64 pieces: the IPC runtime cannot take a large message without risking the game.
+   */
+  op sendYouTubeThumbnail(thumbnailId: string, offset: int32, data: string): void;
+  op startYouTubeUpload(
+    runId: string, levelName: string, details: YouTubeVideoDetails, thumbnailId?: string | null
+  ): YouTubeUploadState;
   op readYouTubeUpload(): YouTubeUploadState | null;
   op resumeYouTubeUpload(uploadId: string): YouTubeUploadState;
   op cancelYouTubeUpload(uploadId: string): YouTubeUploadState;
+  /** The picture of the last upload, or null when it has none. */
+  op readYouTubeThumbnail(uploadId: string): ipc.File | null;
+  /** Sends only the picture again, for a video that is on YouTube without it. */
+  op retryYouTubeThumbnail(uploadId: string): YouTubeUploadState;
 
   @ipc.app
   interface Companion {

@@ -341,6 +341,15 @@ internal static class IpcDtoMapper
         TotalBytes = value.TotalBytes,
         BytesPerSecond = value.BytesPerSecond,
         Video = Map(value.Video),
+        Thumbnail =
+          value.Thumbnail == null
+            ? null
+            : new Api.YouTubeThumbnailState
+            {
+              State = value.Thumbnail.State,
+              ErrorCode = value.Thumbnail.ErrorCode,
+              Message = value.Thumbnail.Message,
+            },
         ErrorCode = value.ErrorCode,
         Message = value.Message,
         CanResume = value.CanResume,

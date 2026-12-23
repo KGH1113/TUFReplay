@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Net.Http;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using TUFReplay.YouTube.Api;
@@ -16,6 +15,7 @@ internal static class YouTubeUploadStates
   public const string Uploading = "uploading";
   public const string Paused = "paused";
   public const string Waiting = "waiting";
+  public const string Finishing = "finishing";
   public const string Interrupted = "interrupted";
   public const string Completed = "completed";
   public const string Failed = "failed";
@@ -155,12 +155,12 @@ internal sealed class ResumableUpload
       {
         throw new YouTubeException(YouTubeErrors.UploadFailed, exception.Message, exception);
       }
-      catch (Exception exception) when (MayPass(exception, cancellation))
+      catch (Exception exception) when (UploadRetry.MayPass(exception, cancellation))
       {
         if (++failures > MaximumFailures)
           throw new YouTubeException(YouTubeErrors.ConnectionLost, exception.Message, exception);
         observer.OnState(YouTubeUploadStates.Waiting);
-        await _delay(Backoff(failures), cancellation).ConfigureAwait(false);
+        await _delay(UploadRetry.Backoff(failures), cancellation).ConfigureAwait(false);
       }
     }
   }
@@ -205,23 +205,4 @@ internal sealed class ResumableUpload
   // The bytes YouTube kept for this upload expire after about a week. Without them it starts again.
   private static bool SessionIsGone(YouTubeApiException exception, Uri session) =>
     session != null && (exception.StatusCode == 404 || exception.StatusCode == 410);
-
-  // Lost connections surface in different exceptions on .NET and on Unity's Mono.
-  private static bool MayPass(Exception exception, CancellationToken cancellation) =>
-    !cancellation.IsCancellationRequested
-    && (
-      exception is HttpRequestException
-      || exception is IOException
-      || exception is SocketException
-      || exception is System.Net.WebException
-      || exception is ObjectDisposedException
-      || exception is OperationCanceledException
-      || exception is YouTubeApiException
-    );
-
-  /// <summary>1, 2, 4 … 60 seconds, each with up to a second more so that not everyone returns at once.</summary>
-  private static TimeSpan Backoff(int failures) =>
-    TimeSpan.FromSeconds(Math.Min(60, Math.Pow(2, Math.Min(failures - 1, 6))) + Jitter.NextDouble());
-
-  private static readonly Random Jitter = new Random();
 }

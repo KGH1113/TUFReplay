@@ -30,8 +30,24 @@ public sealed partial class TUFReplayIpcFeature
     RegisterYouTube(ReplayApiMethods.UnlinkYouTube, (_, youTube) => Map(youTube.Unlink()));
     RegisterYouTube(ReplayApiMethods.ReadYouTubeUpload, (_, youTube) => Map(youTube.Uploads.Snapshot()));
     RegisterYouTube(
+      ReplayApiMethods.SendYouTubeThumbnail,
+      (r, youTube) =>
+      {
+        youTube.Thumbnails.Add(Required(r.ThumbnailId, YouTubeErrors.ThumbnailInvalid), r.Offset, r.Data);
+        return IpcUnit.Value;
+      }
+    );
+    RegisterYouTube(
       ReplayApiMethods.StartYouTubeUpload,
-      (r, youTube) => Map(youTube.Uploads.Start(Required(r.RunId), r.LevelName, FromApi(r.Details)))
+      (r, youTube) =>
+        Map(
+          youTube.Uploads.Start(
+            Required(r.RunId),
+            r.LevelName,
+            FromApi(r.Details),
+            youTube.Thumbnails.Take(r.ThumbnailId.IsSpecified ? r.ThumbnailId.Value : null)
+          )
+        )
     );
     RegisterYouTube(
       ReplayApiMethods.ResumeYouTubeUpload,
@@ -40,6 +56,14 @@ public sealed partial class TUFReplayIpcFeature
     RegisterYouTube(
       ReplayApiMethods.CancelYouTubeUpload,
       (r, youTube) => Map(youTube.Uploads.Cancel(Required(r.UploadId, YouTubeErrors.UploadNotFound)))
+    );
+    RegisterYouTube(
+      ReplayApiMethods.ReadYouTubeThumbnail,
+      (r, youTube) => ThumbnailFile(youTube.Uploads.Thumbnail(Required(r.UploadId, YouTubeErrors.UploadNotFound)))
+    );
+    RegisterYouTube(
+      ReplayApiMethods.RetryYouTubeThumbnail,
+      (r, youTube) => Map(youTube.Uploads.RetryThumbnail(Required(r.UploadId, YouTubeErrors.UploadNotFound)))
     );
   }
 
@@ -76,9 +100,20 @@ public sealed partial class TUFReplayIpcFeature
         SizeBytes = file.Size,
         Width = video.Width,
         Height = video.Height,
+        FrameRate = video.FrameRate,
         RenderedAtUtc = video.RenderedAtUtc,
       };
   }
+
+  private static IpcFile ThumbnailFile(VideoThumbnail thumbnail) =>
+    thumbnail == null
+      ? null
+      : IpcFile.FromStream(
+        new MemoryStream(thumbnail.Image, writable: false),
+        thumbnail.Image.Length,
+        "thumbnail" + (thumbnail.ContentType == "image/png" ? ".png" : ".jpg"),
+        thumbnail.ContentType
+      );
 
   private static IpcFile ReadRenderedVideoFile(string runId)
   {

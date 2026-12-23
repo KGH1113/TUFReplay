@@ -2,7 +2,7 @@
 import { defineContract } from "adofai-ipc";
 export const ReplayApiContract = defineContract({
     "id": "tuf-replay",
-    "hash": "2f381e73089f2af078e7b272f24b6f8e6e4feff7baefb6c00ef426d550454c7d",
+    "hash": "a58f03bca9fd41937c985b30be0c55e35a219af7c107b53982cbab2ed66463de",
     "models": {
         "ActivityChanged": {
             "object": {
@@ -325,6 +325,9 @@ export const ReplayApiContract = defineContract({
             "object": {
                 "directory": "string",
                 "fileName": "string",
+                "frameRate": {
+                    "nullable": "int32"
+                },
                 "height": "int32",
                 "renderedAtUtc": "string",
                 "runId": "string",
@@ -763,6 +766,24 @@ export const ReplayApiContract = defineContract({
                 }
             }
         },
+        "YouTubeThumbnailState": {
+            "object": {
+                "errorCode": {
+                    "nullable": "string"
+                },
+                "message": {
+                    "nullable": "string"
+                },
+                "state": {
+                    "enum": [
+                        "failed",
+                        "sending",
+                        "set",
+                        "waiting"
+                    ]
+                }
+            }
+        },
         "YouTubeUploadState": {
             "object": {
                 "bytesPerSecond": {
@@ -785,12 +806,18 @@ export const ReplayApiContract = defineContract({
                         "cancelled",
                         "completed",
                         "failed",
+                        "finishing",
                         "interrupted",
                         "paused",
                         "preparing",
                         "uploading",
                         "waiting"
                     ]
+                },
+                "thumbnail": {
+                    "nullable": {
+                        "model": "YouTubeThumbnailState"
+                    }
                 },
                 "totalBytes": "safeint",
                 "uploadedBytes": "safeint",
@@ -1346,6 +1373,17 @@ export const ReplayApiContract = defineContract({
                 "model": "YouTubeLinkState"
             }
         },
+        "readYouTubeThumbnail": {
+            "wireName": "rpc.mod.readyoutubethumbnail",
+            "input": {
+                "object": {
+                    "uploadId": "string"
+                }
+            },
+            "output": {
+                "nullable": "file"
+            }
+        },
         "readYouTubeUpload": {
             "wireName": "rpc.mod.readyoutubeupload",
             "input": {
@@ -1495,6 +1533,17 @@ export const ReplayApiContract = defineContract({
                 "model": "RetainResult"
             }
         },
+        "retryYouTubeThumbnail": {
+            "wireName": "rpc.mod.retryyoutubethumbnail",
+            "input": {
+                "object": {
+                    "uploadId": "string"
+                }
+            },
+            "output": {
+                "model": "YouTubeUploadState"
+            }
+        },
         "revealRenderedVideo": {
             "wireName": "rpc.mod.revealrenderedvideo",
             "input": {
@@ -1512,6 +1561,17 @@ export const ReplayApiContract = defineContract({
                 }
             },
             "output": "boolean"
+        },
+        "sendYouTubeThumbnail": {
+            "wireName": "rpc.mod.sendyoutubethumbnail",
+            "input": {
+                "object": {
+                    "data": "string",
+                    "offset": "int32",
+                    "thumbnailId": "string"
+                }
+            },
+            "output": "void"
         },
         "startCalibration": {
             "wireName": "rpc.mod.startcalibration",
@@ -1585,7 +1645,12 @@ export const ReplayApiContract = defineContract({
                         "model": "YouTubeVideoDetails"
                     },
                     "levelName": "string",
-                    "runId": "string"
+                    "runId": "string",
+                    "thumbnailId": {
+                        "optional": {
+                            "nullable": "string"
+                        }
+                    }
                 }
             },
             "output": {

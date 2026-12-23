@@ -541,7 +541,8 @@ public static class RenderJobCoordinator
       return;
     try
     {
-      if (RenderedVideoRepository.Save(job.RunId, job.OutputFile, job.Options.Width, job.Options.Height))
+      RenderRequest video = job.Options;
+      if (RenderedVideoRepository.Save(job.RunId, job.OutputFile, video.Width, video.Height, video.VideoFps))
         ActivityChanges.Notify(job.RunId);
     }
     catch (Exception exception)

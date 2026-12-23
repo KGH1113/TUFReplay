@@ -22,10 +22,23 @@ internal sealed class YouTubeUploadSnapshot
   public long UploadedBytes;
   public long TotalBytes;
   public double? BytesPerSecond;
+
+  /// <summary>Known as soon as YouTube has the whole video.</summary>
   public YouTubeVideoRecord Video;
+
+  /// <summary>Null when YouTube picks the picture itself.</summary>
+  public YouTubeThumbnailSnapshot Thumbnail;
   public string ErrorCode;
   public string Message;
   public bool CanResume;
+}
+
+/// <summary>What became of the chosen picture. The upload itself succeeds without it.</summary>
+internal sealed class YouTubeThumbnailSnapshot
+{
+  public string State;
+  public string ErrorCode;
+  public string Message;
 }
 
 /// <summary>
@@ -45,6 +58,7 @@ internal sealed class YouTubeUploads : IDisposable
   private readonly object _telling = new object();
   private readonly YouTubeLink _link;
   private readonly ResumableUpload _upload;
+  private readonly ThumbnailUpload _thumbnail;
   private readonly TimeSpan _progressEvery;
   private Job _job;
 
@@ -54,10 +68,16 @@ internal sealed class YouTubeUploads : IDisposable
   /// <summary>The upload that is running, or the last one.</summary>
   internal Task Work { get; private set; } = Task.CompletedTask;
 
-  public YouTubeUploads(YouTubeLink link, ResumableUpload upload, TimeSpan? progressEvery = null)
+  public YouTubeUploads(
+    YouTubeLink link,
+    ResumableUpload upload,
+    ThumbnailUpload thumbnail,
+    TimeSpan? progressEvery = null
+  )
   {
     _link = link;
     _upload = upload;
+    _thumbnail = thumbnail;
     _progressEvery = progressEvery ?? ProgressEvery;
   }
 
@@ -68,7 +88,12 @@ internal sealed class YouTubeUploads : IDisposable
     if (unfinished?.Details == null)
       return;
     lock (_gate)
-      _job = new Job(unfinished) { State = YouTubeUploadStates.Interrupted, CanResume = true };
+      _job = new Job(unfinished)
+      {
+        State = YouTubeUploadStates.Interrupted,
+        CanResume = true,
+        Video = unfinished.VideoId == null ? null : YouTubeRepository.LoadVideo(unfinished.RunId),
+      };
   }
 
   public YouTubeUploadSnapshot Snapshot()
@@ -77,7 +102,12 @@ internal sealed class YouTubeUploads : IDisposable
       return _job == null ? null : Snapshot(_job);
   }
 
-  public YouTubeUploadSnapshot Start(string runId, string levelName, VideoDetails details)
+  public YouTubeUploadSnapshot Start(
+    string runId,
+    string levelName,
+    VideoDetails details,
+    VideoThumbnail thumbnail = null
+  )
   {
     VideoDetailsRules.Check(details);
     RequireLink();
@@ -85,19 +115,18 @@ internal sealed class YouTubeUploads : IDisposable
     VideoFile file = rendered == null ? null : VideoFile.Read(rendered.Path);
     if (file == null)
       throw new YouTubeException(YouTubeErrors.VideoMissing, "Make this run's video first.");
-    return Run(
-      new Job(
-        new UnfinishedUpload
-        {
-          Id = Guid.NewGuid().ToString("N"),
-          RunId = runId,
-          LevelName = levelName ?? "",
-          ChannelId = _link.ChannelId,
-          File = file,
-          Details = details,
-        }
-      )
-    );
+    var upload = new UnfinishedUpload
+    {
+      Id = Guid.NewGuid().ToString("N"),
+      RunId = runId,
+      LevelName = levelName ?? "",
+      ChannelId = _link.ChannelId,
+      File = file,
+      Details = details,
+      Thumbnail = thumbnail,
+    };
+    YouTubeRepository.SaveThumbnail(upload);
+    return Run(new Job(upload));
   }
 
   /// <summary>Continues an upload that stopped, from the last byte that arrived.</summary>
@@ -105,21 +134,23 @@ internal sealed class YouTubeUploads : IDisposable
   {
     RequireLink();
     UnfinishedUpload unfinished;
+    YouTubeVideoRecord video;
     lock (_gate)
     {
       if (_job == null || _job.Upload.Id != uploadId || !_job.CanResume)
         throw new YouTubeException(YouTubeErrors.UploadNotFound, "This upload can no longer be continued.");
       unfinished = _job.Upload;
+      video = _job.Video;
     }
     string channelId = _link.ChannelId;
-    if (unfinished.ChannelId != channelId)
+    if (unfinished.VideoId == null && unfinished.ChannelId != channelId)
     {
       // What arrived belongs to the channel that was linked then.
       unfinished.ChannelId = channelId;
       unfinished.SessionUrl = null;
       unfinished.UploadedBytes = 0;
     }
-    return Run(new Job(unfinished));
+    return Run(new Job(unfinished) { Video = video });
   }
 
   /// <summary>Stops the upload for good. YouTube drops what arrived by itself.</summary>
@@ -131,15 +162,45 @@ internal sealed class YouTubeUploads : IDisposable
       job = _job;
       if (job == null || job.Upload.Id != uploadId)
         throw new YouTubeException(YouTubeErrors.UploadNotFound, "This upload is no longer available.");
-      if (job.State == YouTubeUploadStates.Completed)
+      // With the video on YouTube, all that can still be given up is a picture that waits.
+      if (job.Video != null && job.State != YouTubeUploadStates.Interrupted)
         return Snapshot(job);
-      job.State = YouTubeUploadStates.Cancelled;
+      job.State = job.Video == null ? YouTubeUploadStates.Cancelled : YouTubeUploadStates.Completed;
       job.CanResume = false;
       job.ErrorCode = job.Message = null;
+      job.DropThumbnail();
       job.Rate.Reset();
       YouTubeRepository.DeleteUnfinished(job.Upload.Id);
     }
     job.Stop.Cancel();
+    return Notify(job);
+  }
+
+  /// <summary>The last upload's picture, or null when it has none.</summary>
+  public VideoThumbnail Thumbnail(string uploadId)
+  {
+    lock (_gate)
+      return _job != null && _job.Upload.Id == uploadId ? _job.Upload.Thumbnail : null;
+  }
+
+  /// <summary>Sends the picture again for a video that is on YouTube without it.</summary>
+  public YouTubeUploadSnapshot RetryThumbnail(string uploadId)
+  {
+    RequireLink();
+    Job job;
+    lock (_gate)
+    {
+      job = _job;
+      if (
+        job == null
+        || job.Upload.Id != uploadId
+        || job.IsRunning
+        || job.ThumbnailState != YouTubeThumbnailStates.Failed
+      )
+        throw new YouTubeException(YouTubeErrors.UploadNotFound, "This video does not wait for a thumbnail.");
+      job.SetThumbnail(YouTubeThumbnailStates.Sending);
+      Work = Task.Run(() => SendThumbnailAsync(job));
+    }
     return Notify(job);
   }
 
@@ -155,12 +216,16 @@ internal sealed class YouTubeUploads : IDisposable
   /// <summary>Stops and forgets any upload, because the channel is being unlinked.</summary>
   public void Forget()
   {
-    YouTubeUploadSnapshot last = Snapshot();
+    Job last;
+    lock (_gate)
+      last = _job;
     if (last == null)
       return;
-    Cancel(last.Id);
+    Cancel(last.Upload.Id);
+    // Also a picture that is on its way.
+    last.Stop.Cancel();
     lock (_gate)
-      if (_job?.Upload.Id == last.Id)
+      if (_job == last)
         _job = null;
   }
 
@@ -203,11 +268,30 @@ internal sealed class YouTubeUploads : IDisposable
     UnfinishedUpload upload = job.Upload;
     try
     {
-      Uri session = upload.SessionUrl == null ? null : new Uri(upload.SessionUrl);
-      UploadedVideo video = await _upload
-        .RunAsync(upload.File, upload.Details, session, new Observer(this, job), job.Stop.Token)
-        .ConfigureAwait(false);
-      Complete(job, video);
+      if (job.Video == null)
+      {
+        Uri session = upload.SessionUrl == null ? null : new Uri(upload.SessionUrl);
+        UploadedVideo video = await _upload
+          .RunAsync(upload.File, upload.Details, session, new Observer(this, job), job.Stop.Token)
+          .ConfigureAwait(false);
+        KeepVideo(job, video);
+      }
+      if (upload.Thumbnail != null)
+      {
+        lock (_gate)
+        {
+          // The game closes, which leaves the picture to the next start.
+          if (!job.IsRunning)
+            return;
+          job.State = YouTubeUploadStates.Finishing;
+          job.SetThumbnail(YouTubeThumbnailStates.Sending);
+        }
+        Notify(job);
+        await SendThumbnailAsync(job).ConfigureAwait(false);
+        if (job.Stop.IsCancellationRequested)
+          return;
+      }
+      Complete(job);
     }
     catch (Exception exception)
     {
@@ -237,8 +321,10 @@ internal sealed class YouTubeUploads : IDisposable
       UploadedVideo video = await _upload
         .FindFinishedAsync(job.Upload.File, new Uri(session), limit.Token)
         .ConfigureAwait(false);
-      if (video != null)
-        Complete(job, video);
+      if (video == null)
+        return;
+      KeepVideo(job, video);
+      Complete(job);
     }
     catch (Exception exception)
     {
@@ -246,7 +332,8 @@ internal sealed class YouTubeUploads : IDisposable
     }
   }
 
-  private void Complete(Job job, UploadedVideo video)
+  // The run knows its video from here on, whatever becomes of the picture.
+  private void KeepVideo(Job job, UploadedVideo video)
   {
     var record = new YouTubeVideoRecord
     {
@@ -259,20 +346,58 @@ internal sealed class YouTubeUploads : IDisposable
     };
     lock (_gate)
     {
-      job.State = YouTubeUploadStates.Completed;
-      job.SentBytes = job.Upload.File.Size;
       job.Video = record;
-      job.CanResume = false;
+      job.SentBytes = job.Upload.UploadedBytes = job.Upload.File.Size;
       job.Rate.Reset();
+      job.Upload.VideoId = video.Id;
       SaveQuietly(() =>
       {
         YouTubeRepository.SaveVideo(record);
-        YouTubeRepository.DeleteUnfinished(job.Upload.Id);
+        if (job.Upload.Thumbnail != null)
+          YouTubeRepository.SaveUnfinished(job.Upload);
       });
     }
     Main.Instance?.Log("[YouTube] Upload finished. run=" + record.RunId + ", video=" + record.VideoId);
+  }
+
+  private void Complete(Job job)
+  {
+    lock (_gate)
+    {
+      job.State = YouTubeUploadStates.Completed;
+      job.CanResume = false;
+      SaveQuietly(() => YouTubeRepository.DeleteUnfinished(job.Upload.Id));
+    }
     Notify(job);
-    ActivityChanges.Notify(record.RunId);
+    ActivityChanges.Notify(job.Upload.RunId);
+  }
+
+  // Never throws. Without its picture the video is on YouTube all the same.
+  private async Task SendThumbnailAsync(Job job)
+  {
+    try
+    {
+      await _thumbnail
+        .RunAsync(job.Video.VideoId, job.Upload.Thumbnail, new Observer(this, job).OnState, job.Stop.Token)
+        .ConfigureAwait(false);
+      lock (_gate)
+        job.SetThumbnail(YouTubeThumbnailStates.Set);
+      Main.Instance?.Log("[YouTube] Thumbnail set. video=" + job.Video.VideoId);
+    }
+    catch (Exception exception)
+    {
+      if (job.Stop.IsCancellationRequested)
+        return;
+      string code = (exception as YouTubeException)?.Code ?? YouTubeErrors.UploadFailed;
+      if (!(exception is YouTubeException))
+        Main.Instance?.LogException("YouTube/Thumbnail", exception);
+      if (code == YouTubeErrors.LinkExpired)
+        _link.MarkExpired();
+      lock (_gate)
+        job.SetThumbnail(YouTubeThumbnailStates.Failed, code, exception.Message);
+      Main.Instance?.Log("[YouTube] No thumbnail. code=" + code + ", detail=" + exception.Message);
+    }
+    Notify(job);
   }
 
   private void Fail(Job job, Exception exception)
@@ -356,6 +481,15 @@ internal sealed class YouTubeUploads : IDisposable
       TotalBytes = job.Upload.File.Size,
       BytesPerSecond = job.State == YouTubeUploadStates.Uploading ? job.Rate.BytesPerSecond : null,
       Video = job.Video,
+      Thumbnail =
+        job.ThumbnailState == null
+          ? null
+          : new YouTubeThumbnailSnapshot
+          {
+            State = job.ThumbnailState,
+            ErrorCode = job.ThumbnailErrorCode,
+            Message = job.ThumbnailMessage,
+          },
       ErrorCode = job.ErrorCode,
       Message = job.Message,
       CanResume = job.CanResume,
@@ -368,11 +502,14 @@ internal sealed class YouTubeUploads : IDisposable
     lock (_gate)
     {
       job = _job;
-      if (job == null || !job.IsRunning)
+      if (job == null)
         return;
-      job.State = YouTubeUploadStates.Interrupted;
-      job.CanResume = true;
-      SaveQuietly(() => YouTubeRepository.SaveUnfinished(job.Upload));
+      if (job.IsRunning)
+      {
+        job.State = YouTubeUploadStates.Interrupted;
+        job.CanResume = true;
+        SaveQuietly(() => YouTubeRepository.SaveUnfinished(job.Upload));
+      }
     }
     job.Stop.Cancel();
   }
@@ -385,6 +522,9 @@ internal sealed class YouTubeUploads : IDisposable
     public string State;
     public long SentBytes;
     public YouTubeVideoRecord Video;
+    public string ThumbnailState;
+    public string ThumbnailErrorCode;
+    public string ThumbnailMessage;
     public string ErrorCode;
     public string Message;
     public bool CanResume;
@@ -395,13 +535,28 @@ internal sealed class YouTubeUploads : IDisposable
     {
       Upload = upload;
       SentBytes = upload.UploadedBytes;
+      SetThumbnail(upload.Thumbnail == null ? null : YouTubeThumbnailStates.Waiting);
+    }
+
+    public void SetThumbnail(string state, string errorCode = null, string message = null)
+    {
+      ThumbnailState = state;
+      ThumbnailErrorCode = errorCode;
+      ThumbnailMessage = message;
+    }
+
+    public void DropThumbnail()
+    {
+      Upload.Thumbnail = null;
+      SetThumbnail(null);
     }
 
     public bool IsRunning =>
       State == YouTubeUploadStates.Preparing
       || State == YouTubeUploadStates.Uploading
       || State == YouTubeUploadStates.Paused
-      || State == YouTubeUploadStates.Waiting;
+      || State == YouTubeUploadStates.Waiting
+      || State == YouTubeUploadStates.Finishing;
   }
 
   private sealed class Observer : IUploadObserver

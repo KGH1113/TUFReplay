@@ -15,6 +15,9 @@ internal sealed class RenderedVideoRecord
   public string Path;
   public int Width;
   public int Height;
+
+  /// <summary>Null for a video from before it was kept.</summary>
+  public int? FrameRate;
   public string RenderedAtUtc;
 }
 
@@ -22,17 +25,18 @@ internal sealed class RenderedVideoRecord
 internal static class RenderedVideoRepository
 {
   /// <summary>False when the run was deleted while its video was made.</summary>
-  public static bool Save(string runId, string path, int width, int height)
+  public static bool Save(string runId, string path, int width, int height, int frameRate)
   {
     using SqliteConnection connection = DatabaseStore.OpenConnection();
     using SqliteCommand command = connection.CreateCommand();
     command.CommandText =
-      @"INSERT OR REPLACE INTO rendered_videos(run_id,path,width,height,rendered_at_utc)
-SELECT id,@path,@width,@height,@at FROM runs WHERE id=@run";
+      @"INSERT OR REPLACE INTO rendered_videos(run_id,path,width,height,frame_rate,rendered_at_utc)
+SELECT id,@path,@width,@height,@rate,@at FROM runs WHERE id=@run";
     command.Parameters.AddWithValue("@run", runId);
     command.Parameters.AddWithValue("@path", path);
     command.Parameters.AddWithValue("@width", width);
     command.Parameters.AddWithValue("@height", height);
+    command.Parameters.AddWithValue("@rate", frameRate);
     command.Parameters.AddWithValue("@at", DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
     return DatabaseStore.ExecuteNonQueryWithLockRetry(command) != 0;
   }
@@ -42,7 +46,8 @@ SELECT id,@path,@width,@height,@at FROM runs WHERE id=@run";
   {
     using SqliteConnection connection = DatabaseStore.OpenConnection();
     using SqliteCommand command = connection.CreateCommand();
-    command.CommandText = "SELECT run_id,path,width,height,rendered_at_utc FROM rendered_videos WHERE run_id=@run";
+    command.CommandText =
+      "SELECT run_id,path,width,height,frame_rate,rendered_at_utc FROM rendered_videos WHERE run_id=@run";
     command.Parameters.AddWithValue("@run", runId);
     using SqliteDataReader reader = command.ExecuteReader();
     return reader.Read()
@@ -52,7 +57,8 @@ SELECT id,@path,@width,@height,@at FROM runs WHERE id=@run";
         Path = reader.GetString(1),
         Width = reader.GetInt32(2),
         Height = reader.GetInt32(3),
-        RenderedAtUtc = reader.GetString(4),
+        FrameRate = reader.IsDBNull(4) ? (int?)null : reader.GetInt32(4),
+        RenderedAtUtc = reader.GetString(5),
       }
       : null;
   }

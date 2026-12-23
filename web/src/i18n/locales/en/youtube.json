@@ -151,6 +151,10 @@
       "title": "These details can't be used",
       "about": "YouTube didn't accept them. Change the title, description or tags, then upload again."
     },
+    "thumbnail": {
+      "title": "This thumbnail can't be used",
+      "about": "Choose another picture, then upload again."
+    },
     "video": {
       "title": "This video wasn't accepted",
       "about": "Try again. If YouTube refuses it again, make the video again."

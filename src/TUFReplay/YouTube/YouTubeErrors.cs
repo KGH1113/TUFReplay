@@ -34,6 +34,7 @@ internal static class YouTubeErrors
   public const string DescriptionInvalid = "youtube_description_invalid";
   public const string TagsInvalid = "youtube_tags_invalid";
   public const string DetailsRejected = "youtube_details_rejected";
+  public const string ThumbnailInvalid = "youtube_thumbnail_invalid";
   public const string VideoMissing = "youtube_video_missing";
   public const string VideoChanged = "youtube_video_changed";
 }

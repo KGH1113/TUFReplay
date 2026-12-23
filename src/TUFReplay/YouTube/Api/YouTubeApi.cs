@@ -65,6 +65,9 @@ internal interface IYouTubeApi
   Task<UploadProgress> ReadUploadAsync(string accessToken, Uri session, long size, CancellationToken cancellation);
 
   Task<UploadProgress> SendAsync(string accessToken, Uri session, UploadRange range, CancellationToken cancellation);
+
+  /// <summary>Gives a video on the channel its picture.</summary>
+  Task SetThumbnailAsync(string accessToken, string videoId, VideoThumbnail thumbnail, CancellationToken cancellation);
 }
 
 // https://developers.google.com/youtube/v3/guides/using_resumable_upload_protocol
@@ -73,6 +76,8 @@ internal sealed class YouTubeApi : IYouTubeApi
   private const string ChannelUrl = "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true";
   private const string UploadUrl =
     "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status";
+  private const string ThumbnailUrl =
+    "https://www.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId=";
   private const int ResumeIncomplete = 308;
   private const int PieceBytes = 128 * 1024;
   private static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(60);
@@ -192,6 +197,29 @@ internal sealed class YouTubeApi : IYouTubeApi
     {
       throw local;
     }
+  }
+
+  public async Task SetThumbnailAsync(
+    string accessToken,
+    string videoId,
+    VideoThumbnail thumbnail,
+    CancellationToken cancellation
+  )
+  {
+    using CancellationTokenSource timeout = Limit(cancellation);
+    using HttpRequestMessage request = Request(
+      HttpMethod.Post,
+      new Uri(ThumbnailUrl + Uri.EscapeDataString(videoId)),
+      accessToken
+    );
+    request.Content = new ByteArrayContent(thumbnail.Image);
+    request.Content.Headers.ContentType = new MediaTypeHeaderValue(thumbnail.ContentType);
+    using HttpResponseMessage response = await _http.Value.SendAsync(request, timeout.Token).ConfigureAwait(false);
+    if (!response.IsSuccessStatusCode)
+      throw YouTubeApiException.From(
+        (int)response.StatusCode,
+        await HttpJson.ReadObjectAsync(response, timeout.Token).ConfigureAwait(false)
+      );
   }
 
   // HttpClient can wrap what the request body threw.

@@ -48,7 +48,13 @@ internal sealed class UnfinishedUpload
   public VideoFile File;
   public VideoDetails Details;
 
+  /// <summary>Null when YouTube picks the picture itself.</summary>
+  public VideoThumbnail Thumbnail;
+
   /// <summary>Where YouTube keeps what has arrived, or null before it opened one. Lasts about a week.</summary>
   public string SessionUrl;
   public long UploadedBytes;
+
+  /// <summary>Known once the video is on YouTube and only its picture is missing.</summary>
+  public string VideoId;
 }

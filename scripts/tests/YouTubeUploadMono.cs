@@ -93,8 +93,13 @@ internal static class YouTubeUploadMono
       Require(run.Server.Sessions == 1, "the upload started over: " + run.Server.Sessions);
       Require(run.States.Contains("waiting"), "a lost connection was not noticed");
       Require(run.Server.Asked >= 2, "YouTube was not asked where to continue");
+
+      byte[] picture = Enumerable.Range(0, 300000).Select(index => (byte)index).ToArray();
+      new byte[] { 0xFF, 0xD8, 0xFF }.CopyTo(picture, 0);
+      await run.SetThumbnail(video.Id, VideoThumbnail.Read(picture));
+      Require(run.Server.Thumbnail.ToArray().SequenceEqual(picture), "the thumbnail did not arrive as it was");
     }
-    Console.WriteLine("PASS 308 answers and lost connections continue the upload");
+    Console.WriteLine("PASS 308 answers and lost connections continue the upload, and its thumbnail follows");
   }
 
   private static async Task UploadStandsBackWhilePlaying(string folder)
@@ -185,6 +190,13 @@ internal static class YouTubeUploadMono
         cancellation
       );
 
+    public Task SetThumbnail(string videoId, VideoThumbnail thumbnail) =>
+      new ThumbnailUpload(
+        new YouTubeApi(new Lazy<HttpClient>(() => _http)),
+        (renew, token) => Task.FromResult("access"),
+        this
+      ).RunAsync(videoId, thumbnail, OnState, CancellationToken.None);
+
     public void OnState(string state) => States.Add(state);
 
     public void OnSession(Uri session) { }
@@ -228,6 +240,7 @@ internal static class YouTubeUploadMono
     private long _size;
     public readonly Dictionary<int, int> CutAfter = new Dictionary<int, int>();
     public readonly MemoryStream Received = new MemoryStream();
+    public readonly MemoryStream Thumbnail = new MemoryStream();
     public int StopReadingAfter = int.MaxValue;
     public int Sessions;
     public int Asked;
@@ -280,6 +293,12 @@ internal static class YouTubeUploadMono
       long length = long.Parse(Header(head, "Content-Length") ?? "0");
       if (Header(head, "Expect") != null)
         throw new Exception("the request waited for a 100-continue");
+      if (head.StartsWith("POST /upload/youtube/v3/thumbnails/set?uploadType=media&videoId=mono-video "))
+      {
+        ReadBody(stream, length, Thumbnail, int.MaxValue);
+        Write(stream, "200 OK", "", "{}");
+        return true;
+      }
       if (head.StartsWith("POST "))
       {
         ReadBody(stream, length, null, int.MaxValue);

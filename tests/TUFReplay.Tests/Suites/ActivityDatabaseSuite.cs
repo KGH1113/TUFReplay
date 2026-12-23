@@ -226,7 +226,7 @@ internal static class ActivityDatabaseSuite
       Assert(
         string.Join(",", ReadUserTables(connection))
           == "app_sessions,level_sessions,levels,rendered_videos,replay_artifacts,run_events,run_state_shapes,"
-            + "run_states,runs,youtube_channels,youtube_unfinished_uploads,youtube_videos",
+            + "run_states,runs,youtube_channels,youtube_unfinished_thumbnails,youtube_unfinished_uploads,youtube_videos",
         "Fresh activity database contains an unexpected table."
       );
       InsertParents(connection);

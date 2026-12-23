@@ -69,7 +69,8 @@ VALUES(@client,@channel,@title,@handle,@avatar,0,@at)";
     command.CommandText =
       @"DELETE FROM youtube_channels WHERE client_id=@client;
 DELETE FROM youtube_videos;
-DELETE FROM youtube_unfinished_uploads;";
+DELETE FROM youtube_unfinished_uploads;
+DELETE FROM youtube_unfinished_thumbnails;";
     command.Parameters.AddWithValue("@client", clientId);
     command.ExecuteNonQuery();
     transaction.Commit();
@@ -92,21 +93,33 @@ SELECT id,@video,@title,@privacy,@channel,@at FROM runs WHERE id=@run";
     return DatabaseStore.ExecuteNonQueryWithLockRetry(command) != 0;
   }
 
+  /// <summary>The run's video on YouTube, or null when it has none.</summary>
+  public static YouTubeVideoRecord LoadVideo(string runId)
+  {
+    using SqliteConnection connection = DatabaseStore.OpenConnection();
+    using SqliteCommand command = connection.CreateCommand();
+    command.CommandText = SelectVideos + " WHERE run_id=@run";
+    command.Parameters.AddWithValue("@run", runId);
+    using SqliteDataReader reader = command.ExecuteReader();
+    return reader.Read() ? ReadVideo(reader) : null;
+  }
+
   public static void PopulateMetadata(IList<RunRecord> runs) =>
-    RunRecordLookup.Fill(
-      runs,
-      "SELECT run_id,video_id,title,privacy,channel_title,uploaded_at_utc FROM youtube_videos",
-      (row, run) =>
-        run.YouTubeVideo = new YouTubeVideoRecord
-        {
-          RunId = run.Id,
-          VideoId = row.GetString(1),
-          Title = row.GetString(2),
-          Privacy = row.GetString(3),
-          ChannelTitle = DbValue.NullableString(row, 4),
-          UploadedAtUtc = row.GetString(5),
-        }
-    );
+    RunRecordLookup.Fill(runs, SelectVideos, (row, run) => run.YouTubeVideo = ReadVideo(row));
+
+  private const string SelectVideos =
+    "SELECT run_id,video_id,title,privacy,channel_title,uploaded_at_utc FROM youtube_videos";
+
+  private static YouTubeVideoRecord ReadVideo(SqliteDataReader row) =>
+    new YouTubeVideoRecord
+    {
+      RunId = row.GetString(0),
+      VideoId = row.GetString(1),
+      Title = row.GetString(2),
+      Privacy = row.GetString(3),
+      ChannelTitle = DbValue.NullableString(row, 4),
+      UploadedAtUtc = row.GetString(5),
+    };
 
   /// <summary>Remembers the upload that is running. There is only ever one, so it replaces any other.</summary>
   public static void SaveUnfinished(UnfinishedUpload upload)
@@ -117,9 +130,10 @@ SELECT id,@video,@title,@privacy,@channel,@at FROM runs WHERE id=@run";
     command.Transaction = transaction;
     command.CommandText =
       @"DELETE FROM youtube_unfinished_uploads;
+DELETE FROM youtube_unfinished_thumbnails WHERE upload_id<>@upload;
 INSERT INTO youtube_unfinished_uploads(
-  run_id,upload_id,level_name,channel_id,path,size_bytes,modified_at_utc,details_json,session_url,uploaded_bytes
-) SELECT id,@upload,@level,@channel,@path,@size,@modified,@details,@session,@uploaded FROM runs WHERE id=@run;";
+  run_id,upload_id,level_name,channel_id,path,size_bytes,modified_at_utc,details_json,session_url,uploaded_bytes,video_id
+) SELECT id,@upload,@level,@channel,@path,@size,@modified,@details,@session,@uploaded,@video FROM runs WHERE id=@run;";
     command.Parameters.AddWithValue("@run", upload.RunId);
     command.Parameters.AddWithValue("@upload", upload.Id);
     command.Parameters.AddWithValue("@level", upload.LevelName);
@@ -130,8 +144,25 @@ INSERT INTO youtube_unfinished_uploads(
     command.Parameters.AddWithValue("@details", JsonConvert.SerializeObject(upload.Details));
     command.Parameters.AddWithValue("@session", DbValue.From(upload.SessionUrl));
     command.Parameters.AddWithValue("@uploaded", upload.UploadedBytes);
+    command.Parameters.AddWithValue("@video", DbValue.From(upload.VideoId));
     command.ExecuteNonQuery();
     transaction.Commit();
+  }
+
+  /// <summary>Keeps the upload's picture, if it has one. Called once, since it does not change on the way.</summary>
+  public static void SaveThumbnail(UnfinishedUpload upload)
+  {
+    if (upload.Thumbnail == null)
+      return;
+    using SqliteConnection connection = DatabaseStore.OpenConnection();
+    using SqliteCommand command = connection.CreateCommand();
+    command.CommandText =
+      @"INSERT OR REPLACE INTO youtube_unfinished_thumbnails(upload_id,run_id,image)
+SELECT @upload,id,@image FROM runs WHERE id=@run";
+    command.Parameters.AddWithValue("@upload", upload.Id);
+    command.Parameters.AddWithValue("@run", upload.RunId);
+    command.Parameters.AddWithValue("@image", upload.Thumbnail.Image);
+    DatabaseStore.ExecuteNonQueryWithLockRetry(command);
   }
 
   public static UnfinishedUpload LoadUnfinished()
@@ -139,8 +170,9 @@ INSERT INTO youtube_unfinished_uploads(
     using SqliteConnection connection = DatabaseStore.OpenConnection();
     using SqliteCommand command = connection.CreateCommand();
     command.CommandText =
-      @"SELECT upload_id,run_id,level_name,channel_id,path,size_bytes,modified_at_utc,details_json,session_url,uploaded_bytes
-FROM youtube_unfinished_uploads LIMIT 1";
+      @"SELECT upload_id,u.run_id,level_name,channel_id,path,size_bytes,modified_at_utc,details_json,session_url,
+  uploaded_bytes,video_id,image
+FROM youtube_unfinished_uploads u LEFT JOIN youtube_unfinished_thumbnails USING(upload_id) LIMIT 1";
     using SqliteDataReader reader = command.ExecuteReader();
     return reader.Read()
       ? new UnfinishedUpload
@@ -158,6 +190,8 @@ FROM youtube_unfinished_uploads LIMIT 1";
         Details = JsonConvert.DeserializeObject<VideoDetails>(reader.GetString(7)),
         SessionUrl = DbValue.NullableString(reader, 8),
         UploadedBytes = reader.GetInt64(9),
+        VideoId = DbValue.NullableString(reader, 10),
+        Thumbnail = reader.IsDBNull(11) ? null : VideoThumbnail.Read(reader.GetFieldValue<byte[]>(11)),
       }
       : null;
   }
@@ -166,7 +200,9 @@ FROM youtube_unfinished_uploads LIMIT 1";
   {
     using SqliteConnection connection = DatabaseStore.OpenConnection();
     using SqliteCommand command = connection.CreateCommand();
-    command.CommandText = "DELETE FROM youtube_unfinished_uploads WHERE upload_id=@upload";
+    command.CommandText =
+      @"DELETE FROM youtube_unfinished_uploads WHERE upload_id=@upload;
+DELETE FROM youtube_unfinished_thumbnails WHERE upload_id=@upload;";
     command.Parameters.AddWithValue("@upload", uploadId);
     DatabaseStore.ExecuteNonQueryWithLockRetry(command);
   }

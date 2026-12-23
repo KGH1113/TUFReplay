@@ -43,7 +43,7 @@ export interface MicrophoneDevices { defaultDeviceBluetooth: boolean; devices: A
 
 export interface MicrophoneTiming { microphoneOffsetMs: number }
 
-export interface RenderedVideo { directory: string; fileName: string; height: number; renderedAtUtc: string; runId: string; sizeBytes: number; width: number }
+export interface RenderedVideo { directory: string; fileName: string; frameRate: number | null; height: number; renderedAtUtc: string; runId: string; sizeBytes: number; width: number }
 
 export interface RenderErrorDetails { field: string | null; file: string | null; line: number | null }
 
@@ -77,7 +77,9 @@ export interface YouTubeChannel { avatarUrl: string | null; handle: string | nul
 
 export interface YouTubeLinkState { available: boolean; channel: YouTubeChannel | null; errorCode: string | null; message: string | null; status: "expired" | "linked" | "linking" | "unlinked" | "unlinking" }
 
-export interface YouTubeUploadState { bytesPerSecond: number | null; canResume: boolean; details: YouTubeVideoDetails; errorCode: string | null; levelName: string; message: string | null; runId: string; state: "cancelled" | "completed" | "failed" | "interrupted" | "paused" | "preparing" | "uploading" | "waiting"; totalBytes: number; uploadedBytes: number; uploadId: string; video: YouTubeVideo | null }
+export interface YouTubeThumbnailState { errorCode: string | null; message: string | null; state: "failed" | "sending" | "set" | "waiting" }
+
+export interface YouTubeUploadState { bytesPerSecond: number | null; canResume: boolean; details: YouTubeVideoDetails; errorCode: string | null; levelName: string; message: string | null; runId: string; state: "cancelled" | "completed" | "failed" | "finishing" | "interrupted" | "paused" | "preparing" | "uploading" | "waiting"; thumbnail: YouTubeThumbnailState | null; totalBytes: number; uploadedBytes: number; uploadId: string; video: YouTubeVideo | null }
 
 export interface YouTubeVideo { channelTitle: string | null; privacy: "private" | "public" | "unlisted"; title: string; uploadedAtUtc: string; url: string; videoId: string }
 
@@ -128,6 +130,7 @@ export interface ReplayApiMod {
   "readRunJudgmentTimelines"(request: { runIds: Array<string> }): Promise<Array<RunJudgmentTimeline>>;
   "readWebcamPreview"(request: { deviceId: string | null }): Promise<WebcamPreview | null>;
   "readYouTubeLink"(): Promise<YouTubeLinkState>;
+  "readYouTubeThumbnail"(request: { uploadId: string }): Promise<ReceivedFile | null>;
   "readYouTubeUpload"(): Promise<YouTubeUploadState | null>;
   "refreshMicrophoneDevices"(): Promise<MicrophoneDevices>;
   "refreshWebcamState"(request: { refreshDevices?: boolean }): Promise<WebcamState>;
@@ -142,14 +145,16 @@ export interface ReplayApiMod {
   "resumeYouTubeUpload"(request: { uploadId: string }): Promise<YouTubeUploadState>;
   "retainCameraRecording"(request: { runId: string }): Promise<RetainResult>;
   "retainMicrophoneRecording"(request: { runId: string }): Promise<RetainResult>;
+  "retryYouTubeThumbnail"(request: { uploadId: string }): Promise<YouTubeUploadState>;
   "revealRenderedVideo"(request: { runId: string }): Promise<boolean>;
   "revealRenderFile"(request: { jobId: string }): Promise<boolean>;
+  "sendYouTubeThumbnail"(request: { data: string; offset: number; thumbnailId: string }): Promise<void>;
   "startCalibration"(): Promise<CalibrationState>;
   "startCalibrationPreview"(request: { operationId: string }): Promise<CalibrationState>;
   "startRender"(request: { levelPath?: string | null; options: RenderRequest; runId: string }): Promise<RenderJobState>;
   "startReplay"(request: { levelPath?: string | null; runId: string }): Promise<ReplayState>;
   "startYouTubeLink"(): Promise<YouTubeLinkState>;
-  "startYouTubeUpload"(request: { details: YouTubeVideoDetails; levelName: string; runId: string }): Promise<YouTubeUploadState>;
+  "startYouTubeUpload"(request: { details: YouTubeVideoDetails; levelName: string; runId: string; thumbnailId?: string | null }): Promise<YouTubeUploadState>;
   "stopCalibrationPreview"(request: { operationId: string }): Promise<CalibrationState>;
   "unlinkYouTube"(): Promise<YouTubeLinkState>;
 }
@@ -171,7 +176,7 @@ export interface ReplayApiAppHandlers {
 
 export const ReplayApiContract: IpcContract<ReplayApiMod, ReplayApiAppHandlers> = defineContract<ReplayApiMod, ReplayApiAppHandlers>({
   "id": "tuf-replay",
-  "hash": "2f381e73089f2af078e7b272f24b6f8e6e4feff7baefb6c00ef426d550454c7d",
+  "hash": "a58f03bca9fd41937c985b30be0c55e35a219af7c107b53982cbab2ed66463de",
   "models": {
     "ActivityChanged": {
       "object": {
@@ -494,6 +499,9 @@ export const ReplayApiContract: IpcContract<ReplayApiMod, ReplayApiAppHandlers> 
       "object": {
         "directory": "string",
         "fileName": "string",
+        "frameRate": {
+          "nullable": "int32"
+        },
         "height": "int32",
         "renderedAtUtc": "string",
         "runId": "string",
@@ -932,6 +940,24 @@ export const ReplayApiContract: IpcContract<ReplayApiMod, ReplayApiAppHandlers> 
         }
       }
     },
+    "YouTubeThumbnailState": {
+      "object": {
+        "errorCode": {
+          "nullable": "string"
+        },
+        "message": {
+          "nullable": "string"
+        },
+        "state": {
+          "enum": [
+            "failed",
+            "sending",
+            "set",
+            "waiting"
+          ]
+        }
+      }
+    },
     "YouTubeUploadState": {
       "object": {
         "bytesPerSecond": {
@@ -954,12 +980,18 @@ export const ReplayApiContract: IpcContract<ReplayApiMod, ReplayApiAppHandlers> 
             "cancelled",
             "completed",
             "failed",
+            "finishing",
             "interrupted",
             "paused",
             "preparing",
             "uploading",
             "waiting"
           ]
+        },
+        "thumbnail": {
+          "nullable": {
+            "model": "YouTubeThumbnailState"
+          }
         },
         "totalBytes": "safeint",
         "uploadedBytes": "safeint",
@@ -1515,6 +1547,17 @@ export const ReplayApiContract: IpcContract<ReplayApiMod, ReplayApiAppHandlers> 
         "model": "YouTubeLinkState"
       }
     },
+    "readYouTubeThumbnail": {
+      "wireName": "rpc.mod.readyoutubethumbnail",
+      "input": {
+        "object": {
+          "uploadId": "string"
+        }
+      },
+      "output": {
+        "nullable": "file"
+      }
+    },
     "readYouTubeUpload": {
       "wireName": "rpc.mod.readyoutubeupload",
       "input": {
@@ -1664,6 +1707,17 @@ export const ReplayApiContract: IpcContract<ReplayApiMod, ReplayApiAppHandlers> 
         "model": "RetainResult"
       }
     },
+    "retryYouTubeThumbnail": {
+      "wireName": "rpc.mod.retryyoutubethumbnail",
+      "input": {
+        "object": {
+          "uploadId": "string"
+        }
+      },
+      "output": {
+        "model": "YouTubeUploadState"
+      }
+    },
     "revealRenderedVideo": {
       "wireName": "rpc.mod.revealrenderedvideo",
       "input": {
@@ -1681,6 +1735,17 @@ export const ReplayApiContract: IpcContract<ReplayApiMod, ReplayApiAppHandlers> 
         }
       },
       "output": "boolean"
+    },
+    "sendYouTubeThumbnail": {
+      "wireName": "rpc.mod.sendyoutubethumbnail",
+      "input": {
+        "object": {
+          "data": "string",
+          "offset": "int32",
+          "thumbnailId": "string"
+        }
+      },
+      "output": "void"
     },
     "startCalibration": {
       "wireName": "rpc.mod.startcalibration",
@@ -1754,7 +1819,12 @@ export const ReplayApiContract: IpcContract<ReplayApiMod, ReplayApiAppHandlers> 
             "model": "YouTubeVideoDetails"
           },
           "levelName": "string",
-          "runId": "string"
+          "runId": "string",
+          "thumbnailId": {
+            "optional": {
+              "nullable": "string"
+            }
+          }
         }
       },
       "output": {

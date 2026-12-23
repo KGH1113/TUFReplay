@@ -167,6 +167,7 @@ export interface MicrophoneTiming {
 export interface RenderedVideo {
     directory: string;
     fileName: string;
+    frameRate: number | null;
     height: number;
     renderedAtUtc: string;
     runId: string;
@@ -353,6 +354,11 @@ export interface YouTubeLinkState {
     message: string | null;
     status: "expired" | "linked" | "linking" | "unlinked" | "unlinking";
 }
+export interface YouTubeThumbnailState {
+    errorCode: string | null;
+    message: string | null;
+    state: "failed" | "sending" | "set" | "waiting";
+}
 export interface YouTubeUploadState {
     bytesPerSecond: number | null;
     canResume: boolean;
@@ -361,7 +367,8 @@ export interface YouTubeUploadState {
     levelName: string;
     message: string | null;
     runId: string;
-    state: "cancelled" | "completed" | "failed" | "interrupted" | "paused" | "preparing" | "uploading" | "waiting";
+    state: "cancelled" | "completed" | "failed" | "finishing" | "interrupted" | "paused" | "preparing" | "uploading" | "waiting";
+    thumbnail: YouTubeThumbnailState | null;
     totalBytes: number;
     uploadedBytes: number;
     uploadId: string;
@@ -494,6 +501,9 @@ export interface ReplayApiMod {
         deviceId: string | null;
     }): Promise<WebcamPreview | null>;
     "readYouTubeLink"(): Promise<YouTubeLinkState>;
+    "readYouTubeThumbnail"(request: {
+        uploadId: string;
+    }): Promise<ReceivedFile | null>;
     "readYouTubeUpload"(): Promise<YouTubeUploadState | null>;
     "refreshMicrophoneDevices"(): Promise<MicrophoneDevices>;
     "refreshWebcamState"(request: {
@@ -525,12 +535,20 @@ export interface ReplayApiMod {
     "retainMicrophoneRecording"(request: {
         runId: string;
     }): Promise<RetainResult>;
+    "retryYouTubeThumbnail"(request: {
+        uploadId: string;
+    }): Promise<YouTubeUploadState>;
     "revealRenderedVideo"(request: {
         runId: string;
     }): Promise<boolean>;
     "revealRenderFile"(request: {
         jobId: string;
     }): Promise<boolean>;
+    "sendYouTubeThumbnail"(request: {
+        data: string;
+        offset: number;
+        thumbnailId: string;
+    }): Promise<void>;
     "startCalibration"(): Promise<CalibrationState>;
     "startCalibrationPreview"(request: {
         operationId: string;
@@ -549,6 +567,7 @@ export interface ReplayApiMod {
         details: YouTubeVideoDetails;
         levelName: string;
         runId: string;
+        thumbnailId?: string | null;
     }): Promise<YouTubeUploadState>;
     "stopCalibrationPreview"(request: {
         operationId: string;

@@ -21,6 +21,7 @@ public sealed class YouTubeFeature
 
   internal YouTubeLink Link { get; private set; }
   internal YouTubeUploads Uploads { get; private set; }
+  internal ThumbnailInbox Thumbnails { get; } = new ThumbnailInbox();
 
   public void Enable()
   {
@@ -30,7 +31,12 @@ public sealed class YouTubeFeature
     var access = new YouTubeAccess(CredentialStore.Create("YouTube:" + YouTubeOAuthClient.ClientId), oauth);
     string clientId = YouTubeOAuthClient.IsComplete ? YouTubeOAuthClient.ClientId : null;
     Link = new YouTubeLink(clientId, oauth, youTube, access, OpenBrowser);
-    Uploads = new YouTubeUploads(Link, new ResumableUpload(youTube, Link.GetAccessTokenAsync, new GameplayPause()));
+    var pause = new GameplayPause();
+    Uploads = new YouTubeUploads(
+      Link,
+      new ResumableUpload(youTube, Link.GetAccessTokenAsync, pause),
+      new ThumbnailUpload(youTube, Link.GetAccessTokenAsync, pause)
+    );
     try
     {
       Link.Restore();
