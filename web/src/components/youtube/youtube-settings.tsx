@@ -40,7 +40,7 @@ export function YouTubeSettings({
 }: {
   connectionStatus: ConnectionStatus;
   youTube: YouTubeControl;
-  /** An upload that failed and was not looked at yet. */
+  /** An upload that failed, or arrived without its thumbnail, and was not looked at yet. */
   newFailure: YouTubeUpload | null;
   onShowUpload: (opener: HTMLElement | null) => void;
 }) {
@@ -54,7 +54,10 @@ export function YouTubeSettings({
   const unfinished =
     upload && (uploadRunning(upload) || upload.state === "interrupted") ? upload : null;
   const percent = unfinished ? uploadPercent(unfinished) : null;
-  const moving = unfinished?.state === "preparing" || unfinished?.state === "uploading";
+  const moving =
+    unfinished?.state === "preparing" ||
+    unfinished?.state === "uploading" ||
+    unfinished?.state === "finishing";
   const summary = online ? settingSummary(youTube, newFailure, t) : null;
   const linkedBefore = link?.status !== "unlinked" && Boolean(link);
   // Over a narrow page the sidebar is a drawer, and this row leaves no room beside itself.
@@ -356,6 +359,8 @@ function uploadSummary(upload: YouTubeUpload, t: TFunction<"youtube">) {
   const percent = uploadPercent(upload);
   if (upload.state === "paused") return t("settings.paused");
   if (upload.state === "waiting") return t("settings.offline");
+  if (upload.state === "finishing") return t("settings.finishing");
+  if (upload.state === "completed") return t("settings.thumbnailFailed");
   if (upload.state === "interrupted") return t("settings.stopped", { percent });
   if (upload.state === "failed") return t("settings.failed");
   return t("settings.uploading", { percent });

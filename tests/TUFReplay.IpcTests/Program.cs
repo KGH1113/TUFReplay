@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using AdofaiIpc;
 using AdofaiIpc.Contracts;
@@ -6,6 +7,7 @@ using AdofaiIpc.Core;
 using AdofaiIpc.Server;
 using TUFReplay.Activity.Ipc;
 using TUFReplay.Shared.Ipc.Generated;
+using TUFReplay.YouTube.Uploads;
 
 // Headless consumer-contract fixture. Game behavior remains covered by the mod suites/manual game checks.
 internal static class Program
@@ -33,6 +35,8 @@ internal static class Program
       "ExportMicrophoneRecording",
       "ExportCameraRecording",
       "ReadLegacyReplayStatus",
+      "SendYouTubeThumbnail",
+      "StartYouTubeUpload",
     };
     // Every generated operation is registered so contract readiness catches additions.
     foreach (var field in typeof(ReplayApiMethods).GetFields(BindingFlags.Public | BindingFlags.Static))
@@ -134,6 +138,35 @@ internal static class Program
             "recording.mp4",
             "video/mp4"
           )
+        )
+    );
+    var thumbnails = new ThumbnailInbox();
+    _mod.Handle(
+      ReplayApiMethods.SendYouTubeThumbnail,
+      (request, _) =>
+      {
+        thumbnails.Add(request.ThumbnailId, request.Offset, request.Data);
+        return Task.FromResult(IpcUnit.Value);
+      }
+    );
+    // Tells what arrived.
+    _mod.Handle(
+      ReplayApiMethods.StartYouTubeUpload,
+      (request, _) =>
+        Task.FromResult(
+          new YouTubeUploadState
+          {
+            UploadId = "upload",
+            RunId = request.RunId,
+            LevelName = request.LevelName,
+            Details = request.Details,
+            Thumbnail = new YouTubeThumbnailState
+            {
+              State = "waiting",
+              Message = Convert.ToHexString(SHA256.HashData(thumbnails.Take(request.ThumbnailId.Value).Image)),
+            },
+            State = "preparing",
+          }
         )
     );
     _mod.AppConnected += app => _ = Snapshot(app);

@@ -9,7 +9,11 @@ import {
   uploadProblem,
   uploadSteps,
 } from "@/models/youtube/upload-view";
-import type { YouTubeUpload, YouTubeVideo } from "@/models/youtube/youtube-model";
+import {
+  uploadPercent,
+  type YouTubeUpload,
+  type YouTubeVideo,
+} from "@/models/youtube/youtube-model";
 
 beforeAll(initializeI18n);
 
@@ -33,6 +37,7 @@ const upload: YouTubeUpload = {
     privacy: "unlisted",
     madeForKids: false,
   },
+  thumbnail: null,
   state: "uploading",
   uploadedBytes: 40,
   totalBytes: 100,
@@ -72,6 +77,17 @@ describe("the upload window", () => {
     });
     const hidden = { ...finished, video: { ...video, privacy: "private" as const } };
     expect(describeUpload({ ...window, upload: hidden })).toMatchObject({ privacyChanged: true });
+  });
+
+  test("stays with the upload until its thumbnail has followed the video", () => {
+    const finishing = { ...upload, state: "finishing" as const, video };
+    expect(kind({ upload: finishing })).toBe("progress");
+    expect(detailsLocked(describeUpload({ ...window, upload: finishing }))).toBe(true);
+    expect(uploadPercent(finishing)).toBe(100);
+    expect(describeRunUpload(finishing, video)).toBe("running");
+    // Without its thumbnail the video is on YouTube all the same.
+    const thumbnail = { state: "failed" as const, errorCode: "youtube_forbidden", message: null };
+    expect(kind({ upload: { ...finishing, state: "completed", thumbnail } })).toBe("done");
   });
 
   test("leaves an older upload of the same run alone", () => {

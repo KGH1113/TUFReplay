@@ -19,6 +19,7 @@ import {
   mapMicrophoneDevicesState,
   mapMicrophoneTimingSettings,
 } from "@/models/microphone/microphone-model";
+import type { TransferredFile } from "@/ports/received-file";
 import {
   activityChartDtoSchema,
   activityRunDtoSchema,
@@ -166,7 +167,7 @@ export function createMockApi(): AppApi {
         source.emit("activity.changed", { revision: ++activityRevision, runId });
       },
       hasVideo: fixture.hasRenderedVideo,
-      openVideo: () => render.readRenderVideo("mock-render"),
+      openVideo: () => addressedVideo() ?? render.readRenderVideo("mock-render"),
     }),
     microphone: {
       async getDevices() {
@@ -254,4 +255,25 @@ function mockRecordingDownload(blob: Blob, name: string) {
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     },
   };
+}
+
+/**
+ * `?mock=1&mockVideo=<address>` shows a real video from a local server instead of the two-second
+ * sample, streamed like the game does it.
+ */
+function addressedVideo() {
+  const url =
+    typeof window === "undefined"
+      ? null
+      : new URLSearchParams(window.location.search).get("mockVideo");
+  if (!url) return null;
+  return Promise.resolve<TransferredFile>({
+    name: "TUFReplay-mock.mp4",
+    type: "video/mp4",
+    size: 1,
+    stream: () => {
+      throw new Error("The mock video is only streamed by its address.");
+    },
+    open: async () => ({ url, close: async () => {} }),
+  });
 }

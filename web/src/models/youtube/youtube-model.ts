@@ -5,6 +5,7 @@ import type {
   videoPrivacySchema,
   youTubeChannelSchema,
   youTubeLinkSchema,
+  youTubeThumbnailSchema,
   youTubeUploadSchema,
   youTubeVideoSchema,
 } from "@/schemas/youtube/youtube-schema";
@@ -14,6 +15,7 @@ export type VideoDetails = z.infer<typeof videoDetailsSchema>;
 export type YouTubeChannel = z.infer<typeof youTubeChannelSchema>;
 export type YouTubeLink = z.infer<typeof youTubeLinkSchema>;
 export type YouTubeVideo = z.infer<typeof youTubeVideoSchema>;
+export type YouTubeThumbnail = z.infer<typeof youTubeThumbnailSchema>;
 export type YouTubeUpload = z.infer<typeof youTubeUploadSchema>;
 export type RenderedVideo = z.infer<typeof renderedVideoSchema>;
 
@@ -23,7 +25,8 @@ export function uploadRunning(upload: Pick<YouTubeUpload, "state"> | null | unde
     upload?.state === "preparing" ||
     upload?.state === "uploading" ||
     upload?.state === "paused" ||
-    upload?.state === "waiting"
+    upload?.state === "waiting" ||
+    upload?.state === "finishing"
   );
 }
 
@@ -31,7 +34,7 @@ export function uploadRunning(upload: Pick<YouTubeUpload, "state"> | null | unde
 export function uploadPercent(
   upload: Pick<YouTubeUpload, "uploadedBytes" | "totalBytes" | "state">,
 ): number {
-  if (upload.state === "completed") return 100;
+  if (upload.state === "completed" || upload.state === "finishing") return 100;
   if (upload.totalBytes <= 0) return 0;
   return Math.min(100, Math.floor((upload.uploadedBytes / upload.totalBytes) * 100));
 }

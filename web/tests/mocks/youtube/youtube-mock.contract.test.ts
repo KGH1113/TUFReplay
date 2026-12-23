@@ -39,8 +39,8 @@ describe("YouTube mock", () => {
     const { api, links, uploads, uploaded, until } = mock("unlinked");
     expect((await api.startLink()).status).toBe("linking");
     await until(() => links.at(-1)?.status === "linked");
-    await api.startUpload("run-1", "Cry", details);
-    await expect(api.startUpload("run-2", "Cry", details)).rejects.toMatchObject({
+    await api.startUpload("run-1", "Cry", details, null);
+    await expect(api.startUpload("run-2", "Cry", details, null)).rejects.toMatchObject({
       code: "youtube_upload_busy",
     });
     await until(() => uploads.at(-1)?.state === "completed");
@@ -57,7 +57,7 @@ describe("YouTube mock", () => {
       ["interrupted", "interrupted", null],
     ] as const) {
       const { api, uploads, until } = mock(scenario);
-      await api.startUpload("run-1", "Cry", details);
+      await api.startUpload("run-1", "Cry", details, null);
       await until(() => uploads.at(-1)?.state === state);
       expect(uploads.at(-1)?.errorCode).toBe(code);
       if (!uploads.at(-1)?.canResume) continue;
@@ -65,9 +65,29 @@ describe("YouTube mock", () => {
       await until(() => uploads.at(-1)?.state === "completed");
     }
     const { api, uploads, until } = mock("private");
-    await api.startUpload("run-1", "Cry", details);
+    await api.startUpload("run-1", "Cry", details, null);
     await until(() => uploads.at(-1)?.state === "completed");
     expect(uploads.at(-1)?.video?.privacy).toBe("private");
+  });
+
+  test("adds a thumbnail after the video, or on the second try", async () => {
+    const picture = new Blob(["picture"]);
+    for (const scenario of [null, "unverified"] as const) {
+      const { api, uploads, until } = mock(scenario);
+      const { uploadId } = await api.startUpload("run-1", "Cry", details, picture);
+      expect(await api.readThumbnail(uploadId)).toBe(picture);
+      await until(() => uploads.at(-1)?.state === "completed");
+      const finishing = uploads.find((upload) => upload.state === "finishing");
+      expect(finishing?.video).not.toBeNull();
+      expect(finishing?.thumbnail?.state).toBe("sending");
+      if (scenario === null) {
+        expect(uploads.at(-1)?.thumbnail?.state).toBe("set");
+        continue;
+      }
+      expect(uploads.at(-1)?.thumbnail?.errorCode).toBe("youtube_forbidden");
+      expect((await api.retryThumbnail(uploadId)).state).toBe("completed");
+      await until(() => uploads.at(-1)?.thumbnail?.state === "set");
+    }
   });
 
   test("continues by itself after a run or a lost connection", async () => {
@@ -76,7 +96,7 @@ describe("YouTube mock", () => {
       ["offline", "waiting"],
     ] as const) {
       const { api, uploads, until } = mock(scenario);
-      await api.startUpload("run-1", "Cry", details);
+      await api.startUpload("run-1", "Cry", details, null);
       await until(() => uploads.at(-1)?.state === "completed");
       expect(uploads.map((upload) => upload.state)).toContain(state);
     }

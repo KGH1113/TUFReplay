@@ -15,5 +15,8 @@
     <Compile Include="../../src/TUFReplay/Shared/Ipc/Generated/*.cs" Link="Generated/%(Filename)%(Extension)" />
     <Compile Include="../../src/TUFReplay/Activity/Ipc/ActivityChartDto.cs" Link="ActivityChartDto.cs" />
     <Compile Include="../../src/TUFReplay/Activity/Ipc/ActivityChartDownloads.cs" Link="ActivityChartDownloads.cs" />
+    <Compile Include="../../src/TUFReplay/YouTube/YouTubeErrors.cs" Link="YouTubeErrors.cs" />
+    <Compile Include="../../src/TUFReplay/YouTube/Models/VideoThumbnail.cs" Link="VideoThumbnail.cs" />
+    <Compile Include="../../src/TUFReplay/YouTube/Uploads/ThumbnailInbox.cs" Link="ThumbnailInbox.cs" />
   </ItemGroup>
 </Project>

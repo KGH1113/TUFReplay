@@ -114,7 +114,7 @@ function UploadProgress({
   const locale = i18n.resolvedLanguage ?? "en";
   const percent = upload ? uploadPercent(upload) : 0;
   const state = stopped ? "stopped" : (upload?.state ?? "preparing");
-  const moving = state === "uploading" || state === "preparing";
+  const moving = state === "uploading" || state === "preparing" || state === "finishing";
   const about = stopped
     ? t(`status.${stopped === "gameClosed" && !online ? "gameClosedOffline" : stopped}`)
     : state === "paused"
@@ -123,14 +123,16 @@ function UploadProgress({
         ? t("status.waitingAbout")
         : state === "preparing"
           ? t("status.preparingAbout")
-          : null;
+          : state === "finishing"
+            ? t("status.finishingAbout")
+            : null;
   return (
     <>
       <div className="flex h-5 items-baseline justify-between gap-3 text-sm font-medium">
         <p role="status" className={cn("truncate", stopped && "text-warning")}>
-          {t(`status.${state as "stopped" | "preparing" | "uploading" | "paused" | "waiting"}`)}
+          {t(`status.${state as RunningState}`)}
         </p>
-        {percent > 0 ? (
+        {percent > 0 && state !== "finishing" ? (
           <span className="shrink-0 tabular-nums">{t("status.percent", { percent })}</span>
         ) : null}
       </div>
@@ -161,6 +163,8 @@ function UploadProgress({
     </>
   );
 }
+
+type RunningState = "stopped" | "preparing" | "uploading" | "paused" | "waiting" | "finishing";
 
 /** The link takes the progress bar's place. */
 function VideoLink({

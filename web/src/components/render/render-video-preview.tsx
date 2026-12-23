@@ -8,19 +8,18 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RenderNotice } from "@/components/render/render-notice";
+import { useVideoFile } from "@/hooks/render/use-video-file";
 import { formatFileSize } from "@/models/activity/file-size";
-import {
-  openForPreview,
-  type PreviewSkip,
-  previewSkipReason,
-} from "@/models/render/render-preview";
 import type { TransferredFile } from "@/ports/received-file";
 import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/button";
 import { Slider } from "@/shared/ui/slider";
 
-/** Lower than its width asks for in a short window, so what is below the video stays in view. */
-const picture = "aspect-video w-full max-h-[max(10rem,calc(92dvh-18.5rem))]";
+/**
+ * Lower than its width asks for in a short window, so what is below the video stays in view. A
+ * window that puts more there says how much with --below-video.
+ */
+const picture = "aspect-video w-full max-h-[max(10rem,calc(92dvh-var(--below-video,18.5rem)))]";
 
 /**
  * The finished video, played here with the app's own controls so it looks the
@@ -32,87 +31,27 @@ export function RenderVideoPreview({
   id,
   readVideo,
   framed = false,
+  held = false,
+  onTime,
 }: {
   /** The render job, or the run when its last video is shown. */
   id: string;
   readVideo: (id: string) => Promise<TransferredFile>;
   /** Keeps the picture's place when the video cannot be shown here. */
   framed?: boolean;
+  /** Something lies over the player, so it stays paused. */
+  held?: boolean;
+  /** Hears where the video is, in seconds. */
+  onTime?: (seconds: number) => void;
 }) {
   const { t, i18n } = useTranslation("render");
-  const [url, setUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
-  const [skip, setSkip] = useState<{ reason: PreviewSkip; size: number } | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  // Closes the streamed file in the game, or frees the copied one.
-  const release = useRef<(() => void) | null>(null);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: A retry starts a fresh transfer.
-  useEffect(() => {
-    const abort = new AbortController();
-    const releaseOnce = (free: () => void) => {
-      release.current = () => {
-        release.current = null;
-        free();
-      };
-    };
-    setLoading(true);
-    setFailed(false);
-    setSkip(null);
-    setUrl(null);
-    void (async () => {
-      try {
-        const file = await readVideo(id);
-        if (abort.signal.aborted) return;
-        if (!Number.isSafeInteger(file.size) || file.size < 0)
-          throw new Error("Invalid video size.");
-        // The game sends nothing until the file is opened or read, so skipping costs nothing.
-        if (previewSkipReason(file, canPlayVideo, true) === "format") {
-          setSkip({ reason: "format", size: file.size });
-          return;
-        }
-        const opened = await openForPreview(file, abort.signal);
-        if (abort.signal.aborted) {
-          void opened?.close();
-          return;
-        }
-        if (opened) {
-          releaseOnce(() => void opened.close());
-          setUrl(opened.url);
-          return;
-        }
-        // An older game cannot stream, so a small enough video is copied instead.
-        const reason = previewSkipReason(file, canPlayVideo);
-        if (reason) {
-          setSkip({ reason, size: file.size });
-          return;
-        }
-        const blob = await new Response(file.stream({ signal: abort.signal }), {
-          headers: { "Content-Type": file.type || "application/octet-stream" },
-        }).blob();
-        if (abort.signal.aborted) return;
-        if (blob.size !== file.size) throw new Error("Incomplete video transfer.");
-        const objectUrl = URL.createObjectURL(blob);
-        releaseOnce(() => URL.revokeObjectURL(objectUrl));
-        setUrl(objectUrl);
-      } catch {
-        if (!abort.signal.aborted) setFailed(true);
-      } finally {
-        if (!abort.signal.aborted) setLoading(false);
-      }
-    })();
-    return () => {
-      abort.abort();
-      release.current?.();
-    };
-  }, [id, readVideo, attempt]);
-
-  const skipTitle = skip
-    ? skip.reason === "size"
-      ? t("result.previewTooLarge", { size: formatFileSize(skip.size, i18n.language) })
-      : t("result.previewFormat")
-    : null;
+  const { state, retry, fail, skip } = useVideoFile(id, readVideo);
+  const skipTitle =
+    state.status !== "skipped"
+      ? null
+      : state.reason === "size"
+        ? t("result.previewTooLarge", { size: formatFileSize(state.size, i18n.language) })
+        : t("result.previewFormat");
   if (skipTitle && !framed)
     return <RenderNotice title={skipTitle} message={t("result.previewElsewhere")} />;
 
@@ -122,18 +61,9 @@ export function RenderVideoPreview({
         <VideoFrame>
           <p className="max-w-xs text-sm leading-relaxed text-white/80">{skipTitle}</p>
         </VideoFrame>
-      ) : url && !failed ? (
-        <Player
-          url={url}
-          onError={() => setFailed(true)}
-          // The browser opened the file but cannot decode its picture, such as ProRes in Chrome.
-          onNoPicture={() => {
-            release.current?.();
-            setUrl(null);
-            setSkip({ reason: "format", size: 0 });
-          }}
-        />
-      ) : loading ? (
+      ) : state.status === "ready" ? (
+        <Player url={state.url} held={held} onTime={onTime} onError={fail} onNoPicture={skip} />
+      ) : state.status === "loading" ? (
         <VideoFrame>
           <p className="text-sm text-white/70">{t("result.previewLoading")}</p>
         </VideoFrame>
@@ -147,7 +77,7 @@ export function RenderVideoPreview({
             variant="outline"
             size="sm"
             className="border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white"
-            onClick={() => setAttempt((value) => value + 1)}
+            onClick={retry}
           >
             {t("result.reload")}
           </Button>
@@ -170,16 +100,16 @@ function VideoFrame({ children }: { children: ReactNode }) {
   );
 }
 
-function canPlayVideo(type: string) {
-  return document.createElement("video").canPlayType(type) !== "";
-}
-
 function Player({
   url,
+  held,
+  onTime,
   onError,
   onNoPicture,
 }: {
   url: string;
+  held: boolean;
+  onTime?: (seconds: number) => void;
   onError: () => void;
   onNoPicture: () => void;
 }) {
@@ -209,6 +139,10 @@ function Player({
     });
     return () => cancelAnimationFrame(frame);
   }, [playing]);
+
+  useEffect(() => {
+    if (held) video.current?.pause();
+  }, [held]);
 
   const toggle = () => {
     const element = video.current;
@@ -250,6 +184,7 @@ function Player({
             setDuration(Number.isFinite(length) ? length : 0);
           }}
           onTimeUpdate={(event) => {
+            onTime?.(event.currentTarget.currentTime);
             if (!playing) setTime(event.currentTarget.currentTime);
           }}
           onError={onError}

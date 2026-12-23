@@ -22,7 +22,17 @@ export interface YouTubeApi {
   unlink(): Promise<YouTubeLink>;
   /** The upload that is running, or the last one. */
   readUpload(): Promise<YouTubeUpload | null>;
-  startUpload(runId: string, levelName: string, details: VideoDetails): Promise<YouTubeUpload>;
+  /** The thumbnail is a JPEG or PNG. Without one YouTube picks a picture itself. */
+  startUpload(
+    runId: string,
+    levelName: string,
+    details: VideoDetails,
+    thumbnail: Blob | null,
+  ): Promise<YouTubeUpload>;
   resumeUpload(uploadId: string): Promise<YouTubeUpload>;
   cancelUpload(uploadId: string): Promise<YouTubeUpload>;
+  /** The picture the last upload was started with, or null when it had none. */
+  readThumbnail(uploadId: string): Promise<Blob | null>;
+  /** Sends only the picture again, for a video that is on YouTube without it. */
+  retryThumbnail(uploadId: string): Promise<YouTubeUpload>;
 }

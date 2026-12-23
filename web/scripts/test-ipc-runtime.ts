@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import {
   type Health,
@@ -8,6 +9,8 @@ import {
   type ReplayState,
 } from "@tuf-replay/ipc";
 import { type AppRegistration, createIpc, ReceivedFile } from "adofai-ipc";
+import { createYouTubeApi } from "@/api/youtube/create-youtube-api";
+import { thumbnailMaximumBytes } from "@/models/youtube/thumbnail";
 
 const fixture = process.env.TUFREPLAY_IPC_FIXTURE;
 assert.ok(fixture, "Run ./scripts/run.sh ipc-test to build the standalone fixture.");
@@ -133,6 +136,26 @@ try {
   abort.abort();
   await assert.rejects(cancelledReader.read());
 
+  // The largest thumbnail, the way the companion sends it.
+  const picture = randomBytes(thumbnailMaximumBytes);
+  picture.set([0xff, 0xd8, 0xff]);
+  const details = {
+    title: '"'.repeat(100),
+    description: "\n".repeat(5_000),
+    tags: Array.from({ length: 250 }, () => "\\"),
+    categoryId: "20",
+    privacy: "unlisted" as const,
+    madeForKids: false,
+  };
+  const upload = await createYouTubeApi({
+    recorder: { mod: first.channel, whenReady: () => first.channel.ready() },
+  } as never).startUpload("run", "한".repeat(200), details, new Blob([picture]));
+  assert.deepEqual(upload.details, details);
+  assert.equal(
+    upload.thumbnail?.message?.toLowerCase(),
+    createHash("sha256").update(picture).digest("hex"),
+  );
+
   const timed = register("TUFReplay timeout", 300);
   await timed.channel.ready();
   await assert.rejects(
@@ -201,7 +224,7 @@ try {
   );
   await assert.rejects(async () => disabledFile.text());
   console.log(
-    "Passed real IPC integration: typed requests/callbacks, selected app, single-use and large files, file/request cancellation, disconnect, reconnect snapshots, and mod disable.",
+    "Passed real IPC integration: typed requests/callbacks, selected app, single-use and large files, the largest thumbnail, file/request cancellation, disconnect, reconnect snapshots, and mod disable.",
   );
 } finally {
   for (const app of apps) app.dispose();

@@ -41,17 +41,27 @@ export const videoDetailsSchema = z.object({
   madeForKids: z.boolean(),
 });
 
+export const youTubeThumbnailSchema = z.object({
+  state: z.enum(["waiting", "sending", "set", "failed"]),
+  errorCode: z.string().nullable(),
+  message: z.string().nullable(),
+});
+
 export const youTubeUploadSchema = z.object({
   uploadId: z.string(),
   runId: z.string(),
   /** What the page called the run's level when the upload started. */
   levelName: z.string(),
   details: videoDetailsSchema,
+  /** Null when YouTube picks a picture itself. */
+  thumbnail: youTubeThumbnailSchema.nullable(),
   state: z.enum([
     "preparing",
     "uploading",
     "paused",
     "waiting",
+    /** The video is on YouTube and its thumbnail follows. */
+    "finishing",
     "interrupted",
     "completed",
     "failed",
@@ -73,5 +83,6 @@ export const renderedVideoSchema = z.object({
   sizeBytes: z.number().int().positive(),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
+  frameRate: z.number().int().positive().nullable(),
   renderedAtUtc: z.string(),
 });

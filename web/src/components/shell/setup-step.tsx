@@ -65,19 +65,23 @@ export function SetupStep({
 }
 
 /** A number, a tick, a spinner, a warning, or while downloading, a ring that fills up. */
-function StepMarker({
+export function StepMarker({
   index,
   state,
   progress,
   label,
+  className,
 }: {
   index: number;
   state: SetupStepState;
   progress?: number;
   label?: string;
+  className?: string;
 }) {
-  const base =
-    "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums transition-colors duration-300";
+  const base = cn(
+    "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums transition-colors duration-300",
+    className,
+  );
   if (state === "working" && progress !== undefined)
     return (
       <span

@@ -81,11 +81,13 @@ export function useYouTube(enabled: boolean) {
       runId,
       levelName,
       details,
+      thumbnail,
     }: {
       runId: string;
       levelName: string;
       details: VideoDetails;
-    }) => (await api()).startUpload(runId, levelName, details),
+      thumbnail: Blob | null;
+    }) => (await api()).startUpload(runId, levelName, details, thumbnail),
     onSuccess: showUpload,
   });
   const uploadAction = useMutation({
@@ -93,7 +95,7 @@ export function useYouTube(enabled: boolean) {
       action,
       uploadId,
     }: {
-      action: "resumeUpload" | "cancelUpload";
+      action: "resumeUpload" | "cancelUpload" | "retryThumbnail";
       uploadId: string;
     }) => (await api())[action](uploadId),
     onSuccess: showUpload,
@@ -117,6 +119,10 @@ export function useYouTube(enabled: boolean) {
     ),
     openRenderedVideo: useCallback(
       async (runId: string) => (await api()).openRenderedVideo(runId),
+      [api],
+    ),
+    readThumbnail: useCallback(
+      async (uploadId: string) => (await api()).readThumbnail(uploadId),
       [api],
     ),
     revealRenderedVideo: useCallback(

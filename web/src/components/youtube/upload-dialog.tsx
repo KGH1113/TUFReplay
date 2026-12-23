@@ -1,17 +1,25 @@
 import { Loading03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RenderVideoPreview } from "@/components/render/render-video-preview";
 import { RunSummary } from "@/components/render/run-summary";
 import { ChannelPicture } from "@/components/youtube/channel-picture";
+import { ImageFramer } from "@/components/youtube/image-framer";
+import { LinkTerms } from "@/components/youtube/link-terms";
+import { MomentPicker } from "@/components/youtube/moment-picker";
+import { ThumbnailField } from "@/components/youtube/thumbnail-field";
 import { UploadStatus } from "@/components/youtube/upload-status";
 import { UploadSteps } from "@/components/youtube/upload-steps";
+import { VideoCard } from "@/components/youtube/video-card";
 import { VideoDetailsForm } from "@/components/youtube/video-details-form";
+import { useImageDrop } from "@/hooks/youtube/use-image-drop";
+import { useThumbnailEditing } from "@/hooks/youtube/use-thumbnail-editing";
 import type { YouTubeControl } from "@/hooks/youtube/use-youtube";
 import type { YouTubeUploader } from "@/hooks/youtube/use-youtube-uploader";
 import { linkProblem, uploadProblem } from "@/models/youtube/upload-view";
 import { videoDetailsProblems } from "@/models/youtube/video-details";
+import type { YouTubeLink } from "@/models/youtube/youtube-model";
 import { ApiError } from "@/shared/errors/api-error";
 import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/button";
@@ -27,9 +35,12 @@ const createChannelUrl = "https://www.youtube.com/create_channel";
 const uploadPageUrl = "https://www.youtube.com/upload";
 const studioUrl = (videoId: string) => `https://studio.youtube.com/video/${videoId}/edit`;
 
+/** The heights of what is under the video, and of everything but the video's picture. */
+const heights = { "--under-video": "12.6875rem", "--below-video": "24.75rem" } as CSSProperties;
+
 /**
- * From a run to its video on YouTube in one window that never changes size: the video on the left,
- * and on the right first what is missing and then what goes to YouTube.
+ * From a run to its video on YouTube in one window that never changes size: the video and its
+ * thumbnail on the left, and on the right first what is missing and then what goes to YouTube.
  */
 export function UploadDialog({
   uploader,
@@ -52,6 +63,29 @@ export function UploadDialog({
   // Choosing another channel uses the steps too, and what was typed waits behind them.
   const steps = view.kind === "steps";
   const problem = view.kind === "problem" ? uploadProblem(view.code) : null;
+
+  const hasVideo = uploader.videoState === "ready" && uploader.runId !== null;
+  const editable = uploader.open && !locked && hasVideo;
+  const editor = useThumbnailEditing({
+    active: editable,
+    thumbnail: uploader.thumbnail,
+    onChange: uploader.setThumbnail,
+  });
+  const { editing } = editor;
+  const files = useRef<HTMLInputElement>(null);
+  const pickImage = () => files.current?.click();
+  /** Where the preview was left, which is where picking a frame starts. */
+  const watched = useRef(0);
+  const { dropping, dropEvents } = useImageDrop({
+    open: uploader.open,
+    enabled: editable && !editing,
+    onImage: editor.takeImage,
+  });
+  const summary = run ? (
+    <RunSummary run={run} metadata={uploader.metadata ?? undefined} />
+  ) : (
+    uploader.levelName
+  );
 
   return (
     <Dialog open={uploader.open} onOpenChange={(open) => !open && uploader.close()}>
@@ -79,35 +113,68 @@ export function UploadDialog({
           uploader.restoreFocus();
         }}
         onEscapeKeyDown={(event) => {
-          // Esc in a full-screen preview only leaves full screen.
+          // Esc in a full-screen preview only leaves full screen, and in an editor only the editor.
           if (document.fullscreenElement) event.preventDefault();
+          else if (editing) {
+            event.preventDefault();
+            editor.close();
+          }
         }}
+        onInteractOutside={(event) => {
+          if (editing) event.preventDefault();
+        }}
+        {...dropEvents}
       >
-        <DialogHeader className="shrink-0 gap-1 px-6 pt-6 pb-4">
+        <DialogHeader inert={editing !== null} className="shrink-0 gap-1 px-6 pt-6 pb-4">
           <DialogTitle>{t(view.kind === "done" ? "dialog.doneTitle" : "dialog.title")}</DialogTitle>
-          <DialogDescription className="truncate">
-            {run ? (
-              <RunSummary run={run} metadata={uploader.metadata ?? undefined} />
-            ) : (
-              uploader.levelName
-            )}
-          </DialogDescription>
+          <DialogDescription className="truncate">{summary}</DialogDescription>
         </DialogHeader>
-        <div className="scrollbar-thin min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-6 pb-6">
+        <div
+          inert={editing !== null}
+          style={heights}
+          className="scrollbar-thin min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-6 pb-6"
+        >
           <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
             {/* A white position bar, so the green one below is only ever the upload. */}
             <div className="min-w-0 [&_[data-slot=slider-range]]:bg-foreground/80 [&_[data-slot=slider-thumb]]:border-foreground/50">
-              {uploader.videoState === "ready" && uploader.runId ? (
-                <RenderVideoPreview
-                  key={uploader.runId}
-                  id={uploader.runId}
-                  readVideo={youTube.openRenderedVideo}
-                  framed
-                />
+              {hasVideo && uploader.runId ? (
+                <>
+                  <RenderVideoPreview
+                    key={uploader.runId}
+                    id={uploader.runId}
+                    readVideo={youTube.openRenderedVideo}
+                    framed
+                    held={editing !== null}
+                    onTime={(seconds) => {
+                      watched.current = seconds;
+                    }}
+                  />
+                  <UploadStatus uploader={uploader} online={online} />
+                  <div className="pt-2">
+                    <ThumbnailField
+                      url={uploader.thumbnailUrl}
+                      source={uploader.thumbnail?.source ?? null}
+                      sent={locked ? (uploader.sent?.thumbnail ?? null) : null}
+                      locked={locked}
+                      busy={!online || uploader.pending}
+                      unreadable={editor.unreadable}
+                      dropping={dropping}
+                      arrival={editor.arrival}
+                      onPickMoment={() => editor.pickMoment(watched.current)}
+                      onPickImage={pickImage}
+                      onAdjust={editor.adjust}
+                      onRemove={editor.remove}
+                      onRetry={uploader.retryThumbnail}
+                    />
+                  </div>
+                </>
               ) : (
-                <NoVideo missing={uploader.videoState === "missing"} />
+                <VideoCard
+                  missing={uploader.videoState === "missing"}
+                  details={details}
+                  channel={link?.channel ?? null}
+                />
               )}
-              <UploadStatus uploader={uploader} online={online} />
             </div>
             <div className={cn("relative min-w-0", steps && "max-md:order-first")}>
               <div className="md:absolute md:inset-0">
@@ -139,11 +206,18 @@ export function UploadDialog({
             </div>
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-3 rounded-b-2xl border-t border-border bg-muted/20 px-6 py-4">
-          <ChannelSlot
-            youTube={youTube}
-            changeable={online && !locked && !steps && view.kind !== "busy"}
-          />
+        <div
+          inert={editing !== null}
+          className="flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-3 rounded-b-2xl border-t border-border bg-muted/20 px-6 py-4"
+        >
+          {steps && link && !linkShown(link) ? (
+            <LinkTerms className="min-w-0 flex-1 space-y-0 max-lg:hidden" />
+          ) : (
+            <ChannelSlot
+              youTube={youTube}
+              changeable={online && !locked && !steps && view.kind !== "busy"}
+            />
+          )}
           <div className="flex min-h-9 shrink-0 flex-wrap justify-end gap-2">
             <UploadActions
               uploader={uploader}
@@ -153,33 +227,48 @@ export function UploadDialog({
             />
           </div>
         </div>
+        <input
+          ref={files}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            // The same file can be chosen again.
+            event.currentTarget.value = "";
+            if (file) editor.takeImage(file);
+          }}
+        />
+        {editing?.kind === "moment" && uploader.runId ? (
+          <MomentPicker
+            runId={uploader.runId}
+            readVideo={youTube.openRenderedVideo}
+            frameRate={uploader.video?.frameRate ?? null}
+            start={editing.seconds}
+            about={summary}
+            onDone={editor.finish}
+            onCancel={editor.close}
+            onPickImage={pickImage}
+          />
+        ) : editing?.kind === "image" ? (
+          <ImageFramer
+            image={editing.image}
+            about={summary}
+            onDone={editor.finish}
+            onCancel={editor.close}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-/** The video's empty place, as large as the video will be. */
-function NoVideo({ missing }: { missing: boolean }) {
-  const { t } = useTranslation("youtube");
+/** True when there is a channel to name, also one that has to be linked again. */
+function linkShown(link: YouTubeLink) {
   return (
-    <div className="rounded-xl border border-border bg-foreground/[0.025] pb-12 text-muted-foreground">
-      <div className="flex aspect-video max-h-[max(10rem,calc(92dvh-18.5rem))] w-full flex-col items-center justify-center gap-2.5">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          className="size-7 opacity-70"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="m3 10-.7-3.8 17.6-3.3.7 3.9L3 10Z" />
-          <path d="m6.7 5.4 2.7 3.4m3.5-4.6 2.7 3.5M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9Z" />
-        </svg>
-        <p className="text-sm">{t(missing ? "video.missing" : "video.none")}</p>
-      </div>
-    </div>
+    link.status === "linked" ||
+    link.status === "expired" ||
+    (link.status === "linking" && link.channel !== null)
   );
 }
 
@@ -187,11 +276,7 @@ function NoVideo({ missing }: { missing: boolean }) {
 function ChannelSlot({ youTube, changeable }: { youTube: YouTubeControl; changeable: boolean }) {
   const { t } = useTranslation("youtube");
   const { link } = youTube;
-  const shown =
-    link?.status === "linked" ||
-    link?.status === "expired" ||
-    (link?.status === "linking" && link.channel !== null);
-  if (!link || !shown) return null;
+  if (!link || !linkShown(link)) return null;
   const channel = link.channel;
   const content = (
     <>
@@ -274,7 +359,13 @@ function UploadActions({
   const cancelUpload = (
     <Button
       variant="ghost"
-      disabled={!online || pending || !uploader.sent}
+      // While its thumbnail follows, the video is on YouTube already.
+      disabled={
+        !online ||
+        pending ||
+        !uploader.sent ||
+        (view.kind === "progress" && uploader.sent.video !== null)
+      }
       onClick={uploader.cancel}
     >
       {t("actions.cancelUpload")}

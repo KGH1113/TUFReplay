@@ -7,6 +7,9 @@ import {
   youTubeUploadSchema,
 } from "@/schemas/youtube/youtube-schema";
 
+/** The game reads a message in small steps that add up, so a large one could crash it. */
+const pieceBytes = 48 * 1024;
+
 export function createYouTubeApi(clients: LocalAppChannels): YouTubeApi {
   const link = async (call: Parameters<typeof callRecorder<unknown>>[1]) =>
     decodeRecorder(youTubeLinkSchema, await callRecorder(clients, call));
@@ -29,9 +32,29 @@ export function createYouTubeApi(clients: LocalAppChannels): YouTubeApi {
       const last = await callRecorder(clients, (mod) => mod.readYouTubeUpload());
       return last ? decodeRecorder(youTubeUploadSchema, last) : null;
     },
-    startUpload: (runId, levelName, details) =>
-      upload((mod) => mod.startYouTubeUpload({ runId, levelName, details })),
+    async startUpload(runId, levelName, details, thumbnail) {
+      const thumbnailId = thumbnail && crypto.randomUUID();
+      if (thumbnail && thumbnailId) {
+        const picture = new Uint8Array(await thumbnail.arrayBuffer());
+        for (let offset = 0; offset < picture.length; offset += pieceBytes) {
+          const data = toBase64(picture.subarray(offset, offset + pieceBytes));
+          await callRecorder(clients, (mod) =>
+            mod.sendYouTubeThumbnail({ thumbnailId, offset, data }),
+          );
+        }
+      }
+      return upload((mod) => mod.startYouTubeUpload({ runId, levelName, details, thumbnailId }));
+    },
     resumeUpload: (uploadId) => upload((mod) => mod.resumeYouTubeUpload({ uploadId })),
     cancelUpload: (uploadId) => upload((mod) => mod.cancelYouTubeUpload({ uploadId })),
+    async readThumbnail(uploadId) {
+      const file = await callRecorder(clients, (mod) => mod.readYouTubeThumbnail({ uploadId }));
+      return file ? await new Response(file.stream()).blob() : null;
+    },
+    retryThumbnail: (uploadId) => upload((mod) => mod.retryYouTubeThumbnail({ uploadId })),
   };
+}
+
+function toBase64(bytes: Uint8Array) {
+  return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
 }

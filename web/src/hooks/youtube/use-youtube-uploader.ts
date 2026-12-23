@@ -2,8 +2,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { useObjectUrl } from "@/hooks/shared/use-object-url";
 import { useStableCallback } from "@/hooks/shared/use-stable-callback";
 import { useCopyLink } from "@/hooks/youtube/use-copy-link";
+import { useThumbnails } from "@/hooks/youtube/use-thumbnails";
 import type { YouTubeControl } from "@/hooks/youtube/use-youtube";
 import {
   readVideoDraft,
@@ -15,6 +17,7 @@ import {
 import type { ActivityRun, LevelMetadata } from "@/models/activity/activity-model";
 import { describeLevel } from "@/models/activity/level-description";
 import { nextVideoPreferences, prefillVideoDetails } from "@/models/youtube/prefilled-details";
+import type { Thumbnail } from "@/models/youtube/thumbnail";
 import {
   describeUpload,
   detailsLocked,
@@ -141,9 +144,28 @@ export function useYouTubeUploader({
   const sent =
     upload && upload.uploadId === shownUploadId && upload.runId === subject?.runId ? upload : null;
   const locked = detailsLocked(view);
+
+  const thumbnails = useThumbnails();
+  const chosen = subject ? thumbnails.chosenFor(subject.runId) : undefined;
+  const went = sent ? thumbnails.sentWith(sent.uploadId) : undefined;
+  // After a reload only the game still has the picture that went out.
+  const savedThumbnail = useQuery({
+    queryKey: ["youtube", "thumbnail", sent?.uploadId ?? null],
+    queryFn: async () => youTube.readThumbnail(sent?.uploadId ?? ""),
+    enabled: open && online && Boolean(sent?.thumbnail) && went === undefined,
+    staleTime: Number.POSITIVE_INFINITY,
+  }).data;
+  const saved = sent?.thumbnail && went === undefined ? (savedThumbnail ?? null) : null;
+  const savedUrl = useObjectUrl(chosen === undefined || locked ? saved : null);
+  const thumbnail = (locked || chosen === undefined ? went : chosen) ?? null;
+
   // A failure stands out in the sidebar until its window was opened.
   const [seenFailure, setSeenFailure] = useState<string | null>(null);
-  const failed = upload?.state === "failed" ? upload : null;
+  const failed =
+    upload?.state === "failed" ||
+    (upload?.state === "completed" && upload.thumbnail?.state === "failed")
+      ? upload
+      : null;
   const watchingFailure = open && failed?.uploadId === shownUploadId ? shownUploadId : null;
   useEffect(() => {
     if (watchingFailure) setSeenFailure(watchingFailure);
@@ -231,10 +253,18 @@ export function useYouTubeUploader({
     saveVideoDraft(subject.runId, next);
   });
 
+  const setThumbnail = useStableCallback((next: Thumbnail | null) => {
+    if (!subject || locked) return;
+    thumbnails.choose(subject.runId, next);
+    setChangedSince(true);
+  });
+
   const send = useStableCallback(() => {
     if (!subject) return;
-    // The game can go on with what already arrived, unless the text has changed since.
-    if (sent?.canResume && sameDetails(sent.details, details)) {
+    const sameThumbnail =
+      chosen === undefined || chosen === (went ?? (sent?.thumbnail ? undefined : null));
+    // The game can go on with what already arrived, unless something has changed since.
+    if (sent?.canResume && sameDetails(sent.details, details) && sameThumbnail) {
       startUpload.reset();
       uploadAction.mutate({ action: "resumeUpload", uploadId: sent.uploadId });
       return;
@@ -242,13 +272,27 @@ export function useYouTubeUploader({
     saveVideoPreferences(nextVideoPreferences(details, level, readVideoPreferences()));
     setChangedSince(false);
     startUpload.mutate(
-      { runId: subject.runId, levelName, details },
-      { onSuccess: (started) => setShownUploadId(started.uploadId) },
+      {
+        runId: subject.runId,
+        levelName,
+        details,
+        thumbnail: thumbnail?.image ?? (chosen === undefined ? saved : null),
+      },
+      {
+        onSuccess: (started) => {
+          setShownUploadId(started.uploadId);
+          if (thumbnail || chosen === null) thumbnails.send(started.uploadId, thumbnail);
+        },
+      },
     );
   });
 
   const cancel = useStableCallback(() => {
     if (sent) uploadAction.mutate({ action: "cancelUpload", uploadId: sent.uploadId });
+  });
+
+  const retryThumbnail = useStableCallback(() => {
+    if (sent) uploadAction.mutate({ action: "retryThumbnail", uploadId: sent.uploadId });
   });
 
   const makeRunVideo = useStableCallback(() => {
@@ -280,6 +324,7 @@ export function useYouTubeUploader({
   useUploadNews({
     upload,
     watching: open && upload?.uploadId === shownUploadId,
+    onCompleted: (runId) => thumbnails.choose(runId, undefined),
     onCopy: copyLink,
     onOpen: () => openUpload(),
   });
@@ -303,6 +348,8 @@ export function useYouTubeUploader({
     /** The run already has a video on YouTube, so another upload adds a second one. */
     uploadedBefore: view.kind === "ready" && Boolean(run?.youTubeVideo),
     metadata: level,
+    thumbnail,
+    thumbnailUrl: thumbnail?.url ?? savedUrl,
     copied,
     copy,
     copyLink,
@@ -311,6 +358,8 @@ export function useYouTubeUploader({
     close,
     restoreFocus,
     setDetails,
+    setThumbnail,
+    retryThumbnail,
     send,
     cancel,
     makeVideo: run ? makeRunVideo : null,
@@ -322,11 +371,13 @@ export function useYouTubeUploader({
 function useUploadNews({
   upload,
   watching,
+  onCompleted,
   onCopy,
   onOpen,
 }: {
   upload: YouTubeUpload | null;
   watching: boolean;
+  onCompleted: (runId: string) => void;
   onCopy: (url: string) => void;
   onOpen: () => void;
 }) {
@@ -339,9 +390,20 @@ function useUploadNews({
     const seen = running.current === ended.uploadId;
     running.current = uploadRunning(ended) ? ended.uploadId : null;
     if (!seen || uploadRunning(ended)) return;
-    if (ended.state === "completed") removeVideoDraft(ended.runId);
+    if (ended.state === "completed") {
+      removeVideoDraft(ended.runId);
+      onCompleted(ended.runId);
+    }
     if (watching || ended.state === "cancelled") return;
     const level = ended.levelName;
+    if (ended.state === "completed" && ended.thumbnail?.state === "failed") {
+      toast.warning(t("toast.noThumbnail", { level }), {
+        id: uploadNewsId,
+        duration: 12_000,
+        action: { label: t("toast.seeWhy"), onClick: () => open() },
+      });
+      return;
+    }
     if (ended.state === "completed" && ended.video) {
       const { url, privacy, channelTitle } = ended.video;
       toast.success(t("toast.done", { level }), {

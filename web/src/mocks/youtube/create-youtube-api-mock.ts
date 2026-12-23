@@ -36,7 +36,9 @@ export type YouTubeScenario =
   | "paused"
   | "offline"
   | "interrupted"
-  | "private";
+  | "private"
+  /** The channel may not set thumbnails, until it is tried again. */
+  | "unverified";
 
 const uploadErrors: Partial<Record<YouTubeScenario, [code: string, message: string]>> = {
   quota: ["youtube_quota_exceeded", "HTTP 403, quotaExceeded: The daily limit was reached."],
@@ -89,6 +91,7 @@ export function createYouTubeApiMock({
   if ((link.status === "linked" && scenario !== "noname") || link.status === "expired")
     link.channel = channel;
   let upload: YouTubeUpload | null = null;
+  let picture: Blob | null = null;
   let signIn: ReturnType<typeof setTimeout> | undefined;
   let progress: ReturnType<typeof setInterval> | undefined;
   let uploads = 0;
@@ -105,12 +108,31 @@ export function createYouTubeApiMock({
     return structuredClone(upload);
   };
 
+  /** YouTube's answer to the thumbnail, a moment after it was sent. */
+  const answerThumbnail = () => {
+    const refused = scenario === "unverified";
+    scenario = refused ? null : scenario;
+    return refused
+      ? ({
+          state: "failed",
+          errorCode: "youtube_forbidden",
+          message:
+            "HTTP 403, forbidden: The authenticated user doesn't have permissions to upload and set custom video thumbnails.",
+        } as const)
+      : ({ state: "set", errorCode: null, message: null } as const);
+  };
+
   const run = () => {
     clearInterval(progress);
     let waited = 0;
+    let finishing = 0;
     progress = setInterval(() => {
       if (!upload || !uploadRunning(upload)) {
         clearInterval(progress);
+        return;
+      }
+      if (upload.state === "finishing") {
+        if (++finishing >= 6) showUpload({ state: "completed", thumbnail: answerThumbnail() });
         return;
       }
       const error = scenario ? uploadErrors[scenario] : undefined;
@@ -152,7 +174,14 @@ export function createYouTubeApiMock({
         uploadedAtUtc: new Date().toISOString(),
       };
       uploaded(upload.runId, video);
-      showUpload({ state: "completed", uploadedBytes: totalBytes, bytesPerSecond: null, video });
+      const sent = { uploadedBytes: totalBytes, bytesPerSecond: null, video };
+      if (upload.thumbnail)
+        showUpload({
+          ...sent,
+          state: "finishing",
+          thumbnail: { state: "sending", errorCode: null, message: null },
+        });
+      else showUpload({ ...sent, state: "completed" });
     }, stepMs);
   };
 
@@ -175,6 +204,7 @@ export function createYouTubeApiMock({
         sizeBytes: totalBytes,
         width: 1920,
         height: 1080,
+        frameRate: 60,
         renderedAtUtc: new Date().toISOString(),
       };
     },
@@ -218,17 +248,24 @@ export function createYouTubeApiMock({
     async readUpload() {
       return upload && structuredClone(upload);
     },
-    async startUpload(runId: string, levelName: string, details: VideoDetails) {
+    async startUpload(
+      runId: string,
+      levelName: string,
+      details: VideoDetails,
+      thumbnail: Blob | null,
+    ) {
       if (uploadRunning(upload))
         throw new ApiError("Another video is still uploading.", {
           kind: "domain",
           code: "youtube_upload_busy",
         });
+      picture = thumbnail;
       upload = {
         uploadId: `mock-upload-${++uploads}`,
         runId,
         levelName,
         details: structuredClone(details),
+        thumbnail: thumbnail && { state: "waiting", errorCode: null, message: null },
         state: "preparing",
         uploadedBytes: 0,
         totalBytes,
@@ -258,6 +295,16 @@ export function createYouTubeApiMock({
         message: null,
         canResume: false,
       });
+    },
+    async readThumbnail(uploadId) {
+      return upload?.uploadId === uploadId ? picture : null;
+    },
+    async retryThumbnail(uploadId) {
+      requireUpload(uploadId);
+      setTimeout(() => {
+        if (upload?.uploadId === uploadId) showUpload({ thumbnail: answerThumbnail() });
+      }, stepMs * 6);
+      return showUpload({ thumbnail: { state: "sending", errorCode: null, message: null } });
     },
   };
 }
