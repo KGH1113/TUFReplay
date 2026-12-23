@@ -57,7 +57,7 @@
   },
   "legal": {
     "use": "Used only to upload the videos you choose and show your channel.",
-    "agree": "By linking, you agree to the <terms>YouTube Terms of Service</terms>. <privacy>Google Privacy Policy</privacy>",
+    "agree": "By linking, you agree to the <terms>YouTube Terms of Service</terms> and TUFReplay's <policy>Privacy Policy</policy>. <privacy>Google Privacy Policy</privacy>",
     "remove": "Unlink any time here or in your <account>Google Account</account>."
   },
   "channel": {
@@ -277,7 +277,7 @@
     "confirmTitleUnnamed": "Unlink your channel?",
     "confirmAbout": "TUFReplay forgets this channel and the saved video links. Your videos stay on YouTube.",
     "confirmUpload": "The upload of “{{level}}” stops too.",
-    "access": "You can also remove access in your <account>Google Account</account>.",
+    "access": "You can also remove access in your <account>Google Account</account>. <policy>Privacy Policy</policy>",
     "unlinkFailed": "Couldn't unlink. Check that ADOFAI is running, then try again."
   },
   "toast": {

@@ -57,7 +57,7 @@
   },
   "legal": {
     "use": "고른 영상을 올리고 내 채널을 보여 주는 데만 써요.",
-    "agree": "연결하면 <terms>YouTube 서비스 약관</terms>에 동의하게 돼요. <privacy>Google 개인정보처리방침</privacy>",
+    "agree": "연결하면 <terms>YouTube 서비스 약관</terms>과 TUFReplay <policy>개인정보처리방침</policy>에 동의하게 돼요. <privacy>Google 개인정보처리방침</privacy>",
     "remove": "연결은 여기나 <account>Google 계정</account>에서 언제든 끊을 수 있어요."
   },
   "channel": {
@@ -277,7 +277,7 @@
     "confirmTitleUnnamed": "채널 연결을 끊을까요?",
     "confirmAbout": "TUFReplay가 이 채널과 저장된 영상 링크를 잊어요. 영상은 YouTube에 그대로 남아요.",
     "confirmUpload": "올리고 있는 “{{level}}” 영상도 멈춰요.",
-    "access": "<account>Google 계정</account>에서도 연결을 끊을 수 있어요.",
+    "access": "<account>Google 계정</account>에서도 연결을 끊을 수 있어요. <policy>개인정보처리방침</policy>",
     "unlinkFailed": "연결을 끊지 못했어요. 얼불춤이 켜져 있는지 확인하고 다시 해 주세요."
   },
   "toast": {
