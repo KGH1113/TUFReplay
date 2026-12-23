@@ -1,0 +1,751 @@
+/*
+ * The public pages about TUFReplay: about.html, privacy.html and their Korean versions. They are
+ * plain HTML, so that Google's review, link previews and browsers without JavaScript can read them.
+ */
+@import "@fontsource-variable/figtree";
+
+:root {
+  --ground: #10130f;
+  --ink: #f0f4e9;
+  --quiet: #a7b09f;
+  --line: #30382a;
+  --lime: #b6ee65;
+  --lime-ink: #18280a;
+  --edge: clamp(1.25rem, 5vw, 5rem);
+  --settle: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--ground);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  color: var(--ink);
+  font-family: "Figtree Variable", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+/* Korean breaks between words, like English does. */
+:lang(ko) :is(h1, h2, h3, p, li, dt, dd, td) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+h2 {
+  font-size: clamp(2.125rem, 4.6vw, 4rem);
+  font-weight: 620;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+:lang(ko) h2 {
+  line-height: 1.16;
+  letter-spacing: -0.04em;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentcolor 45%, transparent);
+  text-underline-offset: 0.18em;
+  transition:
+    color 160ms ease,
+    text-decoration-color 160ms ease;
+}
+
+a:hover {
+  text-decoration-color: currentcolor;
+}
+
+:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: var(--lime);
+  color: var(--lime-ink);
+}
+
+.quiet {
+  color: var(--quiet);
+}
+
+/* Pictures that run out of the page do not make it wider. */
+main {
+  overflow-x: clip;
+}
+
+/* Top of every page */
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 2.4vw, 2rem);
+  padding: 1.25rem var(--edge);
+  font-size: 0.9375rem;
+}
+
+.top a {
+  padding-block: 0.5rem;
+  color: var(--quiet);
+  text-decoration: none;
+}
+
+.top a:hover {
+  color: var(--ink);
+}
+
+.top .name {
+  margin-right: auto;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+}
+
+/* First screen */
+
+.poster {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+  min-height: 34rem;
+  max-height: 72rem;
+  overflow: clip;
+  container-type: size;
+}
+
+/* Keeps the links apart from the picture that runs behind them. */
+.poster .top {
+  position: relative;
+  z-index: 2;
+  justify-content: flex-end;
+  padding-bottom: 5rem;
+  background: linear-gradient(rgb(16 19 15 / 96%) 34%, transparent);
+}
+
+.poster-screen {
+  position: absolute;
+  top: 50%;
+  right: -4%;
+  width: min(82%, 150cqh);
+  aspect-ratio: 1.44;
+  overflow: hidden;
+  border-radius: 0.625rem;
+  transform: translateY(-50%) perspective(1400px) rotateY(-13deg) rotateZ(-5deg);
+  transform-origin: right center;
+}
+
+/* The lettering stands on the part of the picture that fades out. */
+.poster-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, var(--ground), rgb(16 19 15 / 20%) 12%, transparent 36%),
+    linear-gradient(90deg, var(--ground) 4%, rgb(16 19 15 / 72%) 26%, transparent 58%),
+    radial-gradient(
+      ellipse 90% 100% at 0% 100%,
+      var(--ground),
+      rgb(16 19 15 / 95%) 22%,
+      rgb(16 19 15 / 60%) 42%,
+      rgb(16 19 15 / 15%) 65%,
+      transparent 85%
+    );
+}
+
+.poster-screen img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+}
+
+.poster-title {
+  --size: min(19.5cqw, 37cqh);
+  position: absolute;
+  z-index: 1;
+  top: 57%;
+  left: calc(var(--edge) - var(--size) * 0.045);
+  transform: translateY(-50%);
+  font-size: var(--size);
+  font-weight: 640;
+  line-height: 0.76;
+  letter-spacing: -0.045em;
+}
+
+.poster-title > span {
+  display: block;
+}
+
+.poster-title > span + span {
+  display: flex;
+  align-items: center;
+  margin-top: 0.15em;
+}
+
+/* This tight, the foot of the L would run into the A. */
+.poster-title b {
+  margin-left: 0.035em;
+  font-weight: inherit;
+}
+
+.poster-title svg {
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.055em;
+  fill: var(--lime);
+}
+
+.poster-more {
+  position: absolute;
+  z-index: 1;
+  bottom: 1.5rem;
+  left: 50%;
+  padding: 0.5rem 1rem;
+  transform: translateX(-50%);
+  color: var(--quiet);
+  text-decoration: none;
+}
+
+.poster-more:hover {
+  color: var(--ink);
+}
+
+.poster-more svg {
+  display: block;
+  width: 1.25rem;
+  height: 1.75rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* What it is, in one sentence */
+
+.promise {
+  padding: clamp(4rem, 11vw, 9rem) var(--edge) clamp(5rem, 13vw, 11rem);
+}
+
+.promise p:first-child {
+  max-width: 21em;
+  font-size: clamp(1.75rem, 3.7vw, 3.25rem);
+  font-weight: 540;
+  line-height: 1.2;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+
+:lang(ko) .promise p:first-child {
+  line-height: 1.36;
+  letter-spacing: -0.035em;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.75rem;
+  margin-top: clamp(2rem, 4vw, 3.25rem);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3.25rem;
+  padding: 0 1.6rem;
+  border-radius: 0.875rem;
+  background: var(--lime);
+  color: var(--lime-ink);
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  transition:
+    background-color 160ms ease,
+    transform 160ms var(--settle);
+}
+
+.button:hover {
+  background: #c5f582;
+}
+
+.button:active {
+  transform: scale(0.97);
+}
+
+.actions a:not(.button) {
+  padding-block: 0.75rem;
+}
+
+.promise .quiet {
+  margin-top: 1.25rem;
+  font-size: 0.9375rem;
+}
+
+/* One thing it does, and a picture of it */
+
+.feature {
+  padding-block: clamp(3.5rem, 8vw, 7rem);
+}
+
+.feature-text {
+  padding-inline: var(--edge);
+}
+
+.feature-text p {
+  max-width: 34rem;
+  margin-top: 1.25rem;
+  color: var(--quiet);
+}
+
+.feature-text h2 + p {
+  font-size: 1.125rem;
+}
+
+/* Every run: a list that goes on below the picture. Blending drops the app's darker ground. */
+
+.runs .feature-text {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 1rem clamp(2rem, 6vw, 6rem);
+  align-items: end;
+}
+
+.runs .feature-text p {
+  margin-top: 0;
+}
+
+.runs-picture {
+  margin: clamp(2.5rem, 5vw, 4.5rem) var(--edge) 0;
+  overflow: hidden;
+  mix-blend-mode: lighten;
+  mask-image: linear-gradient(#000 52%, transparent 97%);
+}
+
+.runs-picture img {
+  width: 100%;
+}
+
+/* The game, as wide as the page */
+
+.again {
+  position: relative;
+  padding-bottom: 0;
+}
+
+.again-picture {
+  position: relative;
+  height: clamp(22rem, 47vw, 56rem);
+  margin-top: clamp(-9rem, -7vw, -1rem);
+  overflow: clip;
+  mask-image: linear-gradient(transparent, #000 34%, #000 95%, transparent);
+}
+
+.again-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0% 100%;
+  transform-origin: 0% 100%;
+}
+
+.again .feature-text {
+  position: relative;
+  z-index: 1;
+}
+
+/* A window of the app beside its text */
+
+.beside {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 9fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+  padding-inline: var(--edge);
+}
+
+.beside.turned {
+  grid-template-columns: minmax(0, 9fr) minmax(0, 5fr);
+}
+
+.beside .feature-text {
+  padding-inline: 0;
+}
+
+.beside.turned .feature-text {
+  order: 1;
+}
+
+/* The radii are the app window's own, so its corners follow the picture at any size. */
+.window img {
+  width: 100%;
+  border-radius: 2.7% / 4%;
+}
+
+/* What the YouTube permissions are for */
+
+.access {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem clamp(1.5rem, 4vw, 4rem);
+  padding: clamp(3rem, 6vw, 5rem) var(--edge) clamp(3.5rem, 8vw, 7rem);
+}
+
+.access h3 {
+  font-size: 1.125rem;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+}
+
+.access p {
+  margin-top: 0.5rem;
+  color: var(--quiet);
+}
+
+/* Getting it */
+
+.start {
+  padding: clamp(4rem, 9vw, 8rem) var(--edge);
+  border-top: 1px solid var(--line);
+}
+
+.start ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem clamp(1.5rem, 4vw, 4rem);
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+  list-style: none;
+  counter-reset: step;
+}
+
+.start li {
+  counter-increment: step;
+  font-size: 1.125rem;
+}
+
+.start li::before {
+  content: counter(step);
+  display: block;
+  margin-bottom: 0.75rem;
+  color: var(--lime);
+  font-size: clamp(2.5rem, 4.6vw, 4rem);
+  font-weight: 620;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+/* Bottom of every page */
+
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  align-items: baseline;
+  padding: 2.5rem var(--edge) 3rem;
+  border-top: 1px solid var(--line);
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+.bottom p {
+  flex: 1 1 22rem;
+}
+
+.bottom nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+}
+
+.bottom nav a {
+  padding-block: 0.375rem;
+}
+
+.bottom a:hover {
+  color: var(--ink);
+}
+
+/* Something to read: the privacy policy */
+
+.reading {
+  max-width: calc(44rem + 2 * var(--edge));
+  margin-inline: auto;
+  padding: clamp(2.5rem, 7vw, 6rem) var(--edge) clamp(4rem, 9vw, 8rem);
+  line-height: 1.7;
+}
+
+.reading h1 {
+  font-size: clamp(2.5rem, 6vw, 4rem);
+  font-weight: 640;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.reading h1 + p {
+  margin-top: 1rem;
+  color: var(--quiet);
+}
+
+.reading h2 {
+  margin-top: 3.75rem;
+  font-size: 1.625rem;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.reading h3 {
+  margin-top: 2.25rem;
+  font-size: 1.125rem;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+}
+
+.reading :is(p, ul, table) {
+  margin-top: 1rem;
+}
+
+.reading h3 + :is(p, ul) {
+  margin-top: 0.5rem;
+}
+
+.reading ul {
+  padding-left: 1.15em;
+}
+
+.reading li + li {
+  margin-top: 0.5rem;
+}
+
+.reading li::marker {
+  color: var(--quiet);
+}
+
+.reading b {
+  font-weight: 620;
+}
+
+.reading .address {
+  white-space: nowrap;
+}
+
+/* The policy in a few lines, before the whole of it */
+.reading .short {
+  margin-top: 2.5rem;
+  padding: 0;
+  list-style: none;
+  font-size: clamp(1.25rem, 2.3vw, 1.5rem);
+  font-weight: 540;
+  line-height: 1.45;
+  letter-spacing: -0.02em;
+}
+
+.reading .short li + li {
+  margin-top: 0.85rem;
+}
+
+.reading .short + p {
+  margin-top: 2.75rem;
+}
+
+.reading code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.reading table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.reading :is(th, td) {
+  padding: 0.85rem 1.25rem 0.85rem 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.reading thead th {
+  border-top: 0;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.reading tbody th {
+  width: 27%;
+  font-weight: 620;
+}
+
+@media (max-width: 860px) {
+  .poster-screen {
+    top: 36%;
+    right: -30%;
+    width: max(128%, 78cqh);
+    border-radius: 0.4rem;
+    transform: translateY(-50%) perspective(900px) rotateY(-10deg) rotateZ(-5deg);
+  }
+
+  .poster-screen::after {
+    background:
+      linear-gradient(0deg, var(--ground), rgb(16 19 15 / 80%) 20%, transparent 62%),
+      linear-gradient(90deg, rgb(16 19 15 / 70%), transparent 46%);
+  }
+
+  .poster-title {
+    --size: min(22cqw, 30cqh);
+    top: auto;
+    bottom: 6.5rem;
+    transform: none;
+  }
+
+  .runs .feature-text,
+  .beside,
+  .beside.turned,
+  .access,
+  .start ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .runs .feature-text p {
+    margin-top: 0.25rem;
+  }
+
+  /* At the page's width the list would be too small to read, so it runs out of the page instead. */
+  .runs-picture {
+    margin-right: 0;
+  }
+
+  .runs-picture img {
+    width: 56rem;
+    max-width: none;
+  }
+
+  .again-picture {
+    height: clamp(24rem, 105vw, 36rem);
+    margin-top: 0;
+  }
+
+  .beside.turned .feature-text {
+    order: 0;
+  }
+
+  /* On a phone the window goes on past the edge, at a size where its text can still be read. */
+  .window {
+    margin-right: calc(-1 * var(--edge));
+    overflow: hidden;
+  }
+
+  .window img {
+    width: max(100%, 38rem);
+    max-width: none;
+  }
+
+  .reading table,
+  .reading :is(tbody, tr, th, td) {
+    display: block;
+    width: auto;
+  }
+
+  .reading thead {
+    display: none;
+  }
+
+  .reading tr {
+    padding-block: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .reading tbody :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes settle {
+    from {
+      opacity: 0;
+      translate: 0 14px;
+    }
+  }
+
+  .poster-title {
+    animation: settle 850ms var(--settle) both;
+  }
+
+  .poster-screen {
+    animation: settle 1100ms 90ms var(--settle) both;
+  }
+
+  /* Pictures catch up with the page as they are scrolled to. They only ever move, so that nothing is
+     missing where no one scrolls, such as in a picture of the whole page. */
+  @supports (animation-timeline: view()) {
+    @keyframes arrive {
+      from {
+        translate: 0 5rem;
+      }
+    }
+
+    @keyframes drift {
+      from {
+        transform: scale(1.14);
+      }
+    }
+
+    .runs-picture,
+    .window {
+      animation: arrive linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+
+    .again-picture img {
+      animation: drift linear both;
+      animation-timeline: view();
+    }
+  }
+}

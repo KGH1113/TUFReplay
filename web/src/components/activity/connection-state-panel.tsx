@@ -1,7 +1,10 @@
+import type { ReactNode } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { ReconnectButton } from "@/components/activity/connection-status";
 import { useConnectionStatePanelViewModel } from "@/hooks/activity/use-connection-state-panel";
 import type { ConnectionStatus } from "@/models/activity/activity-model";
 import type { IpcVersionMismatchDirection } from "@/ports/local-message-peer";
+import { type SitePage, sitePageAddress } from "@/shared/config/site-pages";
 import { cn } from "@/shared/lib/cn";
 import { DetailsToggle } from "@/shared/ui/details-toggle";
 
@@ -87,7 +90,34 @@ export function ConnectionStatePanel({
             {viewModel.diagnostic}
           </p>
         </DetailsToggle>
+        <NewHere />
       </section>
     </div>
+  );
+}
+
+/** Without the game, this is all a visitor who does not know TUFReplay gets to see. */
+function NewHere() {
+  const { t } = useTranslation("activity");
+  return (
+    <p className="mt-6 text-xs text-muted-foreground">
+      <Trans
+        t={t}
+        i18nKey="connection.newHere"
+        components={{ about: <SiteLink to="about" />, policy: <SiteLink to="privacy" /> }}
+      />
+    </p>
+  );
+}
+
+function SiteLink({ to, children }: { to: SitePage; children?: ReactNode }) {
+  const { i18n } = useTranslation();
+  return (
+    <a
+      href={sitePageAddress(to, i18n.resolvedLanguage)}
+      className="rounded-sm text-foreground/85 underline decoration-muted-foreground/50 underline-offset-2 outline-none hover:text-foreground hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {children}
+    </a>
   );
 }
