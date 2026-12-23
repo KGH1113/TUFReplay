@@ -30,7 +30,7 @@ https://github.com/user-attachments/assets/3f516781-16d8-4dbb-806e-d28e161f12f5
 
 ### Make a video
 
-Turn a run into a video with [OrbitRender](https://github.com/imnyang/OrbitRender), then upload it to your own YouTube channel.
+Turn a run into a video with [OrbitRender](https://github.com/imnyang/OrbitRender), then upload it to your own YouTube channel with any frame or image as its thumbnail.
 
 https://github.com/user-attachments/assets/4ff8e560-0aed-4fb5-8450-0f57c5941387
 
