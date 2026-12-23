@@ -137,11 +137,13 @@ public static class ReplayInputPatches
   }
 
   // ESC in the editor's play mode belongs to the editor, which goes back to edit mode. The
-  // controller's Update also pauses the game on ESC (the pause menu outside the editor), and which
-  // of the two runs first is up to Unity: after a replay has paused and resumed the game (the
-  // controller is disabled while paused) the controller can come first. The editor then sees a
-  // paused game, takes ESC as an edit-mode key (the file menu) and leaves the replay frozen behind
-  // its UI. So during a replay that pause is skipped and the editor handles ESC as in play.
+  // controller's Update also pauses the game on ESC (the pause menu outside the editor). ADOFAI
+  // keeps the controller disabled in the editor's play mode, but a replay that has paused and
+  // resumed the game leaves it enabled, and async input can hand it ESC a frame before the editor
+  // sees the key. The editor then finds a paused game, takes ESC as an edit-mode key (the file menu)
+  // and leaves the replay frozen behind its UI. So during a replay that pause is skipped and the
+  // editor handles ESC as in play. The editor's way back to edit mode pauses the game through the
+  // same call; that one has to run, or the level is reset but stays in play mode.
   [HarmonyPatch(typeof(scrController), nameof(scrController.TogglePauseGame))]
   [HarmonyPrefix]
   private static bool OnTogglePauseGamePrefix(scrController __instance, ref bool __result)
@@ -154,6 +156,7 @@ public static class ReplayInputPatches
         || __instance.paused
         || !ADOBase.isLevelEditor
         || scnEditor.instance == null
+        || scnEditor.instance.inStrictlyEditingMode
         || !RDInput.cancelPress
       )
         return true;
@@ -182,6 +185,24 @@ public static class ReplayInputPatches
     catch (Exception exception)
     {
       Main.Instance?.LogException(nameof(OnPlanetarySystemDiePrefix), exception);
+    }
+  }
+
+  // A drag under way ends before ADOFAI resets the level. Ended by the postfix, it would resume the
+  // game that the reset has just paused.
+  [HarmonyPatch(typeof(scnEditor), "SwitchToEditMode", new[] { typeof(bool) })]
+  [HarmonyPrefix]
+  private static void OnSwitchToEditModePrefix()
+  {
+    try
+    {
+      if (!IsActive)
+        return;
+      ReplaySessionService.DropTimelineScrub();
+    }
+    catch (Exception exception)
+    {
+      Main.Instance?.LogException(nameof(OnSwitchToEditModePrefix), exception);
     }
   }
 

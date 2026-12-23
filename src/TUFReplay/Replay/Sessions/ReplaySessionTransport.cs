@@ -315,6 +315,19 @@ public static partial class ReplaySessionService
       TrySetTimelinePaused(false, originTimeUs);
   }
 
+  // For a return to the editor, which resets the level: the drag ends where it is instead of going
+  // back to its origin. The level's tweens it paused play again, so that ADOFAI's ResetScene, which
+  // kills only playing ones, takes them too.
+  internal static void DropTimelineScrub()
+  {
+    if (_timelineScrubActive)
+    {
+      ReplayScrubPreview.End();
+      ResetTimelineScrubState();
+    }
+    LiveTweenFreeze.Release();
+  }
+
   // Pauses the replay's level right after it started, before its music is scheduled: ADOFAI's start
   // waits on scaled time, which stops while paused.
   internal static bool TryPauseForStartHold()
