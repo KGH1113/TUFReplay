@@ -24,6 +24,7 @@ internal static class YouTubeUploadSuite
     TestYouTubeTroubleIsWaitedOut(root);
     TestGameplayStopsTheUpload(root);
     TestClosingTheGameKeepsWhatArrived(root);
+    TestInterruptedUploadWaitsThirtyDays(root);
     TestCancelledUploadNeverComesBack(root);
     TestCancelAfterTheLastByte(root);
     TestPermanentRefusals(root);
@@ -71,6 +72,7 @@ internal static class YouTubeUploadSuite
         && (bool)sent["status"]["selfDeclaredMadeForKids"] == false,
       "The details did not arrive as they were written: " + sent
     );
+    Assert(YouTubeRepository.LoadVideo("run").ChannelId == "UC-test", "The video's channel was not remembered.");
     Assert(
       done.Video.Url == "https://youtu.be/video-1" && done.Video.Privacy == "private",
       "The result did not say what YouTube applied."
@@ -216,6 +218,39 @@ internal static class YouTubeUploadSuite
     );
     Assert(YouTubeRepository.LoadUnfinished() == null, "The finished upload would come back after a restart.");
     Console.WriteLine("PASS an upload the game closed on continues after the next start");
+  }
+
+  private static void TestInterruptedUploadWaitsThirtyDays(string root)
+  {
+    using var setup = new Setup(root, "upload-waits", 4 * Block);
+    setup.Server.NextUploadAnswers.Enqueue(null);
+    setup.Server.NextUploadAnswers.Enqueue(setup.Server.DropAfter(Block, before: () => setup.Uploads.Dispose()));
+    setup.Uploads.Start("run", "Cry", setup.Details, setup.Thumbnail);
+    setup.Uploads.Work.Wait();
+
+    void Age(int days)
+    {
+      using SqliteConnection connection = Database.OpenConnection();
+      using SqliteCommand command = connection.CreateCommand();
+      command.CommandText = "UPDATE youtube_unfinished_uploads SET started_at_utc=@time";
+      command.Parameters.AddWithValue("@time", YouTubeRepository.Text(DateTime.UtcNow.AddDays(-days)));
+      Assert(command.ExecuteNonQuery() == 1, "The interrupted upload was not kept.");
+    }
+
+    Age(29);
+    YouTubeUploads restarted = setup.CreateUploads();
+    restarted.Restore();
+    Assert(restarted.Snapshot()?.CanResume == true, "An upload was forgotten before its time.");
+    Assert(YouTubeRepository.LoadUnfinished().StartedAtUtc < DateTime.UtcNow.AddDays(-28), "It looked new again.");
+
+    Age(31);
+    restarted = setup.CreateUploads();
+    restarted.Restore();
+    Assert(
+      restarted.Snapshot() == null && YouTubeRepository.LoadUnfinished() == null && CountThumbnails() == 0,
+      "YouTube's part of an upload was kept for more than thirty days."
+    );
+    Console.WriteLine("PASS an interrupted upload can be continued for thirty days");
   }
 
   private static void TestCancelledUploadNeverComesBack(string root)
@@ -728,12 +763,18 @@ internal static class YouTubeUploadSuite
     // A database from the first builds with this feature keeps its video.
     command.CommandText =
       @"ALTER TABLE rendered_videos DROP COLUMN frame_rate; ALTER TABLE youtube_unfinished_uploads DROP COLUMN video_id;
-DROP TABLE youtube_unfinished_thumbnails;";
+ALTER TABLE youtube_unfinished_uploads DROP COLUMN started_at_utc; ALTER TABLE youtube_channels DROP COLUMN refreshed_at_utc;
+ALTER TABLE youtube_videos DROP COLUMN channel_id; ALTER TABLE youtube_videos DROP COLUMN refreshed_at_utc;
+DROP TABLE youtube_unfinished_thumbnails;
+INSERT INTO youtube_videos VALUES('run','video-1','Cry','private','Guhyeon','2026-12-23T00:00:00.0000000Z');
+INSERT INTO youtube_unfinished_uploads VALUES('run','upload','Cry','UC-test','a.mp4',1,'2026-12-23','{}',NULL,0);";
     command.ExecuteNonQuery();
     TUFReplay.Activity.Migrations.ActivitySchema.Ensure(connection);
     Assert(
       RenderedVideoRepository.Get("run") is { FrameRate: null, Width: 1920 }
-        && YouTubeRepository.LoadUnfinished() == null,
+        && YouTubeRepository.LoadChannel(FakeYouTube.ClientId).Handle == "@guhyeon"
+        && YouTubeRepository.LoadVideo("run") is { VideoId: "video-1", ChannelId: null, ChannelTitle: "Guhyeon" }
+        && YouTubeRepository.LoadUnfinished().StartedAtUtc > DateTime.UtcNow.AddMinutes(-1),
       "A database from an earlier build broke."
     );
     command.CommandText =
@@ -758,7 +799,7 @@ DROP TABLE youtube_unfinished_uploads; DROP TABLE youtube_unfinished_thumbnails;
       Privacy = "unlisted",
     };
 
-  private sealed class FakePause : IUploadPause
+  internal sealed class FakePause : IUploadPause
   {
     private int _paused;
     private Action _whilePlaying;

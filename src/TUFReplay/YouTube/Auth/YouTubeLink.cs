@@ -88,6 +88,16 @@ internal sealed class YouTubeLink : IDisposable
     }
   }
 
+  /// <summary>Whether something is linked and Google accepted it the last time it was asked.</summary>
+  public bool IsUsable
+  {
+    get
+    {
+      lock (_gate)
+        return HasAccess;
+    }
+  }
+
   // Holds _gate.
   private bool HasAccess => _channel != null && !_expired && !_unlinking;
 
@@ -109,17 +119,50 @@ internal sealed class YouTubeLink : IDisposable
       };
   }
 
-  /// <summary>Reads the saved link. The credential store stays closed until an upload needs it.</summary>
+  /// <summary>Reads the saved link. The credential store stays closed until something needs access.</summary>
   public void Restore()
   {
     if (!Available)
       return;
-    YouTubeChannelRecord channel = YouTubeRepository.LoadChannel(_clientId);
     lock (_gate)
     {
-      _channel = channel;
-      _expired = channel?.Expired == true;
+      _channel = YouTubeRepository.LoadChannel(_clientId);
+      _expired = _channel?.Expired == true;
     }
+  }
+
+  /// <summary>Whether what is known about the linked channel was read before <paramref name="time"/>.</summary>
+  public bool IsChannelOlderThan(DateTime time) => Available && YouTubeRepository.IsChannelOlderThan(_clientId, time);
+
+  /// <summary>Takes over what YouTube says about the linked channel now.</summary>
+  /// <param name="known">The channel as it was when YouTube was asked.</param>
+  public void Refresh(YouTubeChannelRecord known, YouTubeChannelRecord current)
+  {
+    lock (_gate)
+    {
+      // In the meantime it was unlinked, or another one took its place.
+      if (_channel != known || !HasAccess)
+        return;
+      YouTubeRepository.RefreshChannel(_clientId, current);
+      _channel = current;
+    }
+    if (!known.LooksLike(current))
+      Notify();
+  }
+
+  /// <summary>
+  /// Forgets a channel that was read before <paramref name="time"/>. A link that works stays, only
+  /// without its channel's name. Of one that expired, nothing else is left.
+  /// </summary>
+  public void ForgetOlderThan(DateTime time)
+  {
+    lock (_gate)
+    {
+      if (!YouTubeRepository.ForgetChannelsOlderThan(_clientId, time))
+        return;
+      Restore();
+    }
+    Notify();
   }
 
   /// <summary>
@@ -281,9 +324,9 @@ internal sealed class YouTubeLink : IDisposable
       throw;
     }
 
-    YouTubeRepository.SaveChannel(_clientId, channel);
     lock (_gate)
     {
+      YouTubeRepository.SaveChannel(_clientId, channel);
       if (_signIn == signIn)
         _signIn = null;
       _channel = channel;

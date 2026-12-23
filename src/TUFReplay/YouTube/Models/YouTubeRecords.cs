@@ -1,3 +1,5 @@
+using System;
+
 namespace TUFReplay.YouTube.Models;
 
 /// <summary>The linked channel. Its fields are null when the person did not let TUFReplay see it.</summary>
@@ -10,19 +12,28 @@ internal sealed class YouTubeChannelRecord
 
   /// <summary>Google no longer accepts the link. The channel stays, to say which one to link again.</summary>
   public bool Expired;
+
+  public bool LooksLike(YouTubeChannelRecord other) =>
+    Id == other.Id && Title == other.Title && Handle == other.Handle && AvatarUrl == other.AvatarUrl;
 }
 
-/// <summary>A run's video on YouTube, as YouTube described it when the upload finished.</summary>
+/// <summary>A run's video on YouTube, as YouTube last described it.</summary>
 public sealed class YouTubeVideoRecord
 {
   public string RunId;
   public string VideoId;
   public string Title;
   public string Privacy;
+
+  /// <summary>The channel it is on. Null for a video of the first builds that could upload.</summary>
+  public string ChannelId;
   public string ChannelTitle;
   public string UploadedAtUtc;
 
   public string Url => "https://youtu.be/" + VideoId;
+
+  public bool LooksLike(YouTubeVideoRecord other) =>
+    VideoId == other.VideoId && Title == other.Title && Privacy == other.Privacy && ChannelTitle == other.ChannelTitle;
 }
 
 /// <summary>What the person decided about the video. It is sent to YouTube exactly as it is here.</summary>
@@ -57,4 +68,5 @@ internal sealed class UnfinishedUpload
 
   /// <summary>Known once the video is on YouTube and only its picture is missing.</summary>
   public string VideoId;
+  public DateTime StartedAtUtc;
 }

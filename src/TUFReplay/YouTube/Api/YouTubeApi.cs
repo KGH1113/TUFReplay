@@ -13,12 +13,13 @@ using TUFReplay.YouTube.Models;
 
 namespace TUFReplay.YouTube.Api;
 
-/// <summary>The video YouTube made from a finished upload.</summary>
+/// <summary>A video on YouTube, as YouTube describes it.</summary>
 internal sealed class UploadedVideo
 {
   public string Id;
   public string Title;
   public string Privacy;
+  public string ChannelId;
   public string ChannelTitle;
 }
 
@@ -68,12 +69,33 @@ internal interface IYouTubeApi
 
   /// <summary>Gives a video on the channel its picture.</summary>
   Task SetThumbnailAsync(string accessToken, string videoId, VideoThumbnail thumbnail, CancellationToken cancellation);
+
+  /// <summary>
+  /// What YouTube says about up to <see cref="YouTubeApi.VideosAtOnce"/> videos now. It leaves out the
+  /// ones it no longer has, and other channels' private ones.
+  /// </summary>
+  Task<IReadOnlyList<UploadedVideo>> ReadVideosAsync(
+    string accessToken,
+    IEnumerable<string> videoIds,
+    CancellationToken cancellation
+  );
 }
 
 // https://developers.google.com/youtube/v3/guides/using_resumable_upload_protocol
 internal sealed class YouTubeApi : IYouTubeApi
 {
-  private const string ChannelUrl = "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true";
+  // Both questions name every field they want, as the privacy policy says. YouTube leaves out the rest.
+  private const string ChannelUrl =
+    "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true"
+    + "&fields=items(id,snippet(title,customUrl,thumbnails(default(url),medium(url))))";
+  private const string VideosUrl =
+    "https://www.googleapis.com/youtube/v3/videos?part=snippet,status"
+    + "&fields=kind,items(id,snippet(title,channelId,channelTitle),status(privacyStatus))&id=";
+  private const string VideosKind = "youtube#videoListResponse";
+
+  /// <summary>YouTube's limit for one question, which costs the same for one video as for fifty.</summary>
+  public const int VideosAtOnce = 50;
+
   private const string UploadUrl =
     "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status";
   private const string ThumbnailUrl =
@@ -222,6 +244,32 @@ internal sealed class YouTubeApi : IYouTubeApi
       );
   }
 
+  public async Task<IReadOnlyList<UploadedVideo>> ReadVideosAsync(
+    string accessToken,
+    IEnumerable<string> videoIds,
+    CancellationToken cancellation
+  )
+  {
+    using CancellationTokenSource timeout = Limit(cancellation);
+    using HttpRequestMessage request = Request(
+      HttpMethod.Get,
+      new Uri(VideosUrl + string.Join(",", videoIds.Select(Uri.EscapeDataString))),
+      accessToken
+    );
+    using HttpResponseMessage response = await _http.Value.SendAsync(request, timeout.Token).ConfigureAwait(false);
+    JObject body = await HttpJson.ReadObjectAsync(response, timeout.Token).ConfigureAwait(false);
+    if (!response.IsSuccessStatusCode)
+      throw YouTubeApiException.From((int)response.StatusCode, body);
+    // Google leaves out a list that is empty. A video that is not in it counts as deleted, so the
+    // answer has to say that it is one about videos.
+    if (HttpJson.Text(body, "kind") != VideosKind)
+      throw new HttpRequestException("YouTube's answer about videos was not readable.");
+    return (body["items"] as JArray ?? new JArray())
+      .Select(ReadVideo)
+      .Where(video => !string.IsNullOrEmpty(video.Id))
+      .ToArray();
+  }
+
   // HttpClient can wrap what the request body threw.
   private static YouTubeException LocalFailure(Exception exception)
   {
@@ -241,19 +289,24 @@ internal sealed class YouTubeApi : IYouTubeApi
     JObject body = await HttpJson.ReadObjectAsync(response, cancellation).ConfigureAwait(false);
     if (!response.IsSuccessStatusCode)
       throw YouTubeApiException.From((int)response.StatusCode, body);
-    string id = HttpJson.Text(body, "id");
-    if (string.IsNullOrEmpty(id))
+    UploadedVideo video = ReadVideo(body);
+    if (string.IsNullOrEmpty(video.Id))
       // The video exists; asking again brings the same answer.
       throw new HttpRequestException("YouTube's answer to the finished upload was not readable.");
-    return new UploadProgress
+    return new UploadProgress { Video = video };
+  }
+
+  private static UploadedVideo ReadVideo(JToken body)
+  {
+    var video = body as JObject;
+    JToken snippet = video?["snippet"];
+    return new UploadedVideo
     {
-      Video = new UploadedVideo
-      {
-        Id = id,
-        Title = HttpJson.Text(body["snippet"], "title"),
-        ChannelTitle = HttpJson.Text(body["snippet"], "channelTitle"),
-        Privacy = HttpJson.Text(body["status"], "privacyStatus"),
-      },
+      Id = HttpJson.Text(video, "id"),
+      Title = HttpJson.Text(snippet, "title"),
+      ChannelId = HttpJson.Text(snippet, "channelId"),
+      ChannelTitle = HttpJson.Text(snippet, "channelTitle"),
+      Privacy = HttpJson.Text(video?["status"], "privacyStatus"),
     };
   }
 

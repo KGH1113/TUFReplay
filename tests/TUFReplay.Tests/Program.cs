@@ -23,6 +23,7 @@ internal static class Program
         NativeSqliteLoader.Initialize();
         YouTubeLinkSuite.RunAll(root);
         YouTubeUploadSuite.RunAll(root);
+        YouTubeDataRefreshSuite.RunAll(root);
         return 0;
       }
       // Linux devices, the system SQLite and the Linux camera relay, without the macOS test natives.
@@ -74,6 +75,7 @@ internal static class Program
       RenderWebcamSuite.RunAll(root);
       YouTubeLinkSuite.RunAll(root);
       YouTubeUploadSuite.RunAll(root);
+      YouTubeDataRefreshSuite.RunAll(root);
       ActivityChartDownloadSuite.RunAll();
       ReplayNativeInputSuite.RunAll();
       LinuxNativeInputSuite.RunAll();

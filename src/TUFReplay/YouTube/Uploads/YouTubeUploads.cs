@@ -81,12 +81,20 @@ internal sealed class YouTubeUploads : IDisposable
     _progressEvery = progressEvery ?? ProgressEvery;
   }
 
-  /// <summary>Brings back the upload that was running when the game closed. It waits to be continued.</summary>
+  /// <summary>
+  /// Brings back the upload that was running when the game closed. It waits to be continued, though not
+  /// longer than YouTube's part of it may be kept.
+  /// </summary>
   public void Restore()
   {
     UnfinishedUpload unfinished = YouTubeRepository.LoadUnfinished();
     if (unfinished?.Details == null)
       return;
+    if (unfinished.StartedAtUtc < DateTime.UtcNow - YouTubeRepository.KeepAtMost)
+    {
+      YouTubeRepository.DeleteUnfinished(unfinished.Id);
+      return;
+    }
     lock (_gate)
       _job = new Job(unfinished)
       {
@@ -124,6 +132,7 @@ internal sealed class YouTubeUploads : IDisposable
       File = file,
       Details = details,
       Thumbnail = thumbnail,
+      StartedAtUtc = DateTime.UtcNow,
     };
     YouTubeRepository.SaveThumbnail(upload);
     return Run(new Job(upload));
@@ -341,6 +350,7 @@ internal sealed class YouTubeUploads : IDisposable
       VideoId = video.Id,
       Title = video.Title ?? job.Upload.Details.Title,
       Privacy = video.Privacy ?? job.Upload.Details.Privacy,
+      ChannelId = video.ChannelId,
       ChannelTitle = video.ChannelTitle,
       UploadedAtUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
     };

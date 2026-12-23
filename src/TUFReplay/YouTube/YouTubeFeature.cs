@@ -5,6 +5,7 @@ using TUFReplay.Shared.Credentials;
 using TUFReplay.Shared.Unity;
 using TUFReplay.YouTube.Api;
 using TUFReplay.YouTube.Auth;
+using TUFReplay.YouTube.Retention;
 using TUFReplay.YouTube.Uploads;
 using UnityEngine;
 
@@ -18,6 +19,7 @@ public sealed class YouTubeFeature
 {
   // Made by the first request, off the game thread: loading .NET's HTTP client takes a moment.
   private Lazy<HttpClient> _http;
+  private StoredDataRefresh _refresh;
 
   internal YouTubeLink Link { get; private set; }
   internal YouTubeUploads Uploads { get; private set; }
@@ -47,11 +49,14 @@ public sealed class YouTubeFeature
       // Uploading starts from scratch then; recording and replays do not depend on it.
       Main.Instance?.LogException("YouTube/Restore", exception);
     }
+    _refresh = new StoredDataRefresh(Link, youTube, pause);
+    _refresh.Start();
   }
 
   /// <summary>An upload that is still running stops here and can be continued after the next start.</summary>
   public void Disable()
   {
+    _refresh?.Dispose();
     Uploads?.Dispose();
     Link?.Dispose();
     if (_http?.IsValueCreated == true)

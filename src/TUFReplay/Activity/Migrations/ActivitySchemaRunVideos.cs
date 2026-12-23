@@ -11,6 +11,7 @@ public static partial class ActivitySchema
   // youtube_channels holds nothing secret: the refresh token is in the system's credential store.
   // session_url lets whoever has it finish that one upload for about a week, and nothing else.
   // An unfinished upload's picture has its own table, because the upload is written every few seconds.
+  // refreshed_at_utc is when YouTube last told the row again, and empty as long as it only did once.
   private static void EnsureRunVideoTables(SqliteConnection connection)
   {
     using SqliteCommand command = connection.CreateCommand();
@@ -30,7 +31,8 @@ CREATE TABLE IF NOT EXISTS youtube_channels (
   handle TEXT,
   avatar_url TEXT,
   expired INTEGER NOT NULL DEFAULT 0,
-  linked_at_utc TEXT NOT NULL
+  linked_at_utc TEXT NOT NULL,
+  refreshed_at_utc TEXT
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS youtube_videos (
   run_id TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
@@ -38,7 +40,9 @@ CREATE TABLE IF NOT EXISTS youtube_videos (
   title TEXT NOT NULL,
   privacy TEXT NOT NULL,
   channel_title TEXT,
-  uploaded_at_utc TEXT NOT NULL
+  uploaded_at_utc TEXT NOT NULL,
+  channel_id TEXT,
+  refreshed_at_utc TEXT
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS youtube_unfinished_uploads (
   run_id TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
@@ -51,7 +55,8 @@ CREATE TABLE IF NOT EXISTS youtube_unfinished_uploads (
   details_json TEXT NOT NULL,
   session_url TEXT,
   uploaded_bytes INTEGER NOT NULL DEFAULT 0,
-  video_id TEXT
+  video_id TEXT,
+  started_at_utc TEXT
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS youtube_unfinished_thumbnails (
   upload_id TEXT PRIMARY KEY,
@@ -61,5 +66,9 @@ CREATE TABLE IF NOT EXISTS youtube_unfinished_thumbnails (
     command.ExecuteNonQuery();
     AddColumnIfMissing(connection, "rendered_videos", "frame_rate", "INTEGER");
     AddColumnIfMissing(connection, "youtube_unfinished_uploads", "video_id", "TEXT");
+    AddColumnIfMissing(connection, "youtube_unfinished_uploads", "started_at_utc", "TEXT");
+    AddColumnIfMissing(connection, "youtube_channels", "refreshed_at_utc", "TEXT");
+    AddColumnIfMissing(connection, "youtube_videos", "channel_id", "TEXT");
+    AddColumnIfMissing(connection, "youtube_videos", "refreshed_at_utc", "TEXT");
   }
 }

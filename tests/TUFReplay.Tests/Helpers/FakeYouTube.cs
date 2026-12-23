@@ -32,9 +32,17 @@ internal sealed class FakeYouTube : HttpMessageHandler
   public readonly Queue<Func<HttpRequestMessage, Task<HttpResponseMessage>>> NextThumbnailAnswers = new();
   public byte[] Thumbnail;
 
+  /// <summary>The same for questions about videos.</summary>
+  public readonly Queue<Func<HttpRequestMessage, Task<HttpResponseMessage>>> NextVideoAnswers = new();
+
+  /// <summary>What it has by video ID. A private one only shows to its own channel.</summary>
+  public readonly Dictionary<string, FakeVideo> Videos = new();
+
   public bool Offline;
   public bool AccessLost;
   public bool HasChannel = true;
+  public int ChannelReads;
+  public string ChannelId = "UC-test";
   public string ChannelTitle = "Guhyeon <ADOFAI>";
   public string GrantedScopes = YouTubeOAuthClient.UploadScope + " " + YouTubeOAuthClient.ChannelScope;
   public string RefreshToken = "refresh-secret";
@@ -73,7 +81,9 @@ internal sealed class FakeYouTube : HttpMessageHandler
       "A YouTube request came without the access token."
     );
     if (path == "/youtube/v3/channels")
-      return Channels();
+      return Refusal() ?? Channels(Form(request.RequestUri.Query.TrimStart('?')));
+    if (path == "/youtube/v3/videos")
+      return await ReadVideosAsync(request);
     if (path == "/upload/youtube/v3/thumbnails/set")
       return await SetThumbnailAsync(request);
     return await UploadAsync(request);
@@ -121,8 +131,20 @@ internal sealed class FakeYouTube : HttpMessageHandler
       : Json(HttpStatusCode.OK, new JObject());
   }
 
-  private HttpResponseMessage Channels() =>
-    Json(
+  // What both questions about the channel answer without the permission to read it.
+  private HttpResponseMessage Refusal() =>
+    AccessLost ? Refuse(401, "authError")(null).Result
+    : !GrantedScopes.Contains(YouTubeOAuthClient.ChannelScope) ? Refuse(403, "insufficientPermissions")(null).Result
+    : null;
+
+  private HttpResponseMessage Channels(Dictionary<string, string> query)
+  {
+    Interlocked.Increment(ref ChannelReads);
+    TestFixture.Assert(
+      query["fields"] == "items(id,snippet(title,customUrl,thumbnails(default(url),medium(url))))",
+      "More was asked about the channel than the privacy policy says: " + query["fields"]
+    );
+    return Json(
       HttpStatusCode.OK,
       new JObject
       {
@@ -130,7 +152,7 @@ internal sealed class FakeYouTube : HttpMessageHandler
           ? new JArray(
             new JObject
             {
-              ["id"] = "UC-test",
+              ["id"] = ChannelId,
               ["snippet"] = new JObject
               {
                 ["title"] = ChannelTitle,
@@ -142,6 +164,34 @@ internal sealed class FakeYouTube : HttpMessageHandler
           : new JArray(),
       }
     );
+  }
+
+  private async Task<HttpResponseMessage> ReadVideosAsync(HttpRequestMessage request)
+  {
+    Dictionary<string, string> query = Form(request.RequestUri.Query.TrimStart('?'));
+    string[] ids = query["id"].Split(',');
+    lock (_gate)
+      Log.Add("videos " + ids.Length);
+    TestFixture.Assert(
+      query["part"] == "snippet,status" && ids.Length <= 50 && ids.Distinct().Count() == ids.Length,
+      "YouTube was asked wrongly: " + request.RequestUri
+    );
+    if (NextVideoAnswers.TryDequeue(out var answer) && answer != null)
+      return await answer(request);
+    HttpResponseMessage refusal = Refusal();
+    if (refusal != null)
+      return refusal;
+    var found = new JArray(
+      from id in ids
+      where Videos.TryGetValue(id, out FakeVideo video) && (video.Privacy != "private" || video.ChannelId == ChannelId)
+      select Videos[id].ToJson(id)
+    );
+    var body = new JObject { ["kind"] = "youtube#videoListResponse" };
+    // Google leaves out an empty list when an answer is asked for by its fields.
+    if (found.Count > 0)
+      body["items"] = found;
+    return Json(HttpStatusCode.OK, body);
+  }
 
   private async Task<HttpResponseMessage> SetThumbnailAsync(HttpRequestMessage request)
   {
@@ -236,7 +286,12 @@ internal sealed class FakeYouTube : HttpMessageHandler
       new JObject
       {
         ["id"] = "video-" + _sessions,
-        ["snippet"] = new JObject { ["title"] = Metadata["snippet"]["title"], ["channelTitle"] = ChannelTitle },
+        ["snippet"] = new JObject
+        {
+          ["title"] = Metadata["snippet"]["title"],
+          ["channelId"] = ChannelId,
+          ["channelTitle"] = ChannelTitle,
+        },
         ["status"] = new JObject
         {
           ["uploadStatus"] = "uploaded",
@@ -308,6 +363,22 @@ internal sealed class FakeYouTube : HttpMessageHandler
     body.Split('&')
       .Select(pair => pair.Split('=', 2))
       .ToDictionary(pair => pair[0], pair => Uri.UnescapeDataString(pair[1].Replace('+', ' ')));
+
+  internal sealed record FakeVideo(string Title, string Privacy, string ChannelId, string ChannelTitle)
+  {
+    public JObject ToJson(string id) =>
+      new()
+      {
+        ["id"] = id,
+        ["snippet"] = new JObject
+        {
+          ["title"] = Title,
+          ["channelId"] = ChannelId,
+          ["channelTitle"] = ChannelTitle,
+        },
+        ["status"] = new JObject { ["privacyStatus"] = Privacy },
+      };
+  }
 
   private sealed class BreakingStream : MemoryStream
   {
