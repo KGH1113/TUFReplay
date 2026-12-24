@@ -5,7 +5,12 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { useTranslation } from "react-i18next";
 import { SidebarSettingButton } from "@/components/shell/sidebar-setting-button";
 import type { ConnectionStatus } from "@/models/activity/activity-model";
-import { type MicrophoneDevice, recordsFromBluetooth } from "@/models/microphone/microphone-model";
+import {
+  chosenMicrophone,
+  type MicrophoneDevice,
+  recordsFromBluetooth,
+} from "@/models/microphone/microphone-model";
+import { cn } from "@/shared/lib/cn";
 import { Switch } from "@/shared/ui/switch";
 
 const SYSTEM_DEFAULT_VALUE = "__tufreplay_system_default__";
@@ -49,14 +54,19 @@ export function MicrophoneDeviceMenu({
   const { t: commonT } = useTranslation("common");
   const locale = i18n.resolvedLanguage ?? "en";
   const connected = connectionStatus === "online";
-  const selectedName =
-    selectedDeviceId === null
-      ? t("systemDefault")
-      : (devices.find((device) => device.id === selectedDeviceId)?.name ?? selectedDeviceId);
-  const selectedValue = selectedDeviceId ?? SYSTEM_DEFAULT_VALUE;
+  const chosen = chosenMicrophone({ devices, selectedDeviceId });
+  const disconnected = enabled && chosen?.connected === false;
+  const selectedName = chosen ? (chosen.name ?? t("chosenDevice")) : t("systemDefault");
+  const selectedValue = chosen?.id ?? SYSTEM_DEFAULT_VALUE;
   const saving = pendingDeviceId !== undefined || pendingEnabled !== undefined;
   const bluetoothInUse =
     enabled && recordsFromBluetooth({ devices, defaultDeviceBluetooth, selectedDeviceId });
+  const inputStatus = disconnected ? t("notConnected") : selectedName;
+  const warning = disconnected
+    ? t("notConnectedWarning")
+    : bluetoothInUse
+      ? t("bluetoothWarning")
+      : null;
 
   return (
     <DropdownMenuPrimitive.Root onOpenChange={(open) => open && onRefresh()}>
@@ -65,14 +75,16 @@ export function MicrophoneDeviceMenu({
           icon={Mic01Icon}
           label={commonT("settings.microphone")}
           value={
-            connected ? (enabled ? selectedName : t("off")) : commonT("settings.needsConnection")
+            connected ? (enabled ? inputStatus : t("off")) : commonT("settings.needsConnection")
           }
-          attention={connected && (bluetoothInUse || Boolean(error))}
+          attention={connected && (Boolean(warning) || Boolean(error))}
           disabled={!connected}
           aria-label={
             connected
               ? enabled
-                ? t("selectCurrent", { name: selectedName })
+                ? t("selectCurrent", {
+                    name: disconnected ? `${selectedName}, ${inputStatus}` : selectedName,
+                  })
                 : t("inputOff")
               : t("connectToSelect")
           }
@@ -117,6 +129,14 @@ export function MicrophoneDeviceMenu({
               {t("locked")}
             </p>
           ) : null}
+          {warning ? (
+            <p
+              role="status"
+              className="mx-1 mb-2 break-keep rounded-md bg-amber-500/12 px-2 py-1.5 text-xs leading-relaxed text-amber-700 dark:text-amber-300"
+            >
+              {warning}
+            </p>
+          ) : null}
           {enabled ? (
             <>
               <DropdownMenuPrimitive.Separator className="my-1 h-px bg-border" />
@@ -131,6 +151,15 @@ export function MicrophoneDeviceMenu({
                   description={t("systemDefaultDescription")}
                   disabled={saving}
                 />
+                {disconnected ? (
+                  <MicrophoneItem
+                    value={selectedValue}
+                    name={selectedName}
+                    description={inputStatus}
+                    disabled
+                    attention
+                  />
+                ) : null}
                 {devices.map((device) => (
                   <MicrophoneItem
                     key={device.id}
@@ -149,14 +178,6 @@ export function MicrophoneDeviceMenu({
                 <p className="px-2.5 py-2 text-xs text-muted-foreground">{t("noneDetected")}</p>
               ) : null}
             </>
-          ) : null}
-          {bluetoothInUse ? (
-            <p
-              role="status"
-              className="mx-1 mt-1 rounded-md bg-amber-500/12 px-2 py-1.5 text-xs leading-relaxed text-amber-700 dark:text-amber-300"
-            >
-              {t("bluetoothWarning")}
-            </p>
           ) : null}
           {error ? (
             <p
@@ -202,22 +223,30 @@ function MicrophoneItem({
   name,
   description,
   disabled,
+  attention = false,
 }: {
   value: string;
   name: string;
   description: string;
   disabled: boolean;
+  /** Stays readable though it can't be picked. */
+  attention?: boolean;
 }) {
   return (
     <DropdownMenuPrimitive.RadioItem
       value={value}
       disabled={disabled}
       onSelect={(event) => event.preventDefault()}
-      className="relative flex cursor-default select-none items-center rounded-lg py-2 pl-2.5 pr-9 outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted/70"
+      className={cn(
+        "relative flex cursor-default select-none items-center rounded-lg py-2 pl-2.5 pr-9 outline-none transition-colors data-[disabled]:pointer-events-none data-[highlighted]:bg-muted/70",
+        !attention && "data-[disabled]:opacity-50",
+      )}
     >
       <div className="min-w-0">
         <p className="truncate text-sm font-medium">{name}</p>
-        <p className="truncate text-xs text-muted-foreground">{description}</p>
+        <p className={cn("truncate text-xs", attention ? "text-warning" : "text-muted-foreground")}>
+          {description}
+        </p>
       </div>
       <DropdownMenuPrimitive.ItemIndicator className="absolute right-2.5 grid size-5 place-items-center rounded-full bg-primary/15 text-primary">
         <HugeiconsIcon aria-hidden="true" icon={Tick02Icon} size={13} strokeWidth={2.4} />

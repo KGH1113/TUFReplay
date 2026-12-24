@@ -5,9 +5,10 @@ import { useApiPromise } from "@/api/app-api-provider";
 import i18n from "@/i18n/i18n";
 import type { ConnectionStatus } from "@/models/activity/activity-model";
 import { localizedErrorMessage } from "@/models/activity/localized-error";
-import type {
-  MicrophoneDevicesState,
-  MicrophoneTimingSettings,
+import {
+  chosenMicrophone,
+  type MicrophoneDevicesState,
+  type MicrophoneTimingSettings,
 } from "@/models/microphone/microphone-model";
 import { microphoneQueryKeys } from "@/state/microphone/microphone-queries";
 
@@ -29,6 +30,12 @@ export function useMicrophoneDevices(connectionStatus: ConnectionStatus) {
     queryFn: async () => (await apiPromise).microphone.getDevices(),
     enabled: connectionStatus === "online",
     staleTime: DEVICE_REFRESH_MAX_AGE_MS,
+    refetchOnWindowFocus: true,
+    // Sees the chosen microphone come back. Listing devices costs the game time, so not during a run.
+    refetchInterval: ({ state: { data } }) =>
+      data?.enabled && !data.toggleLocked && chosenMicrophone(data)?.connected === false
+        ? DEVICE_REFRESH_MAX_AGE_MS
+        : false,
   });
   useEffect(() => {
     let disposed = false;

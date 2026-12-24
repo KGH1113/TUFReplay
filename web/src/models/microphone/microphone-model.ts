@@ -34,6 +34,35 @@ export function mapMicrophoneTimingSettings(dto: MicrophoneTimingSettingsDto) {
   };
 }
 
+/** The microphone the player chose, or null for the system default. */
+export function chosenMicrophone({
+  devices,
+  selectedDeviceId: id,
+}: {
+  devices: MicrophoneDevice[];
+  selectedDeviceId: string | null;
+}): { id: string; name: string | null; connected: boolean } | null {
+  if (id === null) return null;
+  // Settings from older versions hold the device's name, which the recorder accepts if it is unique.
+  const named = devices.filter((device) => device.name === id);
+  const device =
+    devices.find((device) => device.id === id) ?? (named.length === 1 ? named[0] : null);
+  return device
+    ? { id: device.id, name: device.name, connected: true }
+    : { id, name: nameFromId(id, devices), connected: false };
+}
+
+/**
+ * A device that is not connected leaves only its saved ID to name it by. On Windows and Linux that
+ * is the name itself. macOS puts the name into a USB device's ID and uses codes for the others.
+ */
+function nameFromId(id: string, devices: MicrophoneDevice[]) {
+  const [engine, , usbName] = id.split(":");
+  if (engine === "AppleUSBAudioEngine") return usbName || null;
+  const namesAreIds = devices.length > 0 && devices.every((device) => device.id === device.name);
+  return namesAreIds ? id : null;
+}
+
 /** A Bluetooth headset microphone switches the headset to its lower-quality call mode. */
 export function recordsFromBluetooth(state: {
   devices: MicrophoneDevice[];
