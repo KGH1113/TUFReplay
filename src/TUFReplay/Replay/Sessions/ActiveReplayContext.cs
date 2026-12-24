@@ -59,6 +59,6 @@ public class ActiveReplayContext
     NativeInputPlayer?.SkipTo(timeUs);
     KeyFeed?.SkipTo(timeUs, nowTicks);
     ReplaySessions.SeekEvents(timeUs, nowTicks);
-    KeyFeed?.RestoreCounts(nowTicks);
+    KeyFeed?.RestoreKeys(nowTicks);
   }
 }

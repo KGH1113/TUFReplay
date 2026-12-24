@@ -80,7 +80,7 @@ internal static class CGEventCaptureRegressionSuite
       RecordInputTracker.SetCaptureWindowActive(true);
       var initial = Drain();
       Assert(
-        initial.Length == 1 && initial[0].Key == 128 && initial[0].Down,
+        initial.Length == 1 && initial[0].Key == 128 && initial[0].Down && initial[0].HeldAtCapture,
         "Focus entry lost the held mouse-button checkpoint."
       );
       long oldTimestamp = Stopwatch.GetTimestamp();
@@ -93,7 +93,8 @@ internal static class CGEventCaptureRegressionSuite
       source.Emit(oldTimestamp, true); // Delayed native backlog from before resume.
       Assert(Drain().Length == 0, "Focus resume accepted stale input backlog.");
       source.Emit(Stopwatch.GetTimestamp(), true);
-      Assert(Drain().Length == 1, "Current foreground input was rejected.");
+      var foreground = Drain();
+      Assert(foreground.Length == 1 && !foreground[0].HeldAtCapture, "A new foreground press became a snapshot.");
       Assert(
         RecordInputTracker.CaptureStartTimestampTicks == boundary,
         "Focus changes moved the run's media boundary."

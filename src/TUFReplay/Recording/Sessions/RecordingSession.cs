@@ -753,13 +753,15 @@ public class RecordingSession
     _previousInputAnchor = current;
   }
 
-  private static RecordInputFlags ToRecordInputFlags(bool down, bool extendedKey)
+  private static RecordInputFlags ToRecordInputFlags(NativeInputTransition input)
   {
     RecordInputFlags flags = RecordInputFlags.Async;
-    if (down)
+    if (input.Down)
       flags |= RecordInputFlags.Down;
-    if (extendedKey)
+    if (input.ExtendedKey)
       flags |= RecordInputFlags.ExtendedKey;
+    if (input.HeldAtCapture)
+      flags |= RecordInputFlags.HeldAtCapture;
     return flags;
   }
 
@@ -849,13 +851,7 @@ public class RecordingSession
         );
       }
 
-      AddInputLocked(
-        timeUs,
-        input.Key,
-        ToRecordInputFlags(input.Down, input.ExtendedKey),
-        input.NativeCode,
-        input.NativeFlags
-      );
+      AddInputLocked(timeUs, input.Key, ToRecordInputFlags(input), input.NativeCode, input.NativeFlags);
       mapped++;
     }
 

@@ -28,6 +28,7 @@ internal sealed class ReplayProvider
   internal const string EndName = "OnReplayEnd";
   internal const string ClockName = "OnReplayClock";
   internal const string KeyName = "OnReplayKey";
+  internal const string KeyStateName = "OnReplayKeyState";
   internal const string KeyCountName = "OnReplayKeyCount";
   internal const string CanvasesName = "GetReplayCanvases";
   internal const string BeforeCaptureName = "OnBeforeFrameCapture";
@@ -45,6 +46,7 @@ internal sealed class ReplayProvider
     EndName,
     ClockName,
     KeyName,
+    KeyStateName,
     KeyCountName,
     CanvasesName,
     BeforeCaptureName,
@@ -72,6 +74,7 @@ internal sealed class ReplayProvider
   internal readonly Action<long> Clock;
   internal readonly Action<KeyCode, int?, bool, long> Key;
   internal readonly Action<KeyCode, int?, int, long> KeyCount;
+  internal readonly Action<KeyCode, int?, bool, long> KeyState;
   internal readonly Func<IEnumerable<Canvas>> Canvases;
   internal readonly Func<Canvas> SingleCanvas;
   internal readonly Action BeforeCapture;
@@ -109,6 +112,7 @@ internal sealed class ReplayProvider
     Clock = bound.Clock;
     Key = bound.Key;
     KeyCount = bound.KeyCount;
+    KeyState = bound.KeyState;
     Canvases = bound.Canvases;
     SingleCanvas = bound.SingleCanvas;
     BeforeCapture = bound.BeforeCapture;
@@ -139,6 +143,7 @@ internal sealed class ReplayProvider
     || Clock != null
     || Key != null
     || KeyCount != null
+    || KeyState != null
     || Canvases != null
     || SingleCanvas != null
     || BeforeCapture != null
@@ -162,6 +167,8 @@ internal sealed class ReplayProvider
       parts.Add("keys");
     if (KeyCount != null)
       parts.Add("key counts on seek");
+    if (KeyState != null)
+      parts.Add("held keys");
     if (Clock != null)
       parts.Add("clock");
     if (ProvidesCanvases)
@@ -522,6 +529,7 @@ internal sealed class ReplayProvider
     public Action<long> Clock;
     public Action<KeyCode, int?, bool, long> Key;
     public Action<KeyCode, int?, int, long> KeyCount;
+    public Action<KeyCode, int?, bool, long> KeyState;
     public Func<IEnumerable<Canvas>> Canvases;
     public Func<Canvas> SingleCanvas;
     public Action BeforeCapture;
@@ -546,19 +554,19 @@ internal sealed class ReplayProvider
           typeName + "." + ClockName + " must be void " + ClockName + "(long ticks)."
         );
 
-    MethodInfo key = Single(methods, KeyName, typeName);
-    if (key != null)
-      bound.Key =
-        (Action<KeyCode, int?, bool, long>)
-          Delegate.CreateDelegate(typeof(Action<KeyCode, int?, bool, long>), instance, key, false)
+    Action<KeyCode, int?, bool, long> KeyCallback(string name)
+    {
+      MethodInfo method = Single(methods, name, typeName);
+      if (method == null)
+        return null;
+      return (Action<KeyCode, int?, bool, long>)
+          Delegate.CreateDelegate(typeof(Action<KeyCode, int?, bool, long>), instance, method, false)
         ?? throw new RunStateModelException(
-          typeName
-            + "."
-            + KeyName
-            + " must be void "
-            + KeyName
-            + "(KeyCode key, int? nativeKey, bool down, long ticks)."
+          typeName + "." + name + " must be void " + name + "(KeyCode key, int? nativeKey, bool down, long ticks)."
         );
+    }
+    bound.Key = KeyCallback(KeyName);
+    bound.KeyState = KeyCallback(KeyStateName);
 
     MethodInfo keyCount = Single(methods, KeyCountName, typeName);
     if (keyCount != null)

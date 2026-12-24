@@ -239,8 +239,9 @@ public static class RenderBundleExportService
         );
       token.ThrowIfCancellationRequested();
       Directory.CreateDirectory(job.Directory);
+      var heldAtCapture = new List<long>();
       using (var writer = new StreamWriter(Path.Combine(job.Directory, "inputs.csv"), false, new UTF8Encoding(false)))
-        RenderBundleCsv.WriteInputs(writer, inputs, meta.inputNativePlatform, terminalTimeUs, token);
+        RenderBundleCsv.WriteInputs(writer, inputs, meta.inputNativePlatform, terminalTimeUs, token, heldAtCapture);
       using (var writer = new StreamWriter(Path.Combine(job.Directory, "hits.csv"), false, new UTF8Encoding(false)))
         RenderBundleCsv.WriteHits(writer, hits, terminalTimeUs, value => Enum.GetName(typeof(HitMargin), value), token);
       SetProgress(job, 0.35);
@@ -359,6 +360,8 @@ public static class RenderBundleExportService
         }
       );
       manifest["media"] = media;
+      if (heldAtCapture.Count > 0)
+        manifest["heldInputSequences"] = JArray.FromObject(heldAtCapture);
       string manifestPath = Path.Combine(job.Directory, "manifest.json");
       File.WriteAllText(manifestPath, manifest.ToString(Formatting.Indented), new UTF8Encoding(false));
       lock (Gate)

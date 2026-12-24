@@ -22,10 +22,12 @@ internal sealed class ReplayKeyFeed
   private readonly long[] _timesUs;
   private readonly KeyCode[] _keys;
   private readonly int[] _nativeKeys;
-  private readonly bool[] _downs;
-  private readonly Dictionary<int, KeyCode> _held = new Dictionary<int, KeyCode>();
-  private readonly List<int> _release = new List<int>();
-  private Dictionary<(KeyCode Key, int? Native), List<int>> _presses;
+  private readonly RecordInputFlags[] _flags;
+
+  // The bool identifies holds restored on seek, invisible to edge-only providers.
+  private readonly Dictionary<(KeyCode Key, int? Native), bool> _held = new();
+  private readonly List<(KeyCode Key, int? Native)> _release = new();
+  private Dictionary<(KeyCode Key, int? Native), KeyHistory> _history;
   private int _next;
 
   /// <param name="inputs">The run's inputs, normalized for playback on this machine.</param>
@@ -34,7 +36,7 @@ internal sealed class ReplayKeyFeed
     var times = new List<long>(inputs.Count);
     var keys = new List<KeyCode>(inputs.Count);
     var natives = new List<int>(inputs.Count);
-    var downs = new List<bool>(inputs.Count);
+    var flags = new List<RecordInputFlags>(inputs.Count);
     foreach (RecordedInput input in inputs)
     {
       NativeInputKeyCodeMapper.TryGetPlaybackKeyCode(input, out KeyCode key);
@@ -44,12 +46,12 @@ internal sealed class ReplayKeyFeed
       times.Add(input.TimeUs);
       keys.Add(key);
       natives.Add(input.Key);
-      downs.Add(input.Down);
+      flags.Add(input.Flags);
     }
     _timesUs = times.ToArray();
     _keys = keys.ToArray();
     _nativeKeys = natives.ToArray();
-    _downs = downs.ToArray();
+    _flags = flags.ToArray();
   }
 
   public int Count => _timesUs.Length;
@@ -87,40 +89,73 @@ internal sealed class ReplayKeyFeed
     _next = start;
   }
 
-  /// <summary>After providers have restored their start values, give them totals without firing old presses.</summary>
-  internal void RestoreCounts(long nowTicks)
+  private (KeyCode Key, int? Native) Code(int index) =>
+    (_keys[index], SendsNativeKeys ? _nativeKeys[index] : (int?)null);
+
+  /// <summary>After each provider has its start value, restore totals and held keys without replaying old edges.</summary>
+  internal void RestoreKeys(long nowTicks)
   {
-    if (!ReplaySessions.WantsKeyCounts)
+    if (!ReplaySessions.WantsKeyHistory)
       return;
 
-    _presses ??= IndexPresses();
-    foreach (var pair in _presses)
+    _history ??= IndexKeys();
+    foreach (var pair in _history)
     {
-      // Each list holds unique input indices. Count the ones strictly before the next input.
-      int index = pair.Value.BinarySearch(_next);
-      ReplaySessions.KeyCount(pair.Key.Key, pair.Key.Native, index < 0 ? ~index : index, nowTicks);
+      var (presses, held) = pair.Value.Before(_next);
+      var (key, native) = pair.Key;
+      ReplaySessions.KeyCount(key, native, presses, nowTicks);
+      if (held)
+      {
+        _held[pair.Key] = true;
+        ReplaySessions.KeyState(key, native, true, nowTicks, seek: true);
+      }
     }
   }
 
-  private Dictionary<(KeyCode, int?), List<int>> IndexPresses()
+  // No scan during ordinary playback. Index once, then binary search each key's
+  // transitions when a scrub moves either way, including across equal timestamps.
+  private Dictionary<(KeyCode, int?), KeyHistory> IndexKeys()
   {
-    var result = new Dictionary<(KeyCode, int?), List<int>>();
-    var held = new HashSet<(KeyCode, int?)>();
+    var result = new Dictionary<(KeyCode, int?), KeyHistory>();
     for (int i = 0; i < _keys.Length; i++)
     {
-      var key = (_keys[i], SendsNativeKeys ? (int?)_nativeKeys[i] : null);
-      if (!_downs[i])
-      {
-        held.Remove(key);
-        continue;
-      }
-      if (!held.Add(key))
-        continue;
-      if (!result.TryGetValue(key, out List<int> indices))
-        result.Add(key, indices = new List<int>());
-      indices.Add(i);
+      var key = Code(i);
+      if (!result.TryGetValue(key, out KeyHistory history))
+        result.Add(key, history = new KeyHistory());
+      history.Add(i, _flags[i]);
     }
     return result;
+  }
+
+  private sealed class KeyHistory
+  {
+    // Accepted transitions always alternate down/up. A synchronized down starts
+    // a hold like any other, but does not add to a cumulative press counter.
+    private readonly List<int> _changes = new();
+    private List<int> _snapshots;
+
+    internal void Add(int index, RecordInputFlags flags)
+    {
+      bool down = (flags & RecordInputFlags.Down) != 0;
+      if (down == (_changes.Count % 2 != 0))
+        return;
+      _changes.Add(index);
+      if (down && (flags & RecordInputFlags.HeldAtCapture) != 0)
+        (_snapshots ??= new List<int>()).Add(index);
+    }
+
+    internal (int Presses, bool Held) Before(int next)
+    {
+      int changes = CountBefore(_changes, next);
+      int snapshots = _snapshots == null ? 0 : CountBefore(_snapshots, next);
+      return ((changes + 1) / 2 - snapshots, changes % 2 != 0);
+    }
+
+    private static int CountBefore(List<int> indices, int next)
+    {
+      int found = indices.BinarySearch(next);
+      return found < 0 ? ~found : found;
+    }
   }
 
   /// <summary>Releases every key the replay still holds.</summary>
@@ -130,19 +165,27 @@ internal sealed class ReplayKeyFeed
       return;
     _release.Clear();
     _release.AddRange(_held.Keys);
-    foreach (int native in _release)
-      ReplaySessions.Key(_held[native], SendsNativeKeys ? native : null, false, nowTicks);
+    foreach (var code in _release)
+    {
+      if (_held[code])
+        ReplaySessions.KeyState(code.Key, code.Native, false, nowTicks, seek: true);
+      else
+        ReplaySessions.Key(code.Key, code.Native, false, nowTicks);
+    }
     _held.Clear();
   }
 
   private void Send(int index, long ticks)
   {
-    int native = _nativeKeys[index];
-    bool down = _downs[index];
+    var code = Code(index);
+    bool down = (_flags[index] & RecordInputFlags.Down) != 0;
     if (down)
-      _held[native] = _keys[index];
+      _held[code] = false;
     else
-      _held.Remove(native);
-    ReplaySessions.Key(_keys[index], SendsNativeKeys ? native : null, down, ticks);
+      _held.Remove(code);
+    if (down && (_flags[index] & RecordInputFlags.HeldAtCapture) != 0)
+      ReplaySessions.KeyState(code.Key, code.Native, true, ticks, seek: false);
+    else
+      ReplaySessions.Key(code.Key, code.Native, down, ticks);
   }
 }

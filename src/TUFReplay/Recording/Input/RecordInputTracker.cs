@@ -389,7 +389,11 @@ public static class RecordInputTracker
 
       if (isDown || down)
       {
-        if (!TryEnqueueSnapshot(new NativeInputTransition(captureTicks, timestampNs, key, isDown, extendedKey)))
+        if (
+          !TryEnqueueSnapshot(
+            new NativeInputTransition(captureTicks, timestampNs, key, isDown, extendedKey, heldAtCapture: isDown)
+          )
+        )
           return;
       }
       if (!isDown && otherDown)

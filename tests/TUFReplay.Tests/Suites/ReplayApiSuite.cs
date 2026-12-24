@@ -61,6 +61,7 @@ internal static class ReplayApiSuite
       LimitsLogsFromFailingFrameCalls();
       FeedsRecordedKeysAtTheirTimes();
       RestoresKeyCountsWhenSeeking();
+      SynchronizesHoldsWithoutCountingPresses();
       TellsProvidersWhatTheRendererTakes();
       CollectsOverlayVideosAfterTheLastFrame(root);
     }
@@ -1069,7 +1070,7 @@ internal static class ReplayApiSuite
     Assert(viewer.Edges == 1 && viewer.Counts.Count == 0, "Normal playback emitted seek totals.");
     context.SeekInputs(300, 5000);
     int? nativeA = OperatingSystem.IsWindows() ? a : null;
-    Assert(viewer.Edges == 2 && !viewer.Down, "Expected only the release, without skipped key presses.");
+    Assert(viewer.Edges == 2 && viewer.Down, "The held state must be restored without skipped key presses.");
     Assert(viewer.Counts[KeyCode.A] == (nativeA, 2, 5000L), "Wrong A total or native code at the seek boundary.");
     Assert(viewer.Counts[KeyCode.B].Presses == 1, "Missed simultaneous key.");
     context.KeyFeed.AdvanceTo(300, 6000);
@@ -1087,6 +1088,46 @@ internal static class ReplayApiSuite
     Console.WriteLine("PASS seeks restore press totals after the start value without sending old input");
   }
 
+  private static void SynchronizesHoldsWithoutCountingPresses()
+  {
+    Reset();
+    var viewer = new KeyCountProvider();
+    var old = new KeyViewerProvider();
+    Assert(ReplayApi.Register("Test.Sync", viewer), "A state-aware viewer could not register.");
+    Assert(ReplayApi.Register("Test.Edges", old), "A key-only viewer could not register.");
+    NativeInputKeyCodeMapper.TryConvertLogicalKey(LogicalKeyboardKey.A, out int a);
+    var context = new ActiveReplayContext
+    {
+      KeyFeed = new ReplayKeyFeed(
+        new[]
+        {
+          new RecordedInput(5, a, RecordInputFlags.Down | RecordInputFlags.HeldAtCapture),
+          new RecordedInput(10, a, 0),
+          new RecordedInput(15, a, RecordInputFlags.Down),
+          new RecordedInput(20, a, 0),
+        }
+      ),
+    };
+    ReplaySession session = ReplaySessions.Begin("holds", null, null);
+    context.KeyFeed.AdvanceTo(5, 50);
+    Assert(viewer.Down && viewer.Edges == 0, "A held snapshot became a new press.");
+    Assert(old.Keys.Count == 1 && old.Keys[0].Item3, "The original key API lost the initial down.");
+    context.KeyFeed.AdvanceTo(10, 100);
+    Assert(!viewer.Down && viewer.Edges == 1, "A held snapshot was never released.");
+    context.SeekInputs(5, 200);
+    Assert(viewer.Down && viewer.Counts[KeyCode.A].Presses == 0, "A held key at the start changed the count.");
+    context.SeekInputs(15, 300);
+    Assert(viewer.Down && viewer.Counts[KeyCode.A].Presses == 1, "Seek missed a down on its boundary.");
+    context.SeekInputs(20, 400);
+    Assert(!viewer.Down && viewer.Counts[KeyCode.A].Presses == 1, "Seek lost the release.");
+    Assert(old.Keys.Count == 2 && viewer.Edges == 1, "A synthesized hold leaked into the key stream.");
+    context.SeekInputs(15, 500);
+    context.KeyFeed.ReleaseAll(600);
+    Assert(!viewer.Down && old.Keys.Count == 2, "Playback ended with a restored key still held.");
+    session.End();
+    Console.WriteLine("PASS held keys at capture and after seeking stay separate from presses");
+  }
+
   private sealed class KeyCountProvider
   {
     public readonly Dictionary<KeyCode, (int? Native, int Presses, long Ticks)> Counts = new();
@@ -1094,6 +1135,8 @@ internal static class ReplayApiSuite
     public bool Down;
 
     public void OnReplayState(CountState state, long ticks) => Counts.Clear();
+
+    public void OnReplayKeyState(KeyCode key, int? nativeKey, bool down, long ticks) => Down = down;
 
     public void OnReplayKey(KeyCode key, int? nativeKey, bool down, long ticks)
     {
