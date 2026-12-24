@@ -15,6 +15,7 @@ using TUFReplay.ModApi.Recording;
 using TUFReplay.ModApi.Repositories;
 using TUFReplay.Replay.Models;
 using TUFReplay.Replay.Playback;
+using TUFReplay.Replay.Sessions;
 using TUFReplay.Shared.Database;
 using TUFReplay.Shared.NativeInput;
 using UnityEngine;
@@ -59,6 +60,7 @@ internal static class ReplayApiSuite
       DispatchesTheReplayToProviders();
       LimitsLogsFromFailingFrameCalls();
       FeedsRecordedKeysAtTheirTimes();
+      RestoresKeyCountsWhenSeeking();
       TellsProvidersWhatTheRendererTakes();
       CollectsOverlayVideosAfterTheLastFrame(root);
     }
@@ -1037,6 +1039,75 @@ internal static class ReplayApiSuite
     Assert(keyViewer.Keys.Last() == (KeyCode.A, a, false, 70_000L), "The end of a replay left a key held.");
     session.End();
     Console.WriteLine("PASS recorded keys reach mods at their recorded times and seeking releases held keys");
+  }
+
+  private static void RestoresKeyCountsWhenSeeking()
+  {
+    Reset();
+    Assert(!ReplayApi.Register("Test.Wrong", new WrongCountProvider()), "Accepted the wrong count signature.");
+    var viewer = new KeyCountProvider();
+    Assert(ReplayApi.Register("Test.Counts", viewer), "Key counts provider was refused.");
+    NativeInputKeyCodeMapper.TryConvertLogicalKey(LogicalKeyboardKey.A, out int a);
+    NativeInputKeyCodeMapper.TryConvertLogicalKey(LogicalKeyboardKey.B, out int b);
+    var context = new ActiveReplayContext
+    {
+      KeyFeed = new ReplayKeyFeed(
+        new[]
+        {
+          new RecordedInput(100, a, RecordInputFlags.Down),
+          new RecordedInput(150, a, RecordInputFlags.Down), // repeat while held
+          new RecordedInput(200, a, 0),
+          new RecordedInput(300, b, RecordInputFlags.Down),
+          new RecordedInput(300, a, RecordInputFlags.Down),
+          new RecordedInput(350, a, 0),
+          new RecordedInput(400, a, RecordInputFlags.Down),
+        }
+      ),
+    };
+    ReplaySession session = ReplaySessions.Begin("counts", render: null, null);
+    context.KeyFeed.AdvanceTo(100, 1000);
+    Assert(viewer.Edges == 1 && viewer.Counts.Count == 0, "Normal playback emitted seek totals.");
+    context.SeekInputs(300, 5000);
+    int? nativeA = OperatingSystem.IsWindows() ? a : null;
+    Assert(viewer.Edges == 2 && !viewer.Down, "Expected only the release, without skipped key presses.");
+    Assert(viewer.Counts[KeyCode.A] == (nativeA, 2, 5000L), "Wrong A total or native code at the seek boundary.");
+    Assert(viewer.Counts[KeyCode.B].Presses == 1, "Missed simultaneous key.");
+    context.KeyFeed.AdvanceTo(300, 6000);
+    Assert(viewer.Edges == 2, "A key at the exact seek target was sent again.");
+    context.KeyFeed.AdvanceTo(400, 7000);
+    Assert(viewer.Edges == 4 && viewer.Down, "Playback did not continue just past the seek target.");
+    context.SeekInputs(99, 8000);
+    Assert(viewer.Counts[KeyCode.A].Presses == 0 && viewer.Counts[KeyCode.B].Presses == 0, "Stale counts.");
+    context.SeekInputs(400, 9000);
+    Assert(viewer.Counts[KeyCode.A].Presses == 3, "A second seek counted key repeats or lost presses.");
+    ReplayApi.Unregister("Test.Counts");
+    context.SeekInputs(0, 10000);
+    Assert(viewer.Counts[KeyCode.A].Presses == 3, "Unregistered provider still received key counts.");
+    session.End();
+    Console.WriteLine("PASS seeks restore press totals after the start value without sending old input");
+  }
+
+  private sealed class KeyCountProvider
+  {
+    public readonly Dictionary<KeyCode, (int? Native, int Presses, long Ticks)> Counts = new();
+    public int Edges;
+    public bool Down;
+
+    public void OnReplayState(CountState state, long ticks) => Counts.Clear();
+
+    public void OnReplayKey(KeyCode key, int? nativeKey, bool down, long ticks)
+    {
+      Edges++;
+      Down = down;
+    }
+
+    public void OnReplayKeyCount(KeyCode key, int? nativeKey, int presses, long ticks) =>
+      Counts.Add(key, (nativeKey, presses, ticks));
+  }
+
+  private sealed class WrongCountProvider
+  {
+    public void OnReplayKeyCount(KeyCode key, int presses) { }
   }
 
   private static void TellsProvidersWhatTheRendererTakes()

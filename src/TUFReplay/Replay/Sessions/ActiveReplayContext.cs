@@ -51,4 +51,14 @@ public class ActiveReplayContext
   public bool? OriginalAutoplay;
   internal ReplaySession RunStates;
   internal ReplayKeyFeed KeyFeed;
+
+  // Release held keys before resetting providers. Restore totals only after each
+  // provider has its starting counters and all events through the target.
+  internal void SeekInputs(long timeUs, long nowTicks)
+  {
+    NativeInputPlayer?.SkipTo(timeUs);
+    KeyFeed?.SkipTo(timeUs, nowTicks);
+    ReplaySessions.SeekEvents(timeUs, nowTicks);
+    KeyFeed?.RestoreCounts(nowTicks);
+  }
 }

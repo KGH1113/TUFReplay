@@ -26,6 +26,7 @@ namespace TUFReplay;
 ///   void   OnReplayEvent(TEvent e, long ticks)                 // one per event type, at the event's time
 ///   void   OnReplayClock(long ticks)                           // every frame
 ///   void   OnReplayKey(KeyCode key, int? nativeKey, bool down, long ticks)
+///   void   OnReplayKeyCount(KeyCode key, int? nativeKey, int presses, long ticks)  // after a seek
 ///   void   OnReplayEnd()
 ///
 ///   // Render only: what the video shows.

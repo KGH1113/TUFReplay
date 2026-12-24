@@ -50,6 +50,7 @@ TUFReplay looks up these public instance methods by name. Every method is option
 | `void OnReplayEvent(TEvent e, long ticks)`, one for each event type | Each event at its time; after a seek, every event up to there at once | Each event at its video time | [3](3-run-values.md) |
 | `void OnReplayClock(long ticks)` | Every frame, real time | Every frame, video time | [2](2-follow-a-replay.md) |
 | `void OnReplayKey(KeyCode key, int? nativeKey, bool down, long ticks)` | Each recorded key | Each recorded key | [2](2-follow-a-replay.md) |
+| `void OnReplayKeyCount(KeyCode key, int? nativeKey, int presses, long ticks)` | After a seek, press totals through the target, after state and events | Not called | [2](2-follow-a-replay.md) |
 | `void OnReplayEnd()` | When the replay ends, fails or is replaced | When the render completes, fails or is cancelled | [2](2-follow-a-replay.md) |
 | `IEnumerable<Canvas> GetReplayCanvases()` or `Canvas GetReplayCanvases()` | Not called | Once, as the video starts: the canvases to put in the video | [5](5-render.md) |
 | `void OnBeforeFrameCapture()` / `void OnAfterFrameCapture()` | Not called | Around each new video frame | [5](5-render.md) |

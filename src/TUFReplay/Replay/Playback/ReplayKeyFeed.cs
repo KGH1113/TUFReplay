@@ -25,6 +25,7 @@ internal sealed class ReplayKeyFeed
   private readonly bool[] _downs;
   private readonly Dictionary<int, KeyCode> _held = new Dictionary<int, KeyCode>();
   private readonly List<int> _release = new List<int>();
+  private Dictionary<(KeyCode Key, int? Native), List<int>> _presses;
   private int _next;
 
   /// <param name="inputs">The run's inputs, normalized for playback on this machine.</param>
@@ -72,9 +73,54 @@ internal sealed class ReplayKeyFeed
   public void SkipTo(long replayTimeUs, long nowTicks)
   {
     ReleaseAll(nowTicks);
-    _next = 0;
-    while (_next < _timesUs.Length && _timesUs[_next] <= replayTimeUs)
-      _next++;
+    // Upper bound: all inputs exactly on the target belong to the restored state.
+    int start = 0;
+    int end = _timesUs.Length;
+    while (start < end)
+    {
+      int mid = start + (end - start) / 2;
+      if (_timesUs[mid] <= replayTimeUs)
+        start = mid + 1;
+      else
+        end = mid;
+    }
+    _next = start;
+  }
+
+  /// <summary>After providers have restored their start values, give them totals without firing old presses.</summary>
+  internal void RestoreCounts(long nowTicks)
+  {
+    if (!ReplaySessions.WantsKeyCounts)
+      return;
+
+    _presses ??= IndexPresses();
+    foreach (var pair in _presses)
+    {
+      // Each list holds unique input indices. Count the ones strictly before the next input.
+      int index = pair.Value.BinarySearch(_next);
+      ReplaySessions.KeyCount(pair.Key.Key, pair.Key.Native, index < 0 ? ~index : index, nowTicks);
+    }
+  }
+
+  private Dictionary<(KeyCode, int?), List<int>> IndexPresses()
+  {
+    var result = new Dictionary<(KeyCode, int?), List<int>>();
+    var held = new HashSet<(KeyCode, int?)>();
+    for (int i = 0; i < _keys.Length; i++)
+    {
+      var key = (_keys[i], SendsNativeKeys ? (int?)_nativeKeys[i] : null);
+      if (!_downs[i])
+      {
+        held.Remove(key);
+        continue;
+      }
+      if (!held.Add(key))
+        continue;
+      if (!result.TryGetValue(key, out List<int> indices))
+        result.Add(key, indices = new List<int>());
+      indices.Add(i);
+    }
+    return result;
   }
 
   /// <summary>Releases every key the replay still holds.</summary>

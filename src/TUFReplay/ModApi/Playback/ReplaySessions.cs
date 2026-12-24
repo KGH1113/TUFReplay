@@ -159,6 +159,43 @@ internal static class ReplaySessions
       session.Events?.SeekTo(replayTimeUs, nowTicks);
   }
 
+  // Only a seek needs the counts. A mod which does not request them costs the key feed
+  // no index, whether it follows the individual key edges or not.
+  internal static bool WantsKeyCounts
+  {
+    get
+    {
+      ReplaySession session = _active;
+      if (session == null || session.Ended || session.Render != null)
+        return false;
+      foreach (ReplayProvider provider in session.Begun)
+        if (provider.KeyCount != null && ReplayProviders.IsCurrent(provider))
+          return true;
+      return false;
+    }
+  }
+
+  internal static void KeyCount(KeyCode key, int? nativeKey, int presses, long ticks)
+  {
+    ReplaySession session = _active;
+    if (session == null || session.Ended || session.Render != null)
+      return;
+    for (int index = 0; index < session.Begun.Length; index++)
+    {
+      ReplayProvider provider = session.Begun[index];
+      if (provider.KeyCount == null || !ReplayProviders.IsCurrent(provider))
+        continue;
+      try
+      {
+        provider.KeyCount(key, nativeKey, presses, ticks);
+      }
+      catch (Exception exception)
+      {
+        ReportFrameFailure(session, index, ReplayProvider.KeyCountName, exception);
+      }
+    }
+  }
+
   /// <summary>A recorded key, at <paramref name="ticks"/> on the session clock.</summary>
   public static void Key(KeyCode key, int? nativeKey, bool down, long ticks)
   {

@@ -18,6 +18,7 @@ internal sealed class ReplayFollower
 | `void OnReplayBegin(bool render)` or `void OnReplayBegin()` | Before the level starts. `render` is true when the replay is rendered to video. |
 | `void OnReplayClock(long ticks)` | Every frame |
 | `void OnReplayKey(KeyCode key, int? nativeKey, bool down, long ticks)` | Each recorded key, at its time |
+| `void OnReplayKeyCount(KeyCode key, int? nativeKey, int presses, long ticks)` | After a timeline seek, once per key pressed in the recording |
 | `void OnReplayEnd()` | When the replay ends, fails or is replaced |
 
 ## During a replay
@@ -54,6 +55,12 @@ public static long ReplayTicks { get; }     // the replay clock, 100 ns ticks
 - `OnReplayEnd` runs when the replay ends, fails, or is replaced by another replay. Held keys are released first.
 
 A render makes the same calls at video time. [Step 5](5-render.md) covers what it adds.
+
+### Counting presses across a seek
+
+For a cumulative counter, reset to the run's starting value in `OnReplayState` and count new presses in `OnReplayKey`. After a seek, TUFReplay restores that starting value and the run's events, then calls `OnReplayKeyCount` once per distinct key pressed anywhere in the run. Add `presses` to the starting counter for that key. Keep the key released and skip animations.
+
+`presses` counts transitions to down from the start through the seek target, including presses exactly at the target. It can be zero after seeking backward. Repeated downs while held count once. `ticks` is the seek's session time. Renders and uninterrupted playback only send key edges. Older API v2 builds ignore this optional method.
 
 ## Calls and failures
 
