@@ -480,7 +480,11 @@ internal sealed class RenderReplayHost
     {
       // Overlay clocks read the key's own time while it is delivered; the replay clock stays monotonic.
       _currentVideoTimeUs = ReplayToVideoTimeUs(input.TimeUs);
-      ReplaySessions.Key(code, null, input.Down, checked(_currentVideoTimeUs * 10));
+      long ticks = checked(_currentVideoTimeUs * 10);
+      if (input.Down && _bundle.Manifest.HeldInputSequences?.Contains(input.Sequence) == true)
+        ReplaySessions.KeyState(code, null, true, ticks, seek: false);
+      else
+        ReplaySessions.Key(code, null, input.Down, ticks);
     }
     finally
     {

@@ -159,8 +159,53 @@ internal static class ReplaySessions
       session.Events?.SeekTo(replayTimeUs, nowTicks);
   }
 
+  // Only a seek needs the counts. A mod which does not request them costs the key feed
+  // no index, whether it follows the individual key edges or not.
+  internal static bool WantsKeyHistory
+  {
+    get
+    {
+      ReplaySession session = _active;
+      if (session == null || session.Ended || session.Render != null)
+        return false;
+      foreach (ReplayProvider provider in session.Begun)
+        if ((provider.KeyCount != null || provider.KeyState != null) && ReplayProviders.IsCurrent(provider))
+          return true;
+      return false;
+    }
+  }
+
+  internal static void KeyCount(KeyCode key, int? nativeKey, int presses, long ticks)
+  {
+    ReplaySession session = _active;
+    if (session == null || session.Ended || session.Render != null)
+      return;
+    for (int index = 0; index < session.Begun.Length; index++)
+    {
+      ReplayProvider provider = session.Begun[index];
+      if (provider.KeyCount == null || !ReplayProviders.IsCurrent(provider))
+        continue;
+      try
+      {
+        provider.KeyCount(key, nativeKey, presses, ticks);
+      }
+      catch (Exception exception)
+      {
+        ReportFrameFailure(session, index, ReplayProvider.KeyCountName, exception);
+      }
+    }
+  }
+
   /// <summary>A recorded key, at <paramref name="ticks"/> on the session clock.</summary>
-  public static void Key(KeyCode key, int? nativeKey, bool down, long ticks)
+  public static void Key(KeyCode key, int? nativeKey, bool down, long ticks) =>
+    SendKey(key, nativeKey, down, ticks, snapshot: false, seek: false);
+
+  // A held key at the recording boundary was delivered as a down to older providers.
+  // Keep that behavior. Only providers opting into key state see holds restored by a seek.
+  internal static void KeyState(KeyCode key, int? nativeKey, bool down, long ticks, bool seek) =>
+    SendKey(key, nativeKey, down, ticks, snapshot: true, seek);
+
+  private static void SendKey(KeyCode key, int? nativeKey, bool down, long ticks, bool snapshot, bool seek)
   {
     ReplaySession session = _active;
     if (session == null || session.Ended)
@@ -169,15 +214,20 @@ internal static class ReplaySessions
     for (int index = 0; index < providers.Length; index++)
     {
       ReplayProvider provider = providers[index];
-      if (provider.Key == null || !ReplayProviders.IsCurrent(provider))
+      bool asState = snapshot && provider.KeyState != null;
+      var callback =
+        asState ? provider.KeyState
+        : seek ? null
+        : provider.Key;
+      if (callback == null || !ReplayProviders.IsCurrent(provider))
         continue;
       try
       {
-        provider.Key(key, nativeKey, down, ticks);
+        callback(key, nativeKey, down, ticks);
       }
       catch (Exception exception)
       {
-        ReportFrameFailure(session, index, ReplayProvider.KeyName, exception);
+        ReportFrameFailure(session, index, asState ? ReplayProvider.KeyStateName : ReplayProvider.KeyName, exception);
       }
     }
   }

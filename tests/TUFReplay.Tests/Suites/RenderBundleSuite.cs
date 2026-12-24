@@ -95,6 +95,7 @@ internal static class RenderBundleSuite
     const RecordInputFlags down = RecordInputFlags.Down | RecordInputFlags.Async;
     const RecordInputFlags extendedDown = down | RecordInputFlags.ExtendedKey;
     using var output = new StringWriter();
+    var held = new List<long>();
     RenderBundleCsv.WriteInputs(
       output,
       new[]
@@ -103,7 +104,7 @@ internal static class RenderBundleSuite
         new RecordedInput(1, 0x15, RecordInputFlags.ExtendedKey, 0x38, 0x81),
         new RecordedInput(2, 0x19, extendedDown, 0x1D, 0x01), // Korean Right Ctrl
         new RecordedInput(3, 0xAF, extendedDown, 0, 0x11), // Volume Up from keyboard software
-        new RecordedInput(4, 0x15, down), // Held when capture began: a snapshot has no scan code
+        new RecordedInput(4, 0x15, down | RecordInputFlags.HeldAtCapture), // No scan code in a snapshot.
         new RecordedInput(5, 0x15, down, 0x72, 0x00), // A dedicated Hangul key has no Unity key
         new RecordedInput(6, 0x0C, down, 0x4C, 0x00), // Keypad 5 with Num Lock off
         new RecordedInput(7, 0x5D, extendedDown, 0x5D, 0x01), // Menu
@@ -111,8 +112,11 @@ internal static class RenderBundleSuite
         new RecordedInput(9, 0x41, down, 0x1E, 0x00),
       },
       "windows",
-      10
+      10,
+      default,
+      held
     );
+    Assert(held.SequenceEqual(new long[] { 3 }), "Held input sequence included an unmapped key.");
     Assert(
       output.ToString().Replace("\r", "")
         == "timeUs,key,down,sequence\n0,RightAlt,1,0\n1,RightAlt,0,1\n2,RightControl,1,2\n4,RightAlt,1,3\n"

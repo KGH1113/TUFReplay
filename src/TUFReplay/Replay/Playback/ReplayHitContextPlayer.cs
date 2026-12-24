@@ -12,9 +12,16 @@ public sealed class ReplayHitContextPlayer
   private readonly List<ReplayHitContext> _contexts;
   private readonly HitMargin?[] _recordedMargins;
   private readonly ReplayHitSequence<scrController> _hits;
+  private readonly int _startTile;
+  private readonly RunJudgmentSystem _judgmentSystem;
 
   public ReplayHitContextPlayer(List<ReplayHitContext> contexts, RunJudgmentSystem judgmentSystem)
+    : this(contexts, judgmentSystem, 0) { }
+
+  internal ReplayHitContextPlayer(List<ReplayHitContext> contexts, RunJudgmentSystem judgmentSystem, int startTile)
   {
+    _startTile = startTile;
+    _judgmentSystem = judgmentSystem;
     _contexts = contexts ?? new List<ReplayHitContext>();
     _recordedMargins = ResolveRecordedMargins(_contexts, judgmentSystem);
     _hits = new ReplayHitSequence<scrController>(
@@ -91,15 +98,17 @@ public sealed class ReplayHitContextPlayer
       return;
 
     tracker.Reset();
+    // scnGame.Play sets this after Reset. A seek can restart from a different floor,
+    // but the maximum possible accuracy still belongs to the original run.
+    tracker.startSeqID = _startTile;
+    bool modern = AdofaiRuntimeCompatibility.HasModernHitMargins;
     int hitMarginCount = tracker.hitMarginsCount?.Length ?? 0;
     for (int i = 0; i < endIndex; i++)
     {
-      ReplayHitContext context = _contexts[i];
-      HitMargin hitMargin = ResolveHitMargin(controller, context);
-      int hitMarginIndex = (int)hitMargin;
+      int hitMarginIndex = RecordedTimingJudgment.TrackerIndex(_contexts[i].ResolvedHitMargin, _judgmentSystem, modern);
       if (hitMarginIndex >= 0 && hitMarginIndex < hitMarginCount)
       {
-        tracker.AddHit(hitMargin);
+        tracker.AddHit((HitMargin)hitMarginIndex);
       }
     }
   }

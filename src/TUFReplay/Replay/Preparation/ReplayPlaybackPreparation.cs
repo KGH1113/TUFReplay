@@ -520,7 +520,8 @@ public static partial class ReplayPlaybackCoordinator
       ),
       HitContextPlayer = new ReplayHitContextPlayer(
         operation.HitContexts,
-        AdofaiRuntimeCompatibility.ParseJudgmentSystem(operation.Meta?.judgmentSystem)
+        AdofaiRuntimeCompatibility.ParseJudgmentSystem(operation.Meta?.judgmentSystem),
+        operation.Run.StartTile
       ),
       MicrophonePlayer = microphonePlayer,
       WebcamPlayer = webcamPlayer,

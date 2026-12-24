@@ -116,6 +116,10 @@ Application key as `Menu`.
 `down` is 0 or 1. A monotonically increasing sequence preserves press/release ordering,
 including short pulses with the same timestamp. Conversion never emits OS keyboard events.
 
+The optional `heldInputSequences` array in `manifest.json` lists sequence numbers for keys
+already held when capture started or resumed. A key viewer can show those keys as held
+without adding a press. Older bundles omit the array and treat every down as a press.
+
 `hits.csv` has the exact header:
 
 ```csv

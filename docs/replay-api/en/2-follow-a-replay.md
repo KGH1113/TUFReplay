@@ -18,6 +18,8 @@ internal sealed class ReplayFollower
 | `void OnReplayBegin(bool render)` or `void OnReplayBegin()` | Before the level starts. `render` is true when the replay is rendered to video. |
 | `void OnReplayClock(long ticks)` | Every frame |
 | `void OnReplayKey(KeyCode key, int? nativeKey, bool down, long ticks)` | Each recorded key, at its time |
+| `void OnReplayKeyCount(KeyCode key, int? nativeKey, int presses, long ticks)` | After a timeline seek, once per distinct key in the recording |
+| `void OnReplayKeyState(KeyCode key, int? nativeKey, bool down, long ticks)` | An existing hold at capture start, on focus return or after a seek |
 | `void OnReplayEnd()` | When the replay ends, fails or is replaced |
 
 ## During a replay
@@ -54,6 +56,16 @@ public static long ReplayTicks { get; }     // the replay clock, 100 ns ticks
 - `OnReplayEnd` runs when the replay ends, fails, or is replaced by another replay. Held keys are released first.
 
 A render makes the same calls at video time. [Step 5](5-render.md) covers what it adds.
+
+### Counting presses and restoring held keys
+
+Reset each counter to the value from `OnReplayState`. Add one on each new press in `OnReplayKey`. During a seek, TUFReplay releases the old keys, restores the start value and events, then calls `OnReplayKeyCount` once per distinct `(key, nativeKey)` pair in the recording. Add `presses` to that pair's starting count. If several native codes share one counter, sum their totals.
+
+`presses` includes the target instant and can be zero after a backward seek. Repeated downs while held count once. Renders never send totals. `ticks` is the seek's session time.
+
+Implement `OnReplayKeyState` to light or release a key without counting a press or starting an animation. A key already held when capture starts or resumes is delivered through this method in place of the initial `OnReplayKey` down. The next recorded release still arrives through `OnReplayKey`. After a seek, a held key gets its state after its count. Leaving that position or ending the replay can clear the hold with `down = false`.
+
+Both methods are optional. Without `OnReplayKeyState`, the initial down arrives through `OnReplayKey` as before, and seeking leaves keys released. Older recordings cannot distinguish a hold at capture start from a new press. Older API v2 builds ignore the two methods.
 
 ## Calls and failures
 

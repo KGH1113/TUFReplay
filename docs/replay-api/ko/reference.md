@@ -50,6 +50,8 @@ TUFReplay는 아래 public 인스턴스 메서드를 이름으로 찾습니다. 
 | `void OnReplayEvent(TEvent e, long ticks)`, 이벤트 타입마다 하나 | 이벤트마다 그 시간에. 탐색 뒤에는 그 시간까지의 이벤트를 한꺼번에 | 이벤트마다 그 영상 시간에 | [3](3-run-values.md) |
 | `void OnReplayClock(long ticks)` | 매 프레임, 실제 시간 | 매 프레임, 영상 시간 | [2](2-follow-a-replay.md) |
 | `void OnReplayKey(KeyCode key, int? nativeKey, bool down, long ticks)` | 기록된 키마다 | 기록된 키마다 | [2](2-follow-a-replay.md) |
+| `void OnReplayKeyCount(KeyCode key, int? nativeKey, int presses, long ticks)` | 탐색 후 시작 값과 이벤트를 받은 다음, 해당 지점까지 키를 누른 횟수 | 호출하지 않음 | [2](2-follow-a-replay.md) |
+| `void OnReplayKeyState(KeyCode key, int? nativeKey, bool down, long ticks)` | 녹화 시작·재개 또는 탐색 시 이미 눌려 있던 키 | 녹화 시작·재개 시 이미 눌려 있던 키 | [2](2-follow-a-replay.md) |
 | `void OnReplayEnd()` | 리플레이가 끝나거나, 실패하거나, 바뀔 때 | 렌더가 완료되거나, 실패하거나, 취소될 때 | [2](2-follow-a-replay.md) |
 | `IEnumerable<Canvas> GetReplayCanvases()` 또는 `Canvas GetReplayCanvases()` | 불리지 않음 | 영상이 시작될 때 한 번: 영상에 넣을 캔버스 | [5](5-render.md) |
 | `void OnBeforeFrameCapture()` / `void OnAfterFrameCapture()` | 불리지 않음 | 새 영상 프레임마다 앞뒤로 | [5](5-render.md) |
