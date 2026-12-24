@@ -1,6 +1,6 @@
 using System;
 using System.Diagnostics;
-using System.Linq;
+using TUFReplay.Replay.Export;
 using TUFReplay.Shared.Media;
 
 namespace TUFReplay;
@@ -15,10 +15,8 @@ public static class FfmpegApi
   {
     try
     {
-      AppDomain
-        .CurrentDomain.GetAssemblies()
-        .FirstOrDefault(assembly => assembly.GetName().Name == "OrbitRender")
-        ?.GetType("OrbitRender.FfmpegApi")
+      OrbitRenderClient
+        .RunningAssembly?.GetType("OrbitRender.FfmpegApi")
         ?.GetMethod(nameof(NotifyInstallationCompleted))
         ?.Invoke(null, new object[] { platform, executablePath });
     }

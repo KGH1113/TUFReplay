@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Reflection;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -25,6 +24,7 @@ public static class OrbitRenderClient
   private const string ModId = "OrbitRender";
 
   private static readonly object Gate = new object();
+  private static Assembly _bound;
   private static Type _apiType;
   private static int _apiVersion;
   private static bool _olderThanMinimum;
@@ -32,8 +32,13 @@ public static class OrbitRenderClient
   private static MethodInfo _readStatus;
   private static MethodInfo _cancel;
   private static PropertyInfo _isAvailable;
-  private static long _nextResolve;
-  private static bool _searched;
+
+  /// <summary>
+  /// The OrbitRender that runs now, or null without one. OrbitRender updates itself while the game is
+  /// open. Its old version then stays loaded, switched off, and is the first one that a search through
+  /// the loaded assemblies finds.
+  /// </summary>
+  internal static Assembly RunningAssembly => UnityModManager.FindMod(ModId)?.Assembly;
 
   /// <summary>Why the installed OrbitRender cannot make a video now, or null when it can.</summary>
   public static OrbitRenderError CheckReady() => Resolve();
@@ -83,22 +88,18 @@ public static class OrbitRenderClient
 
   private static OrbitRenderError Resolve()
   {
+    UnityModManager.ModEntry mod = UnityModManager.FindMod(ModId);
+    return Resolve(mod?.Assembly, mod?.Version);
+  }
+
+  internal static OrbitRenderError Resolve(Assembly running, Version version)
+  {
     lock (Gate)
     {
+      if (running != _bound)
+        Bind(running, version);
       if (_apiType == null)
-      {
-        long now = Stopwatch.GetTimestamp();
-        if (_searched && now < _nextResolve)
-          return Missing();
-        _apiType = FindApiType();
-        _searched = true;
-        if (_apiType == null)
-        {
-          _nextResolve = now + Stopwatch.Frequency;
-          return Missing();
-        }
-        Bind(_apiType);
-      }
+        return Missing();
       // A loaded OrbitRender without the calls TUFReplay needs is an older version, not a missing one.
       if (
         _apiVersion < RequiredApiVersion
@@ -125,40 +126,24 @@ public static class OrbitRenderClient
     }
   }
 
-  private static Type FindApiType()
-  {
-    foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-    {
-      Type type = null;
-      try
-      {
-        type = assembly.GetType(ApiTypeName, false);
-      }
-      catch (Exception)
-      {
-        // A half-loaded or dynamic assembly must not break render startup.
-      }
-      if (type != null)
-        return type;
-    }
-    return null;
-  }
-
-  private static void Bind(Type type)
+  private static void Bind(Assembly running, Version version)
   {
     const BindingFlags staticFlags = BindingFlags.Public | BindingFlags.Static;
-    _apiVersion = ReadApiVersion(type);
-    _olderThanMinimum = IsOlderThanMinimum(UnityModManager.FindMod(ModId)?.Version);
-    _startHostedReplay = type.GetMethod(
+    Type type = running?.GetType(ApiTypeName, false);
+    _bound = running;
+    _apiType = type;
+    _apiVersion = type == null ? 0 : ReadApiVersion(type);
+    _olderThanMinimum = IsOlderThanMinimum(version);
+    _startHostedReplay = type?.GetMethod(
       "StartHostedReplay",
       staticFlags,
       null,
       new[] { typeof(string), typeof(object) },
       null
     );
-    _readStatus = type.GetMethod("ReadStatus", staticFlags, null, new[] { typeof(string) }, null);
-    _cancel = type.GetMethod("Cancel", staticFlags, null, new[] { typeof(string) }, null);
-    _isAvailable = type.GetProperty("IsAvailable", staticFlags);
+    _readStatus = type?.GetMethod("ReadStatus", staticFlags, null, new[] { typeof(string) }, null);
+    _cancel = type?.GetMethod("Cancel", staticFlags, null, new[] { typeof(string) }, null);
+    _isAvailable = type?.GetProperty("IsAvailable", staticFlags);
   }
 
   /// <summary>
@@ -212,16 +197,7 @@ public static class OrbitRenderClient
   private static void ResetBinding()
   {
     lock (Gate)
-    {
-      _apiType = null;
-      _apiVersion = 0;
-      _olderThanMinimum = false;
-      _startHostedReplay = null;
-      _readStatus = null;
-      _cancel = null;
-      _isAvailable = null;
-      _searched = false;
-    }
+      Bind(null, null);
   }
 
   private static OrbitRenderError Missing() =>

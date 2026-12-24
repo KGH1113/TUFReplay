@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Reflection.Emit;
 using Newtonsoft.Json.Linq;
 using TUFReplay.ModApi.Playback;
 using TUFReplay.Replay.Export;
@@ -22,6 +24,7 @@ internal static class RenderHostSuite
     LeavesTheCameraItDrawsOutOfTheRequest(root);
     FollowsOrbitRenderFinishingInTheBackground();
     RefusesAnOrbitRenderOlderThanTheMinimum();
+    FollowsAnOrbitRenderThatUpdatedItself();
     FailedRunsRecordTheFailScreen(root);
     LimitsOnlyTheClearScreen();
     KeepsTheRecordedSpeedMultiplier(root);
@@ -296,6 +299,70 @@ internal static class RenderHostSuite
     );
     Assert(!OrbitRenderClient.IsOlderThanMinimum(null), "An unknown OrbitRender version was taken as too old.");
     Console.WriteLine("PASS an OrbitRender older than the minimum is refused");
+  }
+
+  // OrbitRender updates itself while the game is open. Both versions are loaded then, and the old one is off.
+  private static void FollowsAnOrbitRenderThatUpdatedItself()
+  {
+    Type old = LoadOrbitRender();
+    Type updated = LoadOrbitRender();
+    static string Problem(Type api, string version) =>
+      OrbitRenderClient.Resolve(api?.Assembly, version == null ? null : new Version(version))?.Code;
+    try
+    {
+      Assert(Problem(null, null) == "renderer_missing", "A game without OrbitRender could make videos.");
+      Assert(Problem(old, "2.8.3") == "renderer_version_unsupported", "An old OrbitRender could make videos.");
+      Assert(Problem(updated, "3.0.1") == null, "TUFReplay kept the version of the OrbitRender before the update.");
+
+      Assert(Problem(old, "2.9.2") == null, "A running OrbitRender could not make videos.");
+      old.GetField("Running").SetValue(null, false);
+      Assert(Problem(old, "2.9.2") == "renderer_unavailable", "An OrbitRender that is off could make videos.");
+      Assert(Problem(null, "3.0.1") == "renderer_missing", "An OrbitRender that is being replaced could make videos.");
+      Assert(Problem(updated, "3.0.1") == null, "TUFReplay kept asking the OrbitRender from before the update.");
+    }
+    finally
+    {
+      OrbitRenderClient.Resolve(null, null);
+    }
+    Console.WriteLine("PASS TUFReplay follows an OrbitRender that updated itself");
+  }
+
+  /// <summary>Loads one more OrbitRender beside the others, like Unity Mod Manager does. Returns its RenderApi.</summary>
+  private static Type LoadOrbitRender()
+  {
+    const MethodAttributes isStatic = MethodAttributes.Public | MethodAttributes.Static;
+    TypeBuilder api = AssemblyBuilder
+      .DefineDynamicAssembly(new AssemblyName("OrbitRender"), AssemblyBuilderAccess.Run)
+      .DefineDynamicModule("OrbitRender")
+      .DefineType("OrbitRender.RenderApi", TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed);
+    api.DefineField(
+        "ApiVersion",
+        typeof(int),
+        FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal
+      )
+      .SetConstant(OrbitRenderClient.RequiredApiVersion);
+    FieldBuilder running = api.DefineField("Running", typeof(bool), FieldAttributes.Public | FieldAttributes.Static);
+    MethodBuilder isAvailable = api.DefineMethod("get_IsAvailable", isStatic, typeof(bool), Type.EmptyTypes);
+    ILGenerator read = isAvailable.GetILGenerator();
+    read.Emit(OpCodes.Ldsfld, running);
+    read.Emit(OpCodes.Ret);
+    api.DefineProperty("IsAvailable", PropertyAttributes.None, typeof(bool), null).SetGetMethod(isAvailable);
+    foreach (
+      (string name, Type[] arguments) in new[]
+      {
+        ("StartHostedReplay", new[] { typeof(string), typeof(object) }),
+        ("ReadStatus", new[] { typeof(string) }),
+        ("Cancel", new[] { typeof(string) }),
+      }
+    )
+    {
+      ILGenerator answer = api.DefineMethod(name, isStatic, typeof(string), arguments).GetILGenerator();
+      answer.Emit(OpCodes.Ldnull);
+      answer.Emit(OpCodes.Ret);
+    }
+    Type loaded = api.CreateType();
+    loaded.GetField("Running").SetValue(null, true);
+    return loaded;
   }
 
   private static void RefusesMediaOutsideTheBundle(string root)
