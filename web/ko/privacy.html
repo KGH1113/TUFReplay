@@ -8,11 +8,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#10130f" />
-    <title>TUFReplay 개인정보처리방침</title>
+    <meta name="theme-color" content="#0b0d0a" />
+    <title>개인정보처리방침 | TUFReplay</title>
     <meta
       name="description"
-      content="TUFReplay가 무엇을 저장하는지, 내 YouTube 채널로 무엇을 하는지, 어떻게 지우는지 알려드려요."
+      content="TUFReplay 모드와 웹사이트가 저장하는 정보, YouTube 연결, 보관 기간, 삭제 방법"
     />
     <link rel="canonical" href="https://tufreplay.impl1113.dev/ko/privacy" />
     <link rel="alternate" hreflang="en" href="https://tufreplay.impl1113.dev/privacy" />
@@ -21,202 +21,261 @@
     <link rel="stylesheet" href="/src/site/site.css" />
   </head>
   <body>
-    <header>
-      <nav class="top" aria-label="TUFReplay">
-        <a class="name" href="/ko/about">TUFReplay</a>
+    <header class="top">
+      <a class="name" href="/ko/about">TUFReplay</a>
+      <nav aria-label="TUFReplay">
         <a href="/">웹 앱</a>
+        <a href="https://github.com/KGH1113/TUFReplay">GitHub</a>
         <a href="/privacy" lang="en" hreflang="en">English</a>
       </nav>
     </header>
 
-    <main class="reading">
-      <h1>개인정보처리방침</h1>
-      <p>마지막 수정 2026년 12월 23일</p>
+    <main>
+      <div class="opening">
+        <h1>개인정보처리방침</h1>
+        <p class="quiet">최종 수정일 2026년 12월 24일</p>
+        <p>
+          얼불춤(A Dance of Fire and Ice) 모드 TUFReplay와 웹사이트 tufreplay.impl1113.dev에 적용되는
+          방침입니다. TUFReplay에는 계정이 없으며, 플레이 기록과 녹음, 녹화는 개발자에게 전송되지
+          않습니다.
+        </p>
+      </div>
 
-      <ul class="short">
-        <li>플레이 기록과 녹음, 녹화, 영상은 내 컴퓨터에만 있어요.</li>
-        <li>YouTube를 연결하면 직접 고른 영상만 내 채널로 바로 올라가요.</li>
-        <li>광고와 쿠키가 없고, 아무것도 팔지 않아요.</li>
-      </ul>
+      <section>
+        <h2>컴퓨터에 저장하는 정보</h2>
+        <div>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">항목</th>
+                <th scope="col">내용</th>
+                <th scope="col">보관 기간</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">플레이 기록</th>
+                <td>
+                  레벨, 누른 키, 판정, 정확도, 플레이 시각. 키 입력은 플레이 중에 게임 창이 활성화되어
+                  있을 때만 기록합니다. 키뷰어 같은 다른 모드가 자체 정보를 함께 저장할&nbsp;수&nbsp;있습니다.
+                </td>
+                <td class="kept" data-label="보관 기간">삭제할 때까지</td>
+              </tr>
+              <tr>
+                <th scope="row">마이크 녹음</th>
+                <td>
+                  마이크를 켠 경우, 플레이를 시작할 때부터 다시 시작하거나 레벨에서 나갈 때까지의 소리.
+                </td>
+                <td class="kept" data-label="보관 기간">3일</td>
+              </tr>
+              <tr>
+                <th scope="row">카메라 녹화</th>
+                <td>
+                  카메라를 켠 경우, 마이크와 같은 구간의 영상. 카메라는 게임이 실행되는 동안 계속 켜져
+                  있습니다.
+                </td>
+                <td class="kept" data-label="보관 기간">7일 또는 카메라 설정에서 정한 기간</td>
+              </tr>
+              <tr>
+                <th scope="row">만든 영상</th>
+                <td>리플레이로 만든 영상 파일. 동영상 폴더나 직접 고른 폴더에 저장합니다.</td>
+                <td class="kept" data-label="보관 기간">삭제할 때까지</td>
+              </tr>
+              <tr>
+                <th scope="row">웹사이트 설정</th>
+                <td>
+                  언어, 화면 배치, 영상 설정, 작성 중인 영상 제목과 설명. 브라우저의 로컬 저장소에
+                  저장하며 쿠키는 사용하지 않습니다.
+                </td>
+                <td class="kept" data-label="보관 기간">브라우저에서 지울 때까지</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            잠근 플레이의 녹음과 녹화, 영구 보관으로 설정한 녹음과 녹화는 자동으로 삭제하지 않습니다.
+            클리어한 플레이는 저장할 때 자동으로 잠깁니다.
+          </p>
+          <p>
+            플레이 기록과 녹음, 녹화는 게임 폴더의 <code>Mods/TUFReplay/Data</code>에 있습니다.
+            웹사이트는 같은 컴퓨터에서 실행 중인 모드로부터 이 정보를 읽어 표시하며, 서버로 전송하지
+            않습니다.
+          </p>
+        </div>
+      </section>
 
-      <p>
-        TUFReplay는 KGH1113이 만든 얼불춤(A Dance of Fire and Ice) 모드와 그 웹사이트예요. 이 방침은
-        둘 다에 적용돼요. TUFReplay 계정이라는 건 없고, 모드가 저장한 내용을 모으는 서버도 없어요.
-      </p>
+      <section>
+        <h2>YouTube 연결</h2>
+        <div>
+          <p>
+            YouTube 채널 연결은 선택 사항입니다. TUFReplay는 YouTube API 서비스를 사용해 영상을
+            업로드하며, 채널을 연결하면
+            <a href="https://www.youtube.com/t/terms">YouTube 서비스 약관</a>에 동의하는 것으로 봅니다.
+            Google의 정보 처리에는
+            <a href="https://www.google.com/policies/privacy">Google 개인정보처리방침</a>이 적용됩니다.
+          </p>
 
-      <h2>내 컴퓨터에만 있는 것</h2>
-      <ul>
-        <li>
-          <b>플레이 기록.</b> 커스텀 레벨을 플레이할 때마다 레벨, 누른 키, 판정, 정확도, 시간을 저장해요.
-          키는 플레이하는 동안, 게임 창을 쓰고 있을 때만 기록해요. 키뷰어 같은 모드가 자기 상태를 함께
-          저장하기도 해요. 기록은 직접 지울 때까지 남아요.
-        </li>
-        <li>
-          <b>마이크와 카메라.</b> 켰을 때만 써요. 카메라는 게임이 켜져 있는 동안 계속 켜져 있지만, 소리와
-          영상은 플레이를 시작할 때부터 다시 시작하거나 레벨에서 나갈 때까지만 저장해요. 영구 보관하지
-          않으면 며칠 뒤에 저절로 지워지고, 카메라 영상은 보관 기간을 정할 수 있어요.
-        </li>
-        <li>
-          <b>영상.</b> 만든 영상은 동영상 폴더나 직접 고른 폴더에 파일로 저장돼요.
-        </li>
-        <li>
-          <b>브라우저.</b> 언어와 화면 배치, 영상 설정, 쓰다 만 영상 제목과 설명을 브라우저의 로컬
-          저장소에 기억해요. 쿠키는 쓰지 않아요.
-        </li>
-      </ul>
-      <p>
-        플레이 기록과 녹음, 녹화는 게임 폴더의 <code>Mods/TUFReplay/Data</code>에 있어요. 웹사이트는
-        같은 컴퓨터에 있는 모드에서 읽어 올 뿐, 다른 곳으로 보내지 않아요.
-      </p>
+          <h3>요청하는 권한</h3>
+          <ul>
+            <li>
+              <b>동영상 업로드:</b> 올리기를 누르면 업로드 창에 입력한 제목, 설명, 태그, 공개 범위,
+              썸네일과 함께 영상을 채널에 업로드합니다.
+            </li>
+            <li>
+              <b>YouTube 계정 보기:</b> 연결된 채널의 이름, 핸들, 프로필 사진과 TUFReplay로 업로드한
+              영상의 제목, 공개 범위를 읽어 웹 앱에 표시합니다. 그 밖의 정보는 요청하지 않습니다.
+            </li>
+          </ul>
 
-      <h2>YouTube를 연결하면</h2>
-      <p>
-        연결은 선택이에요. TUFReplay는 YouTube API 서비스로 영상을 올리고, 연결하면
-        <a href="https://www.youtube.com/t/terms">YouTube 서비스 약관</a>에 동의하게 돼요. Google이
-        정보를 어떻게 다루는지는
-        <a href="https://www.google.com/policies/privacy">Google 개인정보처리방침</a>에 있어요.
-      </p>
+          <h3>저장하는 정보</h3>
+          <p>다음 정보를 사용자의 컴퓨터에 저장합니다.</p>
+          <ul>
+            <li>
+              Google 인증 토큰. macOS에서는 키체인, Windows에서는 자격 증명 관리자, Linux에서는 해당
+              사용자 계정만 읽을 수 있는 파일에 저장합니다. Google 비밀번호는 TUFReplay에 전달되지
+              않습니다.
+            </li>
+            <li>채널의 ID, 이름, 핸들, 프로필 사진 주소</li>
+            <li>업로드한 영상의 ID, 제목, 공개 범위, 채널, 업로드 시각</li>
+            <li>완료되지 않은 업로드의 영상 정보와 썸네일</li>
+          </ul>
 
-      <h3>TUFReplay가 계정으로 할 수 있는 일</h3>
-      <ul>
-        <li>
-          <b>영상 올리기.</b> 올리기를 눌렀을 때만, 그 창에 보이는 제목과 설명, 태그, 공개 범위,
-          썸네일로 올려요.
-        </li>
-        <li>
-          <b>YouTube 계정 보기.</b> 채널의 이름과 핸들, 프로필 사진, 그리고 TUFReplay로 올린 영상의
-          제목과 공개 범위를 읽어요. 어느 채널로 올라가는지와 올린 영상이 어떻게 됐는지 보여 주는
-          데만 쓰고, 다른 정보는 요청하지 않아요.
-        </li>
-      </ul>
+          <h3>이용과 제공</h3>
+          <p>
+            모드는 Google 서버와 직접 통신합니다. 위 정보는 영상을 업로드하고 표시하는 데만 사용하며,
+            개발자나 제3자에게 전송하지 않습니다. 광고나 이용자 분석에 사용하지 않고, 판매하지
+            않습니다.
+          </p>
+          <p>
+            Google API에서 받은 정보는
+            <a href="https://developers.google.com/terms/api-services-user-data-policy"
+              >Google API 서비스 사용자 데이터 정책</a
+            >에 따라 사용하며, 제한적 사용(Limited Use) 요건을 준수합니다.
+          </p>
 
-      <h3>내 컴퓨터에 저장하는 것</h3>
-      <ul>
-        <li>
-          Google이 TUFReplay에 준 접근 권한. macOS는 키체인에, Windows는 자격 증명 관리자에, Linux는 내
-          사용자 계정만 읽을 수 있는 파일에 저장해요. Google 비밀번호는 TUFReplay가 볼 수 없어요.
-        </li>
-        <li>채널의 ID, 이름, 핸들, 프로필 사진 주소.</li>
-        <li>올린 영상마다 ID, 제목, 공개 범위, 채널, 올린 시간.</li>
-        <li>올리다가 멈춘 영상의 내용과 썸네일. 이어서 올릴 때 필요해요.</li>
-      </ul>
+          <h3>보관 기간</h3>
+          <p>
+            얼불춤이 실행되는 동안 약 일주일에 한 번 채널과 영상 정보를 YouTube에서 다시 확인합니다.
+            30일 동안 확인하지 못한 정보와 30일 동안 완료되지 않은 업로드는 삭제합니다. 얼불춤을 30일
+            넘게 실행하지 않았다면 다음 실행 때 처리합니다. 인증 토큰은 연결을 끊을 때까지 보관합니다.
+          </p>
 
-      <h3>누구에게 전달되나요</h3>
-      <p>
-        아무에게도 전달되지 않아요. 모드가 Google, YouTube와 직접 통신해서 개발자를 포함해 다른
-        누구에게도 가지 않아요. 광고나 이용자 분석에 쓰지 않고, 팔지도 않아요. TUFReplay는 Google
-        API로 받은 정보를
-        <a href="https://developers.google.com/terms/api-services-user-data-policy"
-          >Google API 서비스 사용자 데이터 정책</a
-        >에 따라 쓰고, 그 안의 제한적 사용(Limited Use) 요건도 지켜요.
-      </p>
+          <h3>연결 끊기와 삭제</h3>
+          <ul>
+            <li>
+              <b>웹 앱:</b> YouTube 메뉴에서 연결 끊기를 누르면 TUFReplay의 접근 권한이 해지되고 위
+              정보가 컴퓨터에서 삭제됩니다.
+            </li>
+            <li>
+              <b>Google 계정:</b>
+              <a href="https://security.google.com/settings/security/permissions">보안 설정</a>에서
+              TUFReplay의 접근 권한을 해지할&nbsp;수&nbsp;있습니다. 저장된 정보는 30일 안에 삭제되며, 그동안
+              얼불춤을 실행하지 않았다면 다음 실행 때 삭제됩니다.
+            </li>
+            <li>
+              <b>채널 변경:</b> 다른 채널을 연결하면 이전 채널의 인증 토큰은 컴퓨터에서 삭제됩니다. 이전
+              계정의 접근 권한 목록에 TUFReplay가 남아 있으면 위의 보안 설정에서 해지할&nbsp;수&nbsp;있습니다.
+            </li>
+          </ul>
+          <p>연결을 끊어도 YouTube에 업로드한 영상은 삭제되지 않습니다.</p>
+        </div>
+      </section>
 
-      <h3>얼마나 오래 두나요</h3>
-      <p>
-        얼불춤이 켜져 있는 동안 일주일에 한 번쯤 채널과 영상 정보가 그대로인지 YouTube에 확인해요. 30일
-        동안 확인하지 못한 정보는 지우고, 30일 동안 끝내지 않은 업로드도 지워요. 얼불춤을 그보다 오래 켜지
-        않았다면 다시 켠 직후에 그렇게 해요. 접근 권한은 직접 없앨 때까지 남아요.
-      </p>
+      <section>
+        <h2>외부 서비스</h2>
+        <div>
+          <p>
+            TUFReplay를 사용하는 동안 다음 서비스에 접속합니다. 각 서비스에는 사용자의 IP 주소가
+            전달됩니다.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">서비스</th>
+                <th scope="col">용도</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Cloudflare</th>
+                <td>
+                  웹사이트 전송과 보안, 방문 통계. 방문한 페이지, 유입 경로, 국가, 브라우저, 로딩 시간을
+                  쿠키 없이 집계합니다.
+                  <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare 개인정보처리방침</a>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">TUF</th>
+                <td>
+                  tuforums.com에서 레벨 이름과 난이도 아이콘을 불러옵니다. 조회하는 레벨의 번호가
+                  전달됩니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">차트 뷰어</th>
+                <td>
+                  web-adofai.impl1113.dev에서 차트를 그리는 뷰어를 불러옵니다. TUFReplay 개발자가 운영하는
+                  사이트이며, 차트는 브라우저 안에서 처리됩니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Google</th>
+                <td>YouTube 연결과 업로드, 연결된 채널의 프로필 사진.</td>
+              </tr>
+              <tr>
+                <th scope="row">GitHub</th>
+                <td>
+                  모드 업데이트. 사용자가 설치를 선택하면 OrbitRender와 FFmpeg도 내려받습니다. macOS용
+                  FFmpeg는 ffmpeg.martin-riedl.de에서 내려받습니다.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            웹사이트 서버는 요청된 페이지, 시각, 브라우저 종류를 14일 동안 기록합니다. IP 주소는
+            기록하지 않습니다.
+          </p>
+        </div>
+      </section>
 
-      <h3>어떻게 지우나요</h3>
-      <ul>
-        <li>
-          <b>TUFReplay에서:</b> 웹 앱의 YouTube에서 연결 끊기를 누르세요. Google에 있는 TUFReplay의 접근
-          권한이 없어지고, 위 목록에 있는 정보가 내 컴퓨터에서 바로 지워져요.
-        </li>
-        <li>
-          <b>Google에서:</b>
-          <a href="https://security.google.com/settings/security/permissions"
-            >Google 계정의 보안 페이지</a
-          >에서 TUFReplay를 삭제하세요. 얼불춤을 쓰는 동안 일주일 안에 알아차리고, 정보는 30일 안에
-          지워요.
-        </li>
-        <li>
-          <b>다른 채널로 바꾸면</b> 처음 채널의 접근 권한을 잊어요. 그 계정에서 직접 삭제하기 전까지는
-          Google 목록에 TUFReplay가 남아 있을 수 있어요.
-        </li>
-      </ul>
-      <p>
-        어떤 방법이든 YouTube에 있는 영상은 그대로예요. 영상은 YouTube에서 직접 지울 때까지 채널에 남아요.
-      </p>
+      <section>
+        <h2>정보 삭제</h2>
+        <div>
+          <p>
+            플레이 기록과 녹음, 녹화는 웹 앱에서 삭제할&nbsp;수&nbsp;있습니다. 전체를 삭제하려면 YouTube 연결을
+            끊은 다음 <code>Mods/TUFReplay/Data</code> 폴더를 삭제하세요. 개발자는 이 정보의 사본을 가지고
+            있지 않습니다.
+          </p>
+        </div>
+      </section>
 
-      <h2>다른 서비스</h2>
-      <p>
-        TUFReplay를 쓰는 동안 연결되는 서비스예요. 어느 웹사이트나 그렇듯 이 서비스들도 내 IP 주소를 알게
-        돼요.
-      </p>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">서비스</th>
-            <th scope="col">쓰는 곳</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">Cloudflare</th>
-            <td>
-              이 웹사이트를 전달하고 보호해요. 쿠키 없이 방문도 세는데, 어떤 페이지를 어디에서 어떤
-              브라우저로 열었는지와 얼마나 빨리 열렸는지를 봐요(<a
-                href="https://www.cloudflare.com/privacypolicy/"
-                >Cloudflare 개인정보처리방침</a
-              >). 그 뒤에 있는 우리 서버는 열린 페이지와 시간, 브라우저를 IP 주소 없이 14일 동안 남겨요.
-            </td>
-          </tr>
-          <tr>
-            <th scope="row">TUF</th>
-            <td>
-              tuforums.com에서 레벨 이름과 난이도 아이콘을 가져와요. TUF는 지금 보는 레벨의 번호를 알게
-              돼요.
-            </td>
-          </tr>
-          <tr>
-            <th scope="row">차트 뷰어</th>
-            <td>
-              레벨의 차트를 그려요. 같은 개발자의 <span class="address">web-adofai.impl1113.dev</span>에서 가져오고, 차트 파일은
-              브라우저 밖으로 나가지 않아요.
-            </td>
-          </tr>
-          <tr>
-            <th scope="row">Google</th>
-            <td>채널의 프로필 사진을 가져와요. YouTube를 연결하면 위에 적은 일을 해요.</td>
-          </tr>
-          <tr>
-            <th scope="row">GitHub</th>
-            <td>
-              모드가 새 버전을 확인해요. 물어본 다음 OrbitRender와 FFmpeg도 내려받아요(macOS의 FFmpeg는
-              ffmpeg.martin-riedl.de에서 받아요).
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <section>
+        <h2>문의</h2>
+        <div>
+          <p>
+            TUFReplay는 KGH1113이 개발하고 운영합니다. 개인정보에 관한 문의와 불만은
+            <a href="mailto:impl1113.dev@gmail.com">impl1113.dev@gmail.com</a> 또는
+            <a href="https://github.com/KGH1113/TUFReplay/issues">GitHub 이슈</a>로 보내 주세요.
+          </p>
+        </div>
+      </section>
 
-      <h2>내 정보는 내가 정해요</h2>
-      <p>
-        TUFReplay가 저장한 건 모두 내 컴퓨터에 있어서 언제든 직접 지울 수 있어요. 웹 앱에서 플레이나
-        녹음, 녹화를 하나씩 지우거나, <code>Mods/TUFReplay/Data</code> 폴더를 지우면 한꺼번에 없어져요.
-        개발자에게는 사본이 없어서 찾아보거나 지워 드릴 것도 없어요.
-      </p>
-      <p>
-        개인정보에 대한 질문이나 불만은
-        <a href="mailto:impl1113.dev@gmail.com">impl1113.dev@gmail.com</a>이나
-        <a href="https://github.com/KGH1113/TUFReplay/issues">GitHub 이슈</a>로 보내 주세요.
-      </p>
-
-      <h2>방침이 바뀌면</h2>
-      <p>
-        맨 위의 날짜도 함께 바뀌어요. 예전 방침은 모두
-        <a href="https://github.com/KGH1113/TUFReplay/commits/main/web/ko/privacy.html"
-          >GitHub 기록</a
-        >에 남아 있어요.
-      </p>
+      <section>
+        <h2>방침 변경</h2>
+        <div>
+          <p>
+            방침이 바뀌면 이 페이지와 최종 수정일을 갱신합니다. 이전 방침은
+            <a href="https://github.com/KGH1113/TUFReplay/commits/main/web/ko/privacy.html"
+              >GitHub 변경 기록</a
+            >에서 볼&nbsp;수&nbsp;있습니다.
+          </p>
+        </div>
+      </section>
     </main>
 
     <footer class="bottom">
-      <p>7th Beat Games가 만든 게임 얼불춤(A Dance of Fire and Ice)의 비공식 모드예요.</p>
+      <p>얼불춤은 7th Beat Games의 게임이며 TUFReplay는 비공식 모드입니다.</p>
       <nav aria-label="더 보기">
         <a href="/ko/about">TUFReplay 소개</a>
-        <a href="https://github.com/KGH1113/TUFReplay">GitHub</a>
         <a href="mailto:impl1113.dev@gmail.com">문의</a>
       </nav>
     </footer>

@@ -91,7 +91,7 @@
       "If the message remains, clear this site's cache and reload."
     ],
     "connectGuide": "How to connect",
-    "newHere": "New here? <about>See what TUFReplay does</about> · <policy>Privacy Policy</policy>",
+    "pages": { "about": "About TUFReplay", "privacy": "Privacy Policy" },
     "updateGuide": "How to update",
     "connectSteps": [
       "Start ADOFAI.",

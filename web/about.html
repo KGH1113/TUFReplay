@@ -4,18 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#10130f" />
-    <title>TUFReplay: record, replay and share your ADOFAI runs</title>
+    <meta name="theme-color" content="#0b0d0a" />
+    <title>TUFReplay</title>
     <meta
       name="description"
-      content="TUFReplay is a mod for A Dance of Fire and Ice. It saves every custom level run, plays it back inside the game, and turns it into a video for your YouTube channel."
+      content="A mod for A Dance of Fire and Ice that records custom level runs. Runs can be replayed in the game, or made into a video and uploaded to YouTube."
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="TUFReplay" />
-    <meta
-      property="og:description"
-      content="Record every ADOFAI run, watch it again in the game, and make it a video for YouTube."
-    />
+    <meta property="og:description" content="A mod that records custom level runs in ADOFAI" />
     <meta property="og:image" content="https://tufreplay.impl1113.dev/about.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="canonical" href="https://tufreplay.impl1113.dev/about" />
@@ -25,172 +22,145 @@
     <link rel="stylesheet" href="/src/site/site.css" />
   </head>
   <body>
-    <header class="poster">
-      <nav class="top" aria-label="TUFReplay">
+    <header class="top">
+      <h1 class="name">TUFReplay</h1>
+      <nav aria-label="TUFReplay">
         <a href="/">Web app</a>
         <a href="https://github.com/KGH1113/TUFReplay">GitHub</a>
         <a href="/ko/about" lang="ko" hreflang="ko">한국어</a>
       </nav>
-      <div class="poster-screen">
-        <img
-          src="/src/site/images/app-en.webp"
-          width="2400"
-          height="1667"
-          alt="The TUFReplay web app: a level's chart, and below it every attempt with its progress, X-Accuracy and judgments."
-          fetchpriority="high"
-        />
-      </div>
-      <h1 class="poster-title" aria-label="TUFReplay">
-        <span aria-hidden="true">TUF</span>
-        <span aria-hidden="true"
-          ><svg viewBox="17 8 38 48" aria-hidden="true">
-            <path
-              d="M18 13.6c0-3.4 3.7-5.5 6.6-3.7l28.6 17.4c2.8 1.7 2.8 5.7 0 7.4L24.6 52.1c-2.9 1.8-6.6-.3-6.6-3.7Z"
-            /></svg
-          >REPL<b>AY</b></span
-        >
-      </h1>
-      <a class="poster-more" href="#about" aria-label="What TUFReplay does">
-        <svg viewBox="0 0 20 28" aria-hidden="true"><path d="M10 2v24M3 19l7 7 7-7" /></svg>
-      </a>
     </header>
 
     <main>
-      <section class="promise" id="about">
-        <p>
-          TUFReplay is a mod for A Dance of Fire and Ice. It saves every custom level run, plays it
-          back inside the game, and turns it into a video for your YouTube channel.
+      <div class="opening">
+        <p class="lead">
+          TUFReplay is a mod for A Dance of Fire and Ice that records custom level runs.<br />
+          Runs can be replayed in the game, or made into a video and uploaded to YouTube.
         </p>
-        <div class="actions">
+        <p class="get">
           <a class="button" href="https://github.com/KGH1113/TUFReplay/releases/latest">Download</a>
-          <a href="/">Open the web app</a>
-        </div>
-        <p class="quiet">Free and open source, for Windows, macOS and Linux.</p>
-      </section>
+          <span class="quiet">Windows, macOS, Linux</span>
+        </p>
+      </div>
 
-      <section class="feature runs">
-        <div class="feature-text">
-          <h2>See exactly where you missed.</h2>
-          <p>
-            Key presses, judgments and X-Accuracy of every run are saved on your computer. Browse
-            them by day and level, and lock the runs you want to keep.
-          </p>
-        </div>
-        <figure class="runs-picture">
-          <img
-            src="/src/site/images/runs-en.webp"
-            width="2176"
-            height="760"
-            alt="Seven attempts at one level. Each row shows how far it got, its accuracy, the count of every judgment, and where on the timeline the misses were."
-            decoding="async"
+      <figure>
+        <picture>
+          <source
+            media="(max-width: 640px)"
+            srcset="/src/site/images/app-narrow-en.webp"
+            width="1120"
+            height="1376"
           />
-        </figure>
-      </section>
-
-      <section class="feature again">
-        <div class="feature-text">
-          <h2>Watch the run again, in the game.</h2>
-          <p>
-            Pause it, jump to any part, or play it on a version of the level with effects. Your key
-            viewer, microphone and hand cam come along.
-          </p>
-        </div>
-        <figure class="again-picture">
           <img
-            src="/src/site/images/replay.webp"
-            width="1920"
-            height="760"
-            alt="A replay in ADOFAI: a ring of colorful tiles, with the recorded key presses and the player's hand cam in the corner."
-            decoding="async"
+            src="/src/site/images/app-en.webp"
+            width="2080"
+            height="1222"
+            alt="The TUFReplay web app, with days and levels on the left, and a level's chart and runs on the right."
+            fetchpriority="high"
           />
-        </figure>
-      </section>
+        </picture>
+      </figure>
 
-      <section class="feature beside turned">
-        <div class="feature-text">
-          <h2>Turn it into a video.</h2>
-          <p>
-            OrbitRender makes a video of the replay, just as it looks in the game. Pick any frame of
-            it as the thumbnail.
-          </p>
-        </div>
-        <figure class="window">
-          <img
-            src="/src/site/images/thumbnail-en.webp"
-            width="1920"
-            height="1284"
-            alt="Picking a thumbnail: the video above, and a timeline of its frames below."
-            decoding="async"
-          />
-        </figure>
-      </section>
-
-      <section class="feature beside">
-        <div class="feature-text">
-          <h2>Upload it to your channel.</h2>
-          <p>
-            Check the title, the description and who can watch, then press Upload. The video goes
-            from your computer straight to YouTube.
-          </p>
-        </div>
-        <figure class="window">
-          <img
-            src="/src/site/images/upload-en.webp"
-            width="1920"
-            height="1284"
-            alt="The upload window with the video, its title, description, visibility and thumbnail, and the channel it goes to."
-            decoding="async"
-          />
-        </figure>
-      </section>
-
-      <section class="access" aria-label="What TUFReplay does with your YouTube account">
+      <section>
+        <h2>Runs</h2>
         <div>
-          <h3>Uploading your videos</h3>
           <p>
-            TUFReplay asks Google for permission to upload videos to your channel. It uses it only
-            for the videos you choose, with the details you see in that window.
-          </p>
-        </div>
-        <div>
-          <h3>Viewing your channel</h3>
-          <p>
-            It also asks to view your YouTube account, to show which channel a video goes to and to
-            notice when you rename or delete that video on YouTube.
-          </p>
-        </div>
-        <div>
-          <h3>Nobody in between</h3>
-          <p>
-            Your sign-in stays on your computer, because there is no TUFReplay server that could see
-            it. Unlink at any time. The <a href="/privacy">Privacy Policy</a> has all the details,
-            and linking means agreeing to the
-            <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>.
+            Key presses, judgments and X-Accuracy of each custom level run are saved on your computer.
+            The web app lists runs by day and level, with a timeline of the judgments that were off.
           </p>
         </div>
       </section>
 
-      <section class="start">
-        <h2>Get started.</h2>
-        <ol>
-          <li>
-            Install <a href="https://www.nexusmods.com/site/mods/21">UnityModManager</a> for ADOFAI.
-          </li>
-          <li>Download TUFReplay.zip and install it with UnityModManager.</li>
-          <li>Start ADOFAI and open the web app. Your next run is saved.</li>
-        </ol>
-        <div class="actions">
-          <a class="button" href="https://github.com/KGH1113/TUFReplay/releases/latest">Download</a>
-          <a href="https://github.com/KGH1113/TUFReplay#install">Notes for each system</a>
+      <section>
+        <h2>Replay</h2>
+        <div>
+          <p>
+            Saved runs play back in the game. You can pause, move to another part, or use a level file
+            with different effects if its gameplay is the same. If the microphone or hand cam was on,
+            the recording plays with the run.
+          </p>
+          <figure>
+            <img
+              src="/src/site/images/replay.webp"
+              width="1600"
+              height="900"
+              alt="A replay in A Dance of Fire and Ice, with the recorded key presses and hand cam on the left."
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section>
+        <h2>Video and YouTube</h2>
+        <div>
+          <p>
+            OrbitRender makes a video file from a replay. In the web app you can set the title,
+            description, visibility and thumbnail, and upload the video to your own YouTube channel.
+          </p>
+          <figure>
+            <img
+              src="/src/site/images/upload-en.webp"
+              width="1600"
+              height="1070"
+              alt="The upload window with the video, title, description, visibility, thumbnail and channel."
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section>
+        <h2>Install</h2>
+        <div>
+          <ol>
+            <li>
+              Install <a href="https://www.nexusmods.com/site/mods/21">UnityModManager</a> for ADOFAI.
+            </li>
+            <li>
+              Download
+              <a href="https://github.com/KGH1113/TUFReplay/releases/latest">TUFReplay.zip</a> and
+              install it with UnityModManager.
+            </li>
+            <li>Start ADOFAI and open the <a href="/">web app</a>.</li>
+          </ol>
+          <p>
+            Settings needed on each system are in the
+            <a href="https://github.com/KGH1113/TUFReplay#install">install notes</a>.
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2>YouTube permissions</h2>
+        <div>
+          <p>
+            Uploading to YouTube requires linking a channel with a Google account. TUFReplay asks for
+            these permissions:
+          </p>
+          <ul>
+            <li>
+              <b>Upload videos:</b> used to upload a video to your channel when you press Upload.
+            </li>
+            <li>
+              <b>View your YouTube account:</b> used to show the linked channel, and the title and
+              visibility of uploaded videos, in the web app.
+            </li>
+          </ul>
+          <p>
+            Sign-in data is stored on your computer and is not sent to the developer. By linking a
+            channel, you agree to the
+            <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>. Details are in the
+            <a href="/privacy">Privacy Policy</a>.
+          </p>
         </div>
       </section>
     </main>
 
     <footer class="bottom">
-      <p>An unofficial mod for A Dance of Fire and Ice, a game by 7th Beat Games.</p>
+      <p>
+        A Dance of Fire and Ice is a game by 7th Beat Games. TUFReplay is an unofficial mod.
+      </p>
       <nav aria-label="More">
         <a href="/privacy">Privacy Policy</a>
-        <a href="https://github.com/KGH1113/TUFReplay">GitHub</a>
         <a href="mailto:impl1113.dev@gmail.com">Contact</a>
       </nav>
     </footer>

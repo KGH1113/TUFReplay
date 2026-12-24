@@ -4,18 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#10130f" />
-    <title>TUFReplay: 얼불춤 플레이를 기록하고 다시 보고 영상으로</title>
+    <meta name="theme-color" content="#0b0d0a" />
+    <title>TUFReplay</title>
     <meta
       name="description"
-      content="TUFReplay는 얼불춤 모드예요. 커스텀 레벨 플레이를 모두 저장하고, 게임 안에서 그대로 다시 보여 주고, 영상으로 만들어 내 YouTube 채널에 올려 줘요."
+      content="얼불춤 커스텀 레벨 플레이를 기록하는 모드입니다. 기록한 플레이는 리플레이로 다시 보거나 영상으로 만들어 YouTube에 올릴 수 있습니다."
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="TUFReplay" />
-    <meta
-      property="og:description"
-      content="얼불춤 플레이를 모두 기록하고, 게임 안에서 다시 보고, 영상으로 만들어 YouTube에 올리세요."
-    />
+    <meta property="og:description" content="얼불춤 커스텀 레벨 플레이를 기록하는 모드" />
     <meta property="og:image" content="https://tufreplay.impl1113.dev/about.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="canonical" href="https://tufreplay.impl1113.dev/ko/about" />
@@ -25,172 +22,140 @@
     <link rel="stylesheet" href="/src/site/site.css" />
   </head>
   <body>
-    <header class="poster">
-      <nav class="top" aria-label="TUFReplay">
+    <header class="top">
+      <h1 class="name">TUFReplay</h1>
+      <nav aria-label="TUFReplay">
         <a href="/">웹 앱</a>
         <a href="https://github.com/KGH1113/TUFReplay">GitHub</a>
         <a href="/about" lang="en" hreflang="en">English</a>
       </nav>
-      <div class="poster-screen">
-        <img
-          src="/src/site/images/app-ko.webp"
-          width="2400"
-          height="1667"
-          alt="TUFReplay 웹 앱. 위에는 레벨의 차트가, 아래에는 플레이마다 진행도와 정확도, 판정이 나와요."
-          fetchpriority="high"
-        />
-      </div>
-      <h1 class="poster-title" aria-label="TUFReplay">
-        <span aria-hidden="true">TUF</span>
-        <span aria-hidden="true"
-          ><svg viewBox="17 8 38 48" aria-hidden="true">
-            <path
-              d="M18 13.6c0-3.4 3.7-5.5 6.6-3.7l28.6 17.4c2.8 1.7 2.8 5.7 0 7.4L24.6 52.1c-2.9 1.8-6.6-.3-6.6-3.7Z"
-            /></svg
-          >REPL<b>AY</b></span
-        >
-      </h1>
-      <a class="poster-more" href="#about" aria-label="TUFReplay가 하는 일">
-        <svg viewBox="0 0 20 28" aria-hidden="true"><path d="M10 2v24M3 19l7 7 7-7" /></svg>
-      </a>
     </header>
 
     <main>
-      <section class="promise" id="about">
-        <p>
-          TUFReplay는 얼불춤 모드예요. 커스텀 레벨 플레이를 모두 저장하고, 게임 안에서 그대로 다시
-          보여 주고, 영상으로 만들어 내 YouTube 채널에 올려 줘요.
+      <div class="opening">
+        <p class="lead">
+          TUFReplay는 얼불춤 커스텀 레벨 플레이를 기록하는 모드입니다.<br />
+          기록한 플레이는 리플레이로 다시 보거나 영상으로 만들어 YouTube에 올릴&nbsp;수&nbsp;있습니다.
         </p>
-        <div class="actions">
-          <a class="button" href="https://github.com/KGH1113/TUFReplay/releases/latest">내려받기</a>
-          <a href="/">웹 앱 열기</a>
-        </div>
-        <p class="quiet">무료 오픈소스예요. Windows, macOS, Linux에서 쓸 수 있어요.</p>
-      </section>
+        <p class="get">
+          <a class="button" href="https://github.com/KGH1113/TUFReplay/releases/latest">다운로드</a>
+          <span class="quiet">Windows, macOS, Linux</span>
+        </p>
+      </div>
 
-      <section class="feature runs">
-        <div class="feature-text">
-          <h2>어디서 틀렸는지 바로 보여요.</h2>
-          <p>
-            누른 키와 판정, 절대정확도가 플레이마다 내 컴퓨터에 저장돼요. 날짜와 레벨별로 찾아보고,
-            남기고 싶은 플레이는 잠가 두세요.
-          </p>
-        </div>
-        <figure class="runs-picture">
-          <img
-            src="/src/site/images/runs-ko.webp"
-            width="2176"
-            height="760"
-            alt="한 레벨을 일곱 번 플레이한 목록. 줄마다 어디까지 갔는지, 정확도, 판정별 개수, 틀린 자리가 표시된 타임라인이 있어요."
-            decoding="async"
+      <figure>
+        <picture>
+          <source
+            media="(max-width: 640px)"
+            srcset="/src/site/images/app-narrow-ko.webp"
+            width="1120"
+            height="1376"
           />
-        </figure>
-      </section>
-
-      <section class="feature again">
-        <div class="feature-text">
-          <h2>게임 안에서 그대로 다시 봐요.</h2>
-          <p>
-            멈추고, 원하는 곳으로 넘기고, 이펙트가 있는 레벨로 바꿔서도 볼 수 있어요. 키뷰어와
-            마이크, 손캠도 함께 나와요.
-          </p>
-        </div>
-        <figure class="again-picture">
           <img
-            src="/src/site/images/replay.webp"
-            width="1920"
-            height="760"
-            alt="얼불춤에서 재생 중인 리플레이. 알록달록한 타일이 고리 모양으로 이어지고, 구석에 기록된 키 입력과 손캠이 나와요."
-            decoding="async"
+            src="/src/site/images/app-ko.webp"
+            width="2080"
+            height="1222"
+            alt="TUFReplay 웹 앱. 왼쪽에 날짜와 레벨, 오른쪽에 레벨의 차트와 플레이 목록이 있습니다."
+            fetchpriority="high"
           />
-        </figure>
-      </section>
+        </picture>
+      </figure>
 
-      <section class="feature beside turned">
-        <div class="feature-text">
-          <h2>영상으로 만들어요.</h2>
-          <p>
-            OrbitRender가 리플레이를 게임에서 보던 그대로 영상으로 만들어요. 썸네일은 영상의 아무
-            장면이나 고르면 돼요.
-          </p>
-        </div>
-        <figure class="window">
-          <img
-            src="/src/site/images/thumbnail-ko.webp"
-            width="1920"
-            height="1284"
-            alt="썸네일을 고르는 창. 위에는 영상이, 아래에는 장면이 이어진 타임라인이 있어요."
-            decoding="async"
-          />
-        </figure>
-      </section>
-
-      <section class="feature beside">
-        <div class="feature-text">
-          <h2>내 채널에 바로 올려요.</h2>
-          <p>
-            제목과 설명, 공개 범위를 확인하고 올리기를 누르세요. 영상이 내 컴퓨터에서 YouTube로 바로
-            올라가요.
-          </p>
-        </div>
-        <figure class="window">
-          <img
-            src="/src/site/images/upload-ko.webp"
-            width="1920"
-            height="1284"
-            alt="영상을 올리는 창. 영상과 제목, 설명, 공개 범위, 썸네일, 올라갈 채널이 보여요."
-            decoding="async"
-          />
-        </figure>
-      </section>
-
-      <section class="access" aria-label="TUFReplay가 YouTube 계정으로 하는 일">
+      <section>
+        <h2>플레이 기록</h2>
         <div>
-          <h3>영상 올리기</h3>
           <p>
-            내 채널에 영상을 올리는 권한을 Google에 요청해요. 직접 고른 영상을, 창에서 확인한 내용
-            그대로 올릴 때만 써요.
-          </p>
-        </div>
-        <div>
-          <h3>채널 보기</h3>
-          <p>
-            YouTube 계정을 보는 권한도 요청해요. 어느 채널로 올라가는지 보여 주고, YouTube에서 영상
-            제목을 바꾸거나 영상을 지웠을 때 알아차리는 데 써요.
-          </p>
-        </div>
-        <div>
-          <h3>중간에 아무도 없어요</h3>
-          <p>
-            로그인 정보를 볼 수 있는 TUFReplay 서버가 없어서, 로그인 정보는 내 컴퓨터에만 있어요.
-            연결은 언제든 끊을 수 있어요. 자세한 내용은
-            <a href="/ko/privacy">개인정보처리방침</a>에 있고, 연결하면
-            <a href="https://www.youtube.com/t/terms">YouTube 서비스 약관</a>에 동의하게 돼요.
+            커스텀 레벨을 플레이하면 누른 키와 판정, 절대정확도가 컴퓨터에 저장됩니다. 웹 앱에서 날짜와
+            레벨별로 기록을 보고, 타임라인에서 판정이 어긋난 위치를 확인할&nbsp;수&nbsp;있습니다.
           </p>
         </div>
       </section>
 
-      <section class="start">
-        <h2>시작하기</h2>
-        <ol>
-          <li>
-            얼불춤에 <a href="https://www.nexusmods.com/site/mods/21">UnityModManager</a>를 설치해요.
-          </li>
-          <li>TUFReplay.zip을 내려받아 UnityModManager로 설치해요.</li>
-          <li>얼불춤을 켜고 웹 앱을 열어요. 다음 플레이부터 저장돼요.</li>
-        </ol>
-        <div class="actions">
-          <a class="button" href="https://github.com/KGH1113/TUFReplay/releases/latest">내려받기</a>
-          <a href="https://github.com/KGH1113/TUFReplay#install">운영체제별 안내</a>
+      <section>
+        <h2>리플레이</h2>
+        <div>
+          <p>
+            저장한 플레이를 게임 안에서 재생합니다. 재생 중에 멈추거나 다른 위치로 이동할&nbsp;수&nbsp;있고, 플레이
+            구성이 같으면 이펙트가 다른 레벨 파일로도 재생할&nbsp;수&nbsp;있습니다. 마이크나 손캠을 켜고
+            플레이했다면 녹음과 녹화도 함께 재생됩니다.
+          </p>
+          <figure>
+            <img
+              src="/src/site/images/replay.webp"
+              width="1600"
+              height="900"
+              alt="얼불춤에서 재생 중인 리플레이. 왼쪽에 기록된 키 입력과 손캠이 표시됩니다."
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section>
+        <h2>영상과 YouTube</h2>
+        <div>
+          <p>
+            OrbitRender를 사용해 리플레이를 영상 파일로 만듭니다. 만든 영상은 웹 앱에서 제목, 설명, 공개 범위,
+            썸네일을 정해 자신의 YouTube 채널에 올릴&nbsp;수&nbsp;있습니다.
+          </p>
+          <figure>
+            <img
+              src="/src/site/images/upload-ko.webp"
+              width="1600"
+              height="1070"
+              alt="YouTube에 올리기 창. 영상과 제목, 설명, 공개 범위, 썸네일, 채널이 표시됩니다."
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section>
+        <h2>설치</h2>
+        <div>
+          <ol>
+            <li>
+              얼불춤에 <a href="https://www.nexusmods.com/site/mods/21">UnityModManager</a>를
+              설치합니다.
+            </li>
+            <li>
+              <a href="https://github.com/KGH1113/TUFReplay/releases/latest">TUFReplay.zip</a>을
+              다운로드하고 UnityModManager로 설치합니다.
+            </li>
+            <li>얼불춤을 실행하고 <a href="/">웹 앱</a>을 엽니다.</li>
+          </ol>
+          <p>
+            운영체제별로 필요한 설정은
+            <a href="https://github.com/KGH1113/TUFReplay#install">설치 안내</a>에 있습니다.
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2>YouTube 계정 권한</h2>
+        <div>
+          <p>
+            YouTube에 영상을 올리려면 Google 계정으로 채널을 연결해야 합니다. 이때 다음 권한을
+            요청합니다.
+          </p>
+          <ul>
+            <li><b>동영상 업로드:</b> 올리기를 누른 영상을 채널에 업로드하는 데 사용합니다.</li>
+            <li>
+              <b>YouTube 계정 보기:</b> 연결된 채널과 업로드한 영상의 제목, 공개 범위를 웹 앱에
+              표시하는 데 사용합니다.
+            </li>
+          </ul>
+          <p>
+            로그인 정보는 컴퓨터에 저장되며 개발자에게 전송되지 않습니다. 채널을 연결하면
+            <a href="https://www.youtube.com/t/terms">YouTube 서비스 약관</a>에 동의하는 것으로 봅니다.
+            자세한 내용은 <a href="/ko/privacy">개인정보처리방침</a>에 있습니다.
+          </p>
         </div>
       </section>
     </main>
 
     <footer class="bottom">
-      <p>7th Beat Games가 만든 게임 얼불춤(A Dance of Fire and Ice)의 비공식 모드예요.</p>
+      <p>얼불춤은 7th Beat Games의 게임이며 TUFReplay는 비공식 모드입니다.</p>
       <nav aria-label="더 보기">
         <a href="/ko/privacy">개인정보처리방침</a>
-        <a href="https://github.com/KGH1113/TUFReplay">GitHub</a>
         <a href="mailto:impl1113.dev@gmail.com">문의</a>
       </nav>
     </footer>

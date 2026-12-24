@@ -39,13 +39,13 @@ describe("public pages", () => {
 
   test("every picture exists and is described", async () => {
     for (const path of ["about.html", "ko/about.html"]) {
-      const pictures = (await read(path)).match(/<img[^>]*>/g) ?? [];
+      const pictures = (await read(path)).match(/<(img|source)\b[^>]*>/g) ?? [];
       expect(pictures.length).toBeGreaterThan(0);
       for (const picture of pictures) {
-        const source = picture.match(/src="\/([^"]+)"/)?.[1] ?? "";
+        const source = picture.match(/src(?:set)?="\/([^"]+)"/)?.[1] ?? "";
         expect(await Bun.file(new URL(source, root)).exists()).toBe(true);
-        expect(picture).toMatch(/alt="[^"]{20,}"/);
         expect(picture).toMatch(/width="\d+"\s+height="\d+"/);
+        if (picture.startsWith("<img")) expect(picture).toMatch(/alt="[^"]{20,}"/);
       }
     }
   });

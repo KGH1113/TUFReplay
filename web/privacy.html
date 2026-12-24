@@ -8,11 +8,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#10130f" />
-    <title>TUFReplay Privacy Policy</title>
+    <meta name="theme-color" content="#0b0d0a" />
+    <title>Privacy Policy | TUFReplay</title>
     <meta
       name="description"
-      content="What TUFReplay saves, what it does with your YouTube channel, and how to remove it."
+      content="What the TUFReplay mod and website store, how the YouTube link works, how long data is kept and how to delete it."
     />
     <link rel="canonical" href="https://tufreplay.impl1113.dev/privacy" />
     <link rel="alternate" hreflang="en" href="https://tufreplay.impl1113.dev/privacy" />
@@ -21,214 +21,269 @@
     <link rel="stylesheet" href="/src/site/site.css" />
   </head>
   <body>
-    <header>
-      <nav class="top" aria-label="TUFReplay">
-        <a class="name" href="/about">TUFReplay</a>
+    <header class="top">
+      <a class="name" href="/about">TUFReplay</a>
+      <nav aria-label="TUFReplay">
         <a href="/">Web app</a>
+        <a href="https://github.com/KGH1113/TUFReplay">GitHub</a>
         <a href="/ko/privacy" lang="ko" hreflang="ko">한국어</a>
       </nav>
     </header>
 
-    <main class="reading">
-      <h1>Privacy Policy</h1>
-      <p>Last updated December 23, 2026</p>
+    <main>
+      <div class="opening">
+        <h1>Privacy Policy</h1>
+        <p class="quiet">Last updated December 24, 2026</p>
+        <p>
+          This policy covers TUFReplay, a mod for A Dance of Fire and Ice, and its website,
+          tufreplay.impl1113.dev. TUFReplay has no accounts, and runs and recordings are not sent to
+          the developer.
+        </p>
+      </div>
 
-      <ul class="short">
-        <li>Your runs, recordings and videos stay on your computer.</li>
-        <li>
-          If you link YouTube, TUFReplay uploads the videos you choose, from your computer straight
-          to your channel.
-        </li>
-        <li>There are no ads and no cookies, and nothing is sold.</li>
-      </ul>
+      <section>
+        <h2>Stored on your computer</h2>
+        <div>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col">Contents</th>
+                <th scope="col">Kept for</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Runs</th>
+                <td>
+                  Level, key presses, judgments, accuracy and time. Keys are recorded only during a run
+                  and while the game window is active. Other mods, such as key viewers, can store their
+                  own data with a run.
+                </td>
+                <td class="kept" data-label="Kept for">Until you delete them</td>
+              </tr>
+              <tr>
+                <th scope="row">Microphone recordings</th>
+                <td>
+                  If the microphone is on, sound from the start of a run until you retry or leave the
+                  level.
+                </td>
+                <td class="kept" data-label="Kept for">3 days</td>
+              </tr>
+              <tr>
+                <th scope="row">Camera recordings</th>
+                <td>
+                  If the camera is on, video of the same part. The camera stays on while the game is
+                  running.
+                </td>
+                <td class="kept" data-label="Kept for">7 days, or as set in the camera settings</td>
+              </tr>
+              <tr>
+                <th scope="row">Videos</th>
+                <td>Video files made from replays, in your Videos folder or a folder you choose.</td>
+                <td class="kept" data-label="Kept for">Until you delete them</td>
+              </tr>
+              <tr>
+                <th scope="row">Website settings</th>
+                <td>
+                  Language, layout, video options, and the title and description of videos you have not
+                  uploaded yet. They are in the browser's local storage. The website uses no cookies.
+                </td>
+                <td class="kept" data-label="Kept for">Until you clear them in the browser</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Recordings of locked runs, and recordings set to Keep forever, are not deleted
+            automatically. Cleared runs are locked when they are saved.
+          </p>
+          <p>
+            Runs and recordings are in <code>Mods/TUFReplay/Data</code> in the game's folder. The
+            website reads them from the mod running on the same computer and does not send them to a
+            server.
+          </p>
+        </div>
+      </section>
 
-      <p>
-        TUFReplay is a mod for A Dance of Fire and Ice and the website that goes with it, both made by
-        KGH1113. This policy covers both. There are no TUFReplay accounts, and no server collects what
-        the mod saves.
-      </p>
+      <section>
+        <h2>YouTube link</h2>
+        <div>
+          <p>
+            Linking a YouTube channel is optional. TUFReplay uploads videos with YouTube API Services.
+            By linking a channel, you agree to the
+            <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>. The
+            <a href="https://www.google.com/policies/privacy">Google Privacy Policy</a> applies to how
+            Google handles your data.
+          </p>
 
-      <h2>What stays on your computer</h2>
-      <ul>
-        <li>
-          <b>Runs.</b> For every custom level run: the level, your key presses, judgments, accuracy
-          and the time. Keys are recorded only during a run and while you are in the game. Key viewers
-          and overlays can add their own state. Runs stay until you delete them.
-        </li>
-        <li>
-          <b>Microphone and camera.</b> Used only if you turn them on. The camera stays on while the
-          game is open, but sound and video are saved only from the start of a run until you retry or
-          leave the level. They delete themselves after a few days unless you keep them, and you
-          choose how long camera videos stay.
-        </li>
-        <li>
-          <b>Videos.</b> The videos you make are files in your Videos folder, or in the folder you
-          choose.
-        </li>
-        <li>
-          <b>In your browser.</b> This website remembers your language, layout, video options and
-          unfinished video texts in your browser's local storage. It sets no cookies.
-        </li>
-      </ul>
-      <p>
-        Runs and recordings are in <code>Mods/TUFReplay/Data</code> in the game's folder. The website
-        reads them from the mod on the same computer, and does not send them anywhere.
-      </p>
+          <h3>Permissions</h3>
+          <ul>
+            <li>
+              <b>Upload videos:</b> when you press Upload, the video goes to your channel with the
+              title, description, tags, visibility and thumbnail entered in the upload window.
+            </li>
+            <li>
+              <b>View your YouTube account:</b> the linked channel's name, handle and picture, and the
+              title and visibility of videos uploaded with TUFReplay, are read and shown in the web
+              app. No other information is requested.
+            </li>
+          </ul>
 
-      <h2>If you link YouTube</h2>
-      <p>
-        Linking is optional. TUFReplay uses YouTube API Services to upload your videos, and by
-        linking you agree to the
-        <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>. How Google handles
-        your data is in the
-        <a href="https://www.google.com/policies/privacy">Google Privacy Policy</a>.
-      </p>
+          <h3>Stored data</h3>
+          <p>The following is stored on your computer:</p>
+          <ul>
+            <li>
+              The Google sign-in token: in the Keychain on macOS, in Credential Manager on Windows, and
+              in a file only your user account can read on Linux. TUFReplay does not receive your
+              Google password.
+            </li>
+            <li>The channel's ID, name, handle and picture address</li>
+            <li>The ID, title, visibility, channel and upload time of uploaded videos</li>
+            <li>The details and thumbnail of an unfinished upload</li>
+          </ul>
 
-      <h3>What TUFReplay can do with your account</h3>
-      <ul>
-        <li>
-          <b>Upload videos.</b> A video goes up only when you press Upload, with the title,
-          description, tags, visibility and thumbnail you see there.
-        </li>
-        <li>
-          <b>View your YouTube account.</b> TUFReplay reads your channel's name, handle and picture,
-          and the title and visibility of the videos you uploaded with it. It uses them to show you
-          which channel you upload to and what became of your videos, and asks for nothing else.
-        </li>
-      </ul>
+          <h3>Use and sharing</h3>
+          <p>
+            The mod connects to Google's servers directly. This data is used only to upload and show
+            your videos, and is not sent to the developer or to third parties. It is not used for
+            advertising or to analyze users, and it is not sold.
+          </p>
+          <p>
+            TUFReplay's use of information received from Google APIs adheres to the
+            <a href="https://developers.google.com/terms/api-services-user-data-policy"
+              >Google API Services User Data Policy</a
+            >, including the Limited Use requirements.
+          </p>
 
-      <h3>What it saves on your computer</h3>
-      <ul>
-        <li>
-          The access Google gives TUFReplay: in the Keychain on macOS, in Credential Manager on
-          Windows, and in a file only your user account can read on Linux. TUFReplay never sees your
-          Google password.
-        </li>
-        <li>Your channel's ID, name, handle and picture address.</li>
-        <li>For each video you uploaded: its ID, title, visibility, channel and upload time.</li>
-        <li>For an upload that was interrupted: its details and thumbnail, so you can continue.</li>
-      </ul>
+          <h3>Retention</h3>
+          <p>
+            While ADOFAI is running, channel and video details are checked with YouTube about once a
+            week. Details that could not be checked for 30 days, and uploads left unfinished for 30
+            days, are deleted. If ADOFAI has not been run for more than 30 days, this happens the next
+            time it runs. The sign-in token is kept until you unlink.
+          </p>
 
-      <h3>Who else gets it</h3>
-      <p>
-        Nobody. The mod talks to Google and YouTube directly, so none of this reaches the developer
-        or anyone else. It is not used for ads or to learn about you, and it is not sold. TUFReplay's
-        use of information received from Google APIs follows the
-        <a href="https://developers.google.com/terms/api-services-user-data-policy"
-          >Google API Services User Data Policy</a
-        >, including its Limited Use requirements.
-      </p>
+          <h3>Unlinking and deletion</h3>
+          <ul>
+            <li>
+              <b>Web app:</b> press Unlink under YouTube. This revokes TUFReplay's access and deletes
+              the data above from your computer.
+            </li>
+            <li>
+              <b>Google Account:</b> TUFReplay's access can be removed in the
+              <a href="https://security.google.com/settings/security/permissions">security settings</a>.
+              The stored data is deleted within 30 days, or the next time ADOFAI runs if it was not run
+              in that time.
+            </li>
+            <li>
+              <b>Changing channels:</b> linking another channel deletes the previous channel's sign-in
+              token from your computer. If the previous account still lists TUFReplay, its access can be
+              removed in the security settings above.
+            </li>
+          </ul>
+          <p>Unlinking does not delete videos from YouTube.</p>
+        </div>
+      </section>
 
-      <h3>How long it stays</h3>
-      <p>
-        About once a week while ADOFAI is open, TUFReplay asks YouTube whether the channel and video
-        details are still right. Details it could not check for 30 days are deleted, and so are
-        uploads left unfinished for 30 days. If ADOFAI was closed for longer than that, this happens
-        soon after you open it again. The access itself stays until you remove it.
-      </p>
+      <section>
+        <h2>Other services</h2>
+        <div>
+          <p>
+            TUFReplay connects to the following services while you use it. Each of them receives your
+            IP address.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Service</th>
+                <th scope="col">Used for</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Cloudflare</th>
+                <td>
+                  Delivery and protection of the website, and visit statistics: page, referrer, country,
+                  browser and loading time, without cookies.
+                  <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare Privacy Policy</a>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">TUF</th>
+                <td>
+                  Level names and difficulty icons from tuforums.com. It receives the number of the
+                  level being viewed.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Chart viewer</th>
+                <td>
+                  The viewer that draws charts, from web-adofai.impl1113.dev. The site is run by the
+                  developer of TUFReplay, and charts are processed in the browser.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Google</th>
+                <td>YouTube linking and uploads, and the linked channel's picture.</td>
+              </tr>
+              <tr>
+                <th scope="row">GitHub</th>
+                <td>
+                  Mod updates. If you choose to install them, also OrbitRender and FFmpeg. FFmpeg for
+                  macOS comes from ffmpeg.martin-riedl.de.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            The website's server logs the requested page, time and browser for 14 days. It does not log
+            IP addresses.
+          </p>
+        </div>
+      </section>
 
-      <h3>How to remove it</h3>
-      <ul>
-        <li>
-          <b>In TUFReplay:</b> open YouTube in the web app and press Unlink. This ends TUFReplay's
-          access at Google and deletes everything in the list above from your computer right away.
-        </li>
-        <li>
-          <b>At Google:</b> remove TUFReplay on your
-          <a href="https://security.google.com/settings/security/permissions"
-            >Google Account's security page</a
-          >. TUFReplay notices within about a week while ADOFAI is in use, and deletes the details
-          within 30 days.
-        </li>
-        <li>
-          <b>When you change to another channel,</b> TUFReplay forgets the access to the first one.
-          Google may still list TUFReplay under that account until you remove it there.
-        </li>
-      </ul>
-      <p>
-        None of this changes anything on YouTube. Your videos stay on your channel until you delete
-        them there.
-      </p>
+      <section>
+        <h2>Deleting data</h2>
+        <div>
+          <p>
+            Runs and recordings can be deleted in the web app. To delete everything, unlink YouTube and
+            then delete the <code>Mods/TUFReplay/Data</code> folder. The developer has no copy of this
+            data.
+          </p>
+        </div>
+      </section>
 
-      <h2>Other services</h2>
-      <p>
-        These are contacted while you use TUFReplay. Like every website, each of them sees your IP
-        address.
-      </p>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Service</th>
-            <th scope="col">What for</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">Cloudflare</th>
-            <td>
-              Delivers and protects this website, and counts visits without cookies: which page was
-              opened, from where, in which browser, and how fast it loaded (<a
-                href="https://www.cloudflare.com/privacypolicy/"
-                >its privacy policy</a
-              >). Our own server behind it notes the opened pages, the time and the browser for 14
-              days, without IP addresses.
-            </td>
-          </tr>
-          <tr>
-            <th scope="row">TUF</th>
-            <td>
-              Level names and difficulty icons from tuforums.com. TUF learns the number of the level
-              you look at.
-            </td>
-          </tr>
-          <tr>
-            <th scope="row">Chart viewer</th>
-            <td>
-              Draws the level's chart. It comes from <span class="address">web-adofai.impl1113.dev</span>, by the same developer.
-              The chart itself does not leave your browser.
-            </td>
-          </tr>
-          <tr>
-            <th scope="row">Google</th>
-            <td>Your channel's picture, and everything above if you link YouTube.</td>
-          </tr>
-          <tr>
-            <th scope="row">GitHub</th>
-            <td>
-              The mod looks for its updates there. After asking you, it also downloads OrbitRender and
-              FFmpeg (on macOS, FFmpeg comes from ffmpeg.martin-riedl.de).
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <section>
+        <h2>Contact</h2>
+        <div>
+          <p>
+            TUFReplay is developed and run by KGH1113. Send questions or complaints about privacy to
+            <a href="mailto:impl1113.dev@gmail.com">impl1113.dev@gmail.com</a>, or open an
+            <a href="https://github.com/KGH1113/TUFReplay/issues">issue on GitHub</a>.
+          </p>
+        </div>
+      </section>
 
-      <h2>Your data, your choice</h2>
-      <p>
-        Everything TUFReplay saves is on your computer, so you decide about it: delete single runs
-        and recordings in the web app, or delete the <code>Mods/TUFReplay/Data</code> folder to
-        remove them all. We have no copy that we could look up or delete.
-      </p>
-      <p>
-        For questions or complaints about your data, write to
-        <a href="mailto:impl1113.dev@gmail.com">impl1113.dev@gmail.com</a> or open an
-        <a href="https://github.com/KGH1113/TUFReplay/issues">issue on GitHub</a>.
-      </p>
-
-      <h2>Changes</h2>
-      <p>
-        When this policy changes, the date at the top changes with it. Every earlier version stays in
-        the
-        <a href="https://github.com/KGH1113/TUFReplay/commits/main/web/privacy.html"
-          >history on GitHub</a
-        >.
-      </p>
+      <section>
+        <h2>Changes</h2>
+        <div>
+          <p>
+            When this policy changes, this page and the date above are updated. Earlier versions are in
+            the
+            <a href="https://github.com/KGH1113/TUFReplay/commits/main/web/privacy.html"
+              >history on GitHub</a
+            >.
+          </p>
+        </div>
+      </section>
     </main>
 
     <footer class="bottom">
-      <p>An unofficial mod for A Dance of Fire and Ice, a game by 7th Beat Games.</p>
+      <p>
+        A Dance of Fire and Ice is a game by 7th Beat Games. TUFReplay is an unofficial mod.
+      </p>
       <nav aria-label="More">
         <a href="/about">About TUFReplay</a>
-        <a href="https://github.com/KGH1113/TUFReplay">GitHub</a>
         <a href="mailto:impl1113.dev@gmail.com">Contact</a>
       </nav>
     </footer>
