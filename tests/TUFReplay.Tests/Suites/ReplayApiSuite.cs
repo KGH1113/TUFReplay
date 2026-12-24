@@ -44,6 +44,7 @@ internal static class ReplayApiSuite
       UpgradesOldShapesThroughTheProvider();
       ChecksProviderContracts();
       CapturesWhenARunStarts();
+      KeepsTheInputBoundaryWhenTheRunDraftIsLate();
       CapturesThatFinishLateAreDropped();
       AddsEventsDuringARun();
       LimitsEventsPerRun();
@@ -362,6 +363,29 @@ internal static class ReplayApiSuite
     Assert(records[0].ValueJson == "{\"Count\":8}", "The async value was not saved.");
     Assert(Logged("Test.Throws: ThrowingProvider.CaptureRunState threw"), "A failing capture was not reported.");
     Console.WriteLine("PASS run states are captured when a run starts, including Task results");
+  }
+
+  private static void KeepsTheInputBoundaryWhenTheRunDraftIsLate()
+  {
+    Reset();
+    var counter = new CountProvider { Next = 4 };
+    ReplayApi.Register("Test.Count", counter);
+    ReplayApi.Register("Test.Overlay", new OverlayProvider());
+    ReplayEventStore store = ReplayApi.GetEventStore("Test.Overlay");
+    var capture = RunStateCapture.Begin(null, () => 500);
+    counter.Next = 8;
+    Assert(store.AddEvent(new LayoutChanged { Size = 10 }), "A countdown event was lost before the draft opened.");
+    capture.AttachToRun("late-draft");
+    var saved = capture.Close();
+    Assert(capture.RunId == "late-draft", "The input capture lost its run.");
+    Assert(
+      saved.States.Single(s => s.StateId == "Test.Count").ValueJson == "{\"Count\":4}",
+      "The countdown was captured twice."
+    );
+    Assert(saved.Events.Single().TimeUs == 500, "The countdown event moved to gameplay start.");
+    RunStateCapture.Begin(null).Discard();
+    Assert(!ReplayApi.IsRecording && !store.AddEvent(new LayoutChanged()), "A cancelled draft still accepted events.");
+    Console.WriteLine("PASS a late run draft keeps the original counter and countdown events");
   }
 
   private static void CapturesThatFinishLateAreDropped()
