@@ -9,6 +9,7 @@ internal readonly struct NativeInputTransition
   public readonly ulong NativeFlags;
   public readonly bool Down;
   public readonly bool ExtendedKey;
+  public readonly bool HeldAtCapture;
 
   public NativeInputTransition(
     long captureTimestampTicks,
@@ -17,7 +18,8 @@ internal readonly struct NativeInputTransition
     bool down,
     bool extendedKey = false,
     int nativeCode = -1,
-    ulong nativeFlags = 0
+    ulong nativeFlags = 0,
+    bool heldAtCapture = false
   )
   {
     CaptureTimestampTicks = captureTimestampTicks;
@@ -27,5 +29,6 @@ internal readonly struct NativeInputTransition
     NativeFlags = nativeFlags;
     Down = down;
     ExtendedKey = extendedKey;
+    HeldAtCapture = heldAtCapture;
   }
 }

@@ -47,7 +47,11 @@ internal sealed class RunStateCapture
   private bool _closed;
   private int _pending;
 
-  public readonly string RunId;
+  public string RunId { get; private set; }
+
+  // The activity database may only have a draft ready at PlayerControl. Keep
+  // the state and events already captured during the countdown.
+  internal void AttachToRun(string runId) => RunId ??= runId;
 
   private RunStateCapture(string runId, Func<long> timelineNowUs)
   {

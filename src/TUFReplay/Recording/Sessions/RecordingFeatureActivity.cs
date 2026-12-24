@@ -17,17 +17,21 @@ public partial class RecordingFeature
     if (_currentRun != null)
       return true;
 
-    if (!_calibrationRun && !OpenActivityLevel(levelTileCount))
-      return false;
+    if (!_calibrationRun)
+    {
+      // Key counters belong to the input boundary. Taking another snapshot when
+      // a busy activity database recovers would count countdown presses twice.
+      _runStates ??= RunStateCapture.Begin(null, Session.CurrentModEventTimeUs);
+      if (!OpenActivityLevel(levelTileCount))
+        return false;
+    }
 
     int startTile = RecordingSession.GetCurrentTile();
     _currentRun = _calibrationRun
       ? CalibrationRunDraftFactory.Create(Session.Data, startTile, levelTileCount)
       : _activity.CreateRunDraft(Session.Data, startTile, levelTileCount);
-    // Other mods save their state as the run starts, before its first recorded input, and
-    // add events on the run's timeline until it is saved.
-    if (_currentRun != null && !_calibrationRun)
-      _runStates = RunStateCapture.Begin(_currentRun.Id, Session.CurrentModEventTimeUs);
+    if (_currentRun != null)
+      _runStates?.AttachToRun(_currentRun.Id);
     return _currentRun != null;
   }
 

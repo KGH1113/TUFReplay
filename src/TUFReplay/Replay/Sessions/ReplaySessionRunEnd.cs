@@ -197,10 +197,7 @@ public static partial class ReplaySessionService
       return;
 
     ReplayClock.MoveRealTimeClock(context, targetTimeUs, Time.realtimeSinceStartupAsDouble, controller.paused);
-    long nowTicks = ReplaySessions.NowTicks;
-    context.NativeInputPlayer?.SkipTo(targetTimeUs);
-    context.KeyFeed?.SkipTo(targetTimeUs, nowTicks);
-    ReplaySessions.SeekEvents(targetTimeUs, nowTicks);
+    context.SeekInputs(targetTimeUs, ReplaySessions.NowTicks);
     MoveRunEndScene(context, targetTimeUs, fromTimeUs, previewed);
 
     // Suspending again puts the camera and microphone at the position; resuming plays them there.

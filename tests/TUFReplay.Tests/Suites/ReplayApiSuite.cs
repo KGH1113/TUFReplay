@@ -15,6 +15,7 @@ using TUFReplay.ModApi.Recording;
 using TUFReplay.ModApi.Repositories;
 using TUFReplay.Replay.Models;
 using TUFReplay.Replay.Playback;
+using TUFReplay.Replay.Sessions;
 using TUFReplay.Shared.Database;
 using TUFReplay.Shared.NativeInput;
 using UnityEngine;
@@ -43,6 +44,7 @@ internal static class ReplayApiSuite
       UpgradesOldShapesThroughTheProvider();
       ChecksProviderContracts();
       CapturesWhenARunStarts();
+      KeepsTheInputBoundaryWhenTheRunDraftIsLate();
       CapturesThatFinishLateAreDropped();
       AddsEventsDuringARun();
       LimitsEventsPerRun();
@@ -59,6 +61,8 @@ internal static class ReplayApiSuite
       DispatchesTheReplayToProviders();
       LimitsLogsFromFailingFrameCalls();
       FeedsRecordedKeysAtTheirTimes();
+      RestoresKeyCountsWhenSeeking();
+      SynchronizesHoldsWithoutCountingPresses();
       TellsProvidersWhatTheRendererTakes();
       CollectsOverlayVideosAfterTheLastFrame(root);
     }
@@ -359,6 +363,29 @@ internal static class ReplayApiSuite
     Assert(records[0].ValueJson == "{\"Count\":8}", "The async value was not saved.");
     Assert(Logged("Test.Throws: ThrowingProvider.CaptureRunState threw"), "A failing capture was not reported.");
     Console.WriteLine("PASS run states are captured when a run starts, including Task results");
+  }
+
+  private static void KeepsTheInputBoundaryWhenTheRunDraftIsLate()
+  {
+    Reset();
+    var counter = new CountProvider { Next = 4 };
+    ReplayApi.Register("Test.Count", counter);
+    ReplayApi.Register("Test.Overlay", new OverlayProvider());
+    ReplayEventStore store = ReplayApi.GetEventStore("Test.Overlay");
+    var capture = RunStateCapture.Begin(null, () => 500);
+    counter.Next = 8;
+    Assert(store.AddEvent(new LayoutChanged { Size = 10 }), "A countdown event was lost before the draft opened.");
+    capture.AttachToRun("late-draft");
+    var saved = capture.Close();
+    Assert(capture.RunId == "late-draft", "The input capture lost its run.");
+    Assert(
+      saved.States.Single(s => s.StateId == "Test.Count").ValueJson == "{\"Count\":4}",
+      "The countdown was captured twice."
+    );
+    Assert(saved.Events.Single().TimeUs == 500, "The countdown event moved to gameplay start.");
+    RunStateCapture.Begin(null).Discard();
+    Assert(!ReplayApi.IsRecording && !store.AddEvent(new LayoutChanged()), "A cancelled draft still accepted events.");
+    Console.WriteLine("PASS a late run draft keeps the original counter and countdown events");
   }
 
   private static void CapturesThatFinishLateAreDropped()
@@ -1037,6 +1064,117 @@ internal static class ReplayApiSuite
     Assert(keyViewer.Keys.Last() == (KeyCode.A, a, false, 70_000L), "The end of a replay left a key held.");
     session.End();
     Console.WriteLine("PASS recorded keys reach mods at their recorded times and seeking releases held keys");
+  }
+
+  private static void RestoresKeyCountsWhenSeeking()
+  {
+    Reset();
+    Assert(!ReplayApi.Register("Test.Wrong", new WrongCountProvider()), "Accepted the wrong count signature.");
+    var viewer = new KeyCountProvider();
+    Assert(ReplayApi.Register("Test.Counts", viewer), "Key counts provider was refused.");
+    NativeInputKeyCodeMapper.TryConvertLogicalKey(LogicalKeyboardKey.A, out int a);
+    NativeInputKeyCodeMapper.TryConvertLogicalKey(LogicalKeyboardKey.B, out int b);
+    var context = new ActiveReplayContext
+    {
+      KeyFeed = new ReplayKeyFeed(
+        new[]
+        {
+          new RecordedInput(100, a, RecordInputFlags.Down),
+          new RecordedInput(150, a, RecordInputFlags.Down), // repeat while held
+          new RecordedInput(200, a, 0),
+          new RecordedInput(300, b, RecordInputFlags.Down),
+          new RecordedInput(300, a, RecordInputFlags.Down),
+          new RecordedInput(350, a, 0),
+          new RecordedInput(400, a, RecordInputFlags.Down),
+        }
+      ),
+    };
+    ReplaySession session = ReplaySessions.Begin("counts", render: null, null);
+    context.KeyFeed.AdvanceTo(100, 1000);
+    Assert(viewer.Edges == 1 && viewer.Counts.Count == 0, "Normal playback emitted seek totals.");
+    context.SeekInputs(300, 5000);
+    int? nativeA = OperatingSystem.IsWindows() ? a : null;
+    Assert(viewer.Edges == 2 && viewer.Down, "The held state must be restored without skipped key presses.");
+    Assert(viewer.Counts[KeyCode.A] == (nativeA, 2, 5000L), "Wrong A total or native code at the seek boundary.");
+    Assert(viewer.Counts[KeyCode.B].Presses == 1, "Missed simultaneous key.");
+    context.KeyFeed.AdvanceTo(300, 6000);
+    Assert(viewer.Edges == 2, "A key at the exact seek target was sent again.");
+    context.KeyFeed.AdvanceTo(400, 7000);
+    Assert(viewer.Edges == 4 && viewer.Down, "Playback did not continue just past the seek target.");
+    context.SeekInputs(99, 8000);
+    Assert(viewer.Counts[KeyCode.A].Presses == 0 && viewer.Counts[KeyCode.B].Presses == 0, "Stale counts.");
+    context.SeekInputs(400, 9000);
+    Assert(viewer.Counts[KeyCode.A].Presses == 3, "A second seek counted key repeats or lost presses.");
+    ReplayApi.Unregister("Test.Counts");
+    context.SeekInputs(0, 10000);
+    Assert(viewer.Counts[KeyCode.A].Presses == 3, "Unregistered provider still received key counts.");
+    session.End();
+    Console.WriteLine("PASS seeks restore press totals after the start value without sending old input");
+  }
+
+  private static void SynchronizesHoldsWithoutCountingPresses()
+  {
+    Reset();
+    var viewer = new KeyCountProvider();
+    var old = new KeyViewerProvider();
+    Assert(ReplayApi.Register("Test.Sync", viewer), "A state-aware viewer could not register.");
+    Assert(ReplayApi.Register("Test.Edges", old), "A key-only viewer could not register.");
+    NativeInputKeyCodeMapper.TryConvertLogicalKey(LogicalKeyboardKey.A, out int a);
+    var context = new ActiveReplayContext
+    {
+      KeyFeed = new ReplayKeyFeed(
+        new[]
+        {
+          new RecordedInput(5, a, RecordInputFlags.Down | RecordInputFlags.HeldAtCapture),
+          new RecordedInput(10, a, 0),
+          new RecordedInput(15, a, RecordInputFlags.Down),
+          new RecordedInput(20, a, 0),
+        }
+      ),
+    };
+    ReplaySession session = ReplaySessions.Begin("holds", null, null);
+    context.KeyFeed.AdvanceTo(5, 50);
+    Assert(viewer.Down && viewer.Edges == 0, "A held snapshot became a new press.");
+    Assert(old.Keys.Count == 1 && old.Keys[0].Item3, "The original key API lost the initial down.");
+    context.KeyFeed.AdvanceTo(10, 100);
+    Assert(!viewer.Down && viewer.Edges == 1, "A held snapshot was never released.");
+    context.SeekInputs(5, 200);
+    Assert(viewer.Down && viewer.Counts[KeyCode.A].Presses == 0, "A held key at the start changed the count.");
+    context.SeekInputs(15, 300);
+    Assert(viewer.Down && viewer.Counts[KeyCode.A].Presses == 1, "Seek missed a down on its boundary.");
+    context.SeekInputs(20, 400);
+    Assert(!viewer.Down && viewer.Counts[KeyCode.A].Presses == 1, "Seek lost the release.");
+    Assert(old.Keys.Count == 2 && viewer.Edges == 1, "A synthesized hold leaked into the key stream.");
+    context.SeekInputs(15, 500);
+    context.KeyFeed.ReleaseAll(600);
+    Assert(!viewer.Down && old.Keys.Count == 2, "Playback ended with a restored key still held.");
+    session.End();
+    Console.WriteLine("PASS held keys at capture and after seeking stay separate from presses");
+  }
+
+  private sealed class KeyCountProvider
+  {
+    public readonly Dictionary<KeyCode, (int? Native, int Presses, long Ticks)> Counts = new();
+    public int Edges;
+    public bool Down;
+
+    public void OnReplayState(CountState state, long ticks) => Counts.Clear();
+
+    public void OnReplayKeyState(KeyCode key, int? nativeKey, bool down, long ticks) => Down = down;
+
+    public void OnReplayKey(KeyCode key, int? nativeKey, bool down, long ticks)
+    {
+      Edges++;
+      Down = down;
+    }
+
+    public void OnReplayKeyCount(KeyCode key, int? nativeKey, int presses, long ticks) =>
+      Counts.Add(key, (nativeKey, presses, ticks));
+  }
+
+  private sealed class WrongCountProvider
+  {
+    public void OnReplayKeyCount(KeyCode key, int presses) { }
   }
 
   private static void TellsProvidersWhatTheRendererTakes()
