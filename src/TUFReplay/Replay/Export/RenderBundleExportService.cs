@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TUFReplay.Activity.Charts;
+using TUFReplay.Activity.Models;
 using TUFReplay.Activity.Repositories;
 using TUFReplay.Composition;
 using TUFReplay.Microphone.Models;
@@ -19,6 +20,7 @@ using TUFReplay.Replay.Models;
 using TUFReplay.Replay.NativeInput;
 using TUFReplay.Replay.Playback;
 using TUFReplay.Replay.Preparation;
+using TUFReplay.Shared.Compatibility;
 using TUFReplay.Shared.Ipc.Generated;
 using TUFReplay.Shared.Unity;
 using TUFReplay.Webcam.Models;
@@ -242,8 +244,18 @@ public static class RenderBundleExportService
       var heldAtCapture = new List<long>();
       using (var writer = new StreamWriter(Path.Combine(job.Directory, "inputs.csv"), false, new UTF8Encoding(false)))
         RenderBundleCsv.WriteInputs(writer, inputs, meta.inputNativePlatform, terminalTimeUs, token, heldAtCapture);
+      // The CSV uses the running game's enum names. A raw value from a legacy
+      // recording can mean an entirely different judgment on this build.
+      bool modern = AdofaiRuntimeCompatibility.HasModernHitMargins;
+      bool knownSystem =
+        Enum.TryParse(meta.judgmentSystem, out RunJudgmentSystem system)
+        && Enum.IsDefined(typeof(RunJudgmentSystem), system);
+      string MarginName(int value) =>
+        AdofaiRuntimeCompatibility.GetHitMarginName(
+          knownSystem ? RecordedTimingJudgment.TrackerIndex(value, system, modern) : value
+        );
       using (var writer = new StreamWriter(Path.Combine(job.Directory, "hits.csv"), false, new UTF8Encoding(false)))
-        RenderBundleCsv.WriteHits(writer, hits, terminalTimeUs, value => Enum.GetName(typeof(HitMargin), value), token);
+        RenderBundleCsv.WriteHits(writer, hits, terminalTimeUs, MarginName, token);
       SetProgress(job, 0.35);
       var media = new JObject();
       if (job.IncludeWebcam)
