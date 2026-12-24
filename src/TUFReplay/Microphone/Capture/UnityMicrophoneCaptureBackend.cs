@@ -58,6 +58,13 @@ public sealed class UnityMicrophoneCaptureBackend : IMicrophoneCaptureBackend
     remove { }
   }
 
+  // ListDevices() reads the connected devices itself, so its answer is never late.
+  public event Action DevicesChanged
+  {
+    add { }
+    remove { }
+  }
+
   public bool Arm(string deviceId, out string error)
   {
     error = null;

@@ -75,6 +75,7 @@ public sealed partial class TUFReplayIpcFeature
       DownloadCenterCoordinator.Changed += OnDownloadsChanged;
       ActivityChanges.Changed += OnActivityChanged;
       ReplayPlaybackCoordinator.StatusChanged += OnReplayChanged;
+      FeatureRegistry.MicrophoneRecording.DevicesChanged += OnMicrophoneDevicesChanged;
       FeatureRegistry.MicrophoneCalibration.StatusChanged += OnCalibrationChanged;
       FeatureRegistry.Recording.GameplayStateChanged += PublishMicrophoneAccess;
       FeatureRegistry.YouTube.Link.Changed += OnYouTubeLinkChanged;
@@ -665,6 +666,13 @@ public sealed partial class TUFReplayIpcFeature
     UnityMainThread.Post(PublishMicrophoneAccess);
   }
 
+  private void OnMicrophoneDevicesChanged() =>
+    UnityMainThread.Post(() =>
+    {
+      if (_active)
+        MicrophoneState(MicrophoneIpcHandlers.GetDevices());
+    });
+
   private void PublishMicrophoneAccess()
   {
     if (!_active || _microphoneState == null)
@@ -685,6 +693,7 @@ public sealed partial class TUFReplayIpcFeature
         Enabled = enabled,
         ToggleLocked = locked,
         Devices = _microphoneState.Devices,
+        DefaultDeviceBluetooth = _microphoneState.DefaultDeviceBluetooth,
         SelectedDeviceId = settings?.MicrophoneDeviceId,
         MicrophoneOffsetMs = offset,
       }
@@ -705,6 +714,8 @@ public sealed partial class TUFReplayIpcFeature
     ReplayPlaybackCoordinator.StatusChanged -= OnReplayChanged;
     if (FeatureRegistry.Recording != null)
       FeatureRegistry.Recording.GameplayStateChanged -= PublishMicrophoneAccess;
+    if (FeatureRegistry.MicrophoneRecording != null)
+      FeatureRegistry.MicrophoneRecording.DevicesChanged -= OnMicrophoneDevicesChanged;
     if (FeatureRegistry.MicrophoneCalibration != null)
       FeatureRegistry.MicrophoneCalibration.StatusChanged -= OnCalibrationChanged;
     if (FeatureRegistry.YouTube != null)

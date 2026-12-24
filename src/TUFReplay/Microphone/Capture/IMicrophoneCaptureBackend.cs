@@ -10,6 +10,9 @@ public interface IMicrophoneCaptureBackend : IDisposable
   // Raised from a backend worker when a run accepted by BeginRun could not start.
   event Action<string> RunCaptureFailed;
 
+  // Raised from a backend worker when ListDevices() has a new answer.
+  event Action DevicesChanged;
+
   void RequestPermission();
   void RefreshPermissionStatus();
   MicrophonePermissionStatus GetPermissionStatus();

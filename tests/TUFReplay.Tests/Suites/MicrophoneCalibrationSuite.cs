@@ -44,6 +44,7 @@ internal static class MicrophoneCalibrationSuite
   internal static void RunAll(string root)
   {
     TestMicrophoneCaptureChunking();
+    TestMacOsDeviceChanges();
     TestPendingMicrophoneDisposition();
     TestHitMarginSnapshotReuse();
     TestWavWriter(root);
@@ -60,6 +61,39 @@ internal static class MicrophoneCalibrationSuite
     TestMicrophoneVolume(root);
     TestMicrophoneCalibrationState();
     TestCalibrationWaveforms(root);
+  }
+
+  private static void TestMacOsDeviceChanges()
+  {
+    var builtIn = new MicrophoneDeviceInfo { Id = "BuiltInMicrophoneDevice", Name = "MacBook Pro Microphone" };
+    var usb = new MicrophoneDeviceInfo { Id = "AppleUSBAudioEngine:Maker:Mic:1:2", Name = "Mic" };
+    using var backend = new MacOsMicrophoneCaptureBackend();
+    var answers = new List<string>();
+    backend.DevicesChanged += () => answers.Add(string.Join(", ", backend.ListDevices().Select(device => device.Name)));
+
+    backend.SetDevices(new List<MicrophoneDeviceInfo> { builtIn, usb });
+    backend.SetDevices(new List<MicrophoneDeviceInfo> { usb, builtIn });
+    Assert(
+      answers.Count == 1 && answers[0] == "MacBook Pro Microphone, Mic",
+      "The same microphones in another order were announced as a change."
+    );
+    backend.SetDevices(new List<MicrophoneDeviceInfo> { builtIn });
+    Assert(
+      answers.Count == 2 && answers[1] == "MacBook Pro Microphone",
+      "An unplugged microphone was not announced with the new list."
+    );
+    backend.SetDevices(
+      new List<MicrophoneDeviceInfo>
+      {
+        new MicrophoneDeviceInfo
+        {
+          Id = builtIn.Id,
+          Name = builtIn.Name,
+          IsDefault = true,
+        },
+      }
+    );
+    Assert(answers.Count == 3, "A new default microphone was not announced.");
   }
 
   private static void TestMicrophoneCaptureChunking()

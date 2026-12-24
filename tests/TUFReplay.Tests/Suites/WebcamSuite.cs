@@ -163,6 +163,12 @@ internal static class WebcamSuite
       remove { }
     }
 
+    public event Action DevicesChanged
+    {
+      add { }
+      remove { }
+    }
+
     public void RequestPermission() { }
 
     public void RefreshPermissionStatus() { }

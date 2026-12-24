@@ -37,6 +37,9 @@ public sealed partial class MicrophoneRecordingFeature
   private bool _bluetoothWarningShown;
   private string _bluetoothCheckedFor;
 
+  // Raised from a worker thread when other microphones are connected than before.
+  public event Action DevicesChanged;
+
   public void Enable()
   {
     if (_active)
@@ -249,6 +252,8 @@ public sealed partial class MicrophoneRecordingFeature
     );
   }
 
+  private void OnDevicesChanged() => DevicesChanged?.Invoke();
+
   private static void OnRunCaptureFailed(string error)
   {
     Main.Instance?.Log("[Microphone] Capture start failed; this run will have no recording. error=" + error);
@@ -345,6 +350,7 @@ public sealed partial class MicrophoneRecordingFeature
       MicrophoneCaptureTicker ticker = gameObject.AddComponent<MicrophoneCaptureTicker>();
       ticker.Backend = backend;
       backend.RunCaptureFailed += OnRunCaptureFailed;
+      backend.DevicesChanged += OnDevicesChanged;
       _backend = backend;
       _ticker = ticker;
       MicrophoneCaptureRuntime.Backend = backend;
@@ -375,6 +381,7 @@ public sealed partial class MicrophoneRecordingFeature
     if (backend == null)
       return;
     backend.RunCaptureFailed -= OnRunCaptureFailed;
+    backend.DevicesChanged -= OnDevicesChanged;
     try
     {
       backend.Disarm();

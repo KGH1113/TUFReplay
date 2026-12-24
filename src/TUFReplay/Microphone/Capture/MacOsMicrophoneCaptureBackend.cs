@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -96,6 +97,10 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
     }
   }
 
+  public event Action DevicesChanged;
+
+  // Waiting for the helper would block the game thread, so this answers with the helper's last
+  // list and asks for a new one. DevicesChanged tells when that one is different.
   public List<MicrophoneDeviceInfo> ListDevices()
   {
     lock (_stateGate)
@@ -530,11 +535,7 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
           }
         );
       }
-      lock (_stateGate)
-      {
-        _cachedDevices.Clear();
-        _cachedDevices.AddRange(result);
-      }
+      SetDevices(result);
     }
     catch (Exception exception)
     {
@@ -546,6 +547,24 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
         _deviceRefreshQueued = false;
     }
   }
+
+  internal void SetDevices(List<MicrophoneDeviceInfo> devices)
+  {
+    lock (_stateGate)
+    {
+      // The helper promises no order.
+      if (
+        new HashSet<(string, string, bool, bool)>(_cachedDevices.Select(Describe)).SetEquals(devices.Select(Describe))
+      )
+        return;
+      _cachedDevices.Clear();
+      _cachedDevices.AddRange(devices);
+    }
+    DevicesChanged?.Invoke();
+  }
+
+  private static (string, string, bool, bool) Describe(MicrophoneDeviceInfo device) =>
+    (device.Id, device.Name, device.Bluetooth, device.IsDefault);
 
   private JObject Send(JObject command)
   {
