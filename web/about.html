@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0b0d0a" />
+    <title>TUFReplay</title>
+    <meta
+      name="description"
+      content="A mod for A Dance of Fire and Ice that records custom level runs. Runs can be replayed in the game, or made into a video and uploaded to YouTube."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="TUFReplay" />
+    <meta property="og:description" content="A mod that records custom level runs in ADOFAI" />
+    <meta property="og:image" content="https://tufreplay.impl1113.dev/about.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://tufreplay.impl1113.dev/about" />
+    <link rel="alternate" hreflang="en" href="https://tufreplay.impl1113.dev/about" />
+    <link rel="alternate" hreflang="ko" href="https://tufreplay.impl1113.dev/ko/about" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/site/site.css" />
+  </head>
+  <body>
+    <header class="top">
+      <h1 class="name">TUFReplay</h1>
+      <nav aria-label="TUFReplay">
+        <a href="/">Web app</a>
+        <a href="https://github.com/KGH1113/TUFReplay">GitHub</a>
+        <a href="/ko/about" lang="ko" hreflang="ko">한국어</a>
+      </nav>
+    </header>
+
+    <main>
+      <div class="opening">
+        <p class="lead">
+          TUFReplay is a mod for A Dance of Fire and Ice that records custom level runs.<br />
+          Runs can be replayed in the game, or made into a video and uploaded to YouTube.
+        </p>
+        <p class="get">
+          <a class="button" href="https://github.com/KGH1113/TUFReplay/releases/latest">Download</a>
+          <span class="quiet">Windows, macOS, Linux</span>
+        </p>
+      </div>
+
+      <figure>
+        <picture>
+          <source
+            media="(max-width: 640px)"
+            srcset="/src/site/images/app-narrow-en.webp"
+            width="1120"
+            height="1376"
+          />
+          <img
+            src="/src/site/images/app-en.webp"
+            width="2080"
+            height="1222"
+            alt="The TUFReplay web app, with days and levels on the left, and a level's chart and runs on the right."
+            fetchpriority="high"
+          />
+        </picture>
+      </figure>
+
+      <section>
+        <h2>Runs</h2>
+        <div>
+          <p>
+            Key presses, judgments and X-Accuracy of each custom level run are saved on your computer.
+            The web app lists runs by day and level, with a timeline of the judgments that were off.
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Replay</h2>
+        <div>
+          <p>
+            Saved runs play back in the game. You can pause, move to another part, or use a level file
+            with different effects if its gameplay is the same. If the microphone or hand cam was on,
+            the recording plays with the run.
+          </p>
+          <figure>
+            <img
+              src="/src/site/images/replay.webp"
+              width="1600"
+              height="900"
+              alt="A replay in A Dance of Fire and Ice, with the recorded key presses and hand cam on the left."
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section>
+        <h2>Video and YouTube</h2>
+        <div>
+          <p>
+            OrbitRender makes a video file from a replay. In the web app you can set the title,
+            description, visibility and thumbnail, and upload the video to your own YouTube channel.
+          </p>
+          <figure>
+            <img
+              src="/src/site/images/upload-en.webp"
+              width="1600"
+              height="1070"
+              alt="The upload window with the video, title, description, visibility, thumbnail and channel."
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section>
+        <h2>Install</h2>
+        <div>
+          <ol>
+            <li>
+              Install <a href="https://www.nexusmods.com/site/mods/21">UnityModManager</a> for ADOFAI.
+            </li>
+            <li>
+              Download
+              <a href="https://github.com/KGH1113/TUFReplay/releases/latest">TUFReplay.zip</a> and
+              install it with UnityModManager.
+            </li>
+            <li>Start ADOFAI and open the <a href="/">web app</a>.</li>
+          </ol>
+          <p>
+            Settings needed on each system are in the
+            <a href="https://github.com/KGH1113/TUFReplay#install">install notes</a>.
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2>YouTube permissions</h2>
+        <div>
+          <p>
+            Uploading to YouTube requires linking a channel with a Google account. TUFReplay asks for
+            these permissions:
+          </p>
+          <ul>
+            <li>
+              <b>Upload videos:</b> used to upload a video to your channel when you press Upload.
+            </li>
+            <li>
+              <b>View your YouTube account:</b> used to show the linked channel, and the title and
+              visibility of uploaded videos, in the web app.
+            </li>
+          </ul>
+          <p>
+            Sign-in data is stored on your computer and is not sent to the developer. By linking a
+            channel, you agree to the
+            <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>. Details are in the
+            <a href="/privacy">Privacy Policy</a>.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bottom">
+      <p>
+        A Dance of Fire and Ice is a game by 7th Beat Games. TUFReplay is an unofficial mod.
+      </p>
+      <nav aria-label="More">
+        <a href="/privacy">Privacy Policy</a>
+        <a href="mailto:impl1113.dev@gmail.com">Contact</a>
+      </nav>
+    </footer>
+  </body>
+</html>
