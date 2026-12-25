@@ -38,6 +38,7 @@ internal static class WebcamSuite
     CameraInstallationWaitDoesNotStartARun(root);
     CameraRunCannotUseAnInvalidatedBackend(root);
     WonTailAndLatencyHaveTheSameConventionAsMicrophone();
+    MacOsCaptureLauncherExcludesSteamInjection();
     FfmpegDiscoverySeparatesAudioFromVideo();
     SettingsRejectInvalidValuesAndKeepTheCameraOffByDefault();
     LegacyTotalStorageSettingDoesNotBecomeARecordingLimit(root);
@@ -836,6 +837,35 @@ internal static class WebcamSuite
       settings.WebcamRecordingLimitMb == 2048 && settings.WebcamRetentionDays == 0,
       "The per-recording limit or forever retention was not preserved."
     );
+  }
+
+  private static void MacOsCaptureLauncherExcludesSteamInjection()
+  {
+    const string key = "DYLD_INSERT_LIBRARIES";
+    const string loader = "/Applications/Steam.app/Contents/MacOS/steamloader.dylib";
+    const string app = "/A Dance of Fire and Ice/Helpers/mac/TUFReplayMicrophoneCapture.app";
+    string original = Environment.GetEnvironmentVariable(key);
+    try
+    {
+      Environment.SetEnvironmentVariable(key, loader);
+      ProcessStartInfo start = MacOsCaptureHelperConnection.CreateLaunchInfo(app, 4567, "test-token");
+      Check(!start.EnvironmentVariables.ContainsKey(key), "Steam's loader reached the macOS capture launcher.");
+      Check(Environment.GetEnvironmentVariable(key) == loader, "Launching capture changed the game's environment.");
+      Check(
+        start.EnvironmentVariables["PATH"] == Environment.GetEnvironmentVariable("PATH"),
+        "Launching capture dropped unrelated environment variables."
+      );
+      Check(
+        !start.UseShellExecute
+          && start.FileName == "/usr/bin/open"
+          && start.Arguments == "-n \"" + app + "\" --args --connect-port 4567 --token test-token",
+        "The macOS capture launcher lost the app path or connection arguments."
+      );
+    }
+    finally
+    {
+      Environment.SetEnvironmentVariable(key, original);
+    }
   }
 
   private static void FfmpegDiscoverySeparatesAudioFromVideo()

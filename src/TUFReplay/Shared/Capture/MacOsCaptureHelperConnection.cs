@@ -44,6 +44,23 @@ internal sealed class MacOsCaptureHelperConnection : IDisposable
     }
   }
 
+  internal static ProcessStartInfo CreateLaunchInfo(string appPath, int port, string token)
+  {
+    var start = new ProcessStartInfo
+    {
+      FileName = "/usr/bin/open",
+      Arguments =
+        "-n " + CaptureProcessArguments.Quote(appPath) + " --args --connect-port " + port + " --token " + token,
+      UseShellExecute = false,
+      RedirectStandardError = true,
+      CreateNoWindow = true,
+    };
+    // Steam injects its arm64 loader into the game. macOS open can be arm64e and
+    // fail before reaching LaunchServices. Only change the launcher's environment.
+    start.EnvironmentVariables.Remove("DYLD_INSERT_LIBRARIES");
+    return start;
+  }
+
   private void EnsureConnection()
   {
     if (_client != null)
@@ -58,18 +75,7 @@ internal sealed class MacOsCaptureHelperConnection : IDisposable
     {
       listener.Start(1);
       int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-      using var launch = new Process
-      {
-        StartInfo = new ProcessStartInfo
-        {
-          FileName = "/usr/bin/open",
-          Arguments =
-            "-n " + CaptureProcessArguments.Quote(app) + " --args --connect-port " + port + " --token " + token,
-          UseShellExecute = false,
-          RedirectStandardError = true,
-          CreateNoWindow = true,
-        },
-      };
+      using var launch = new Process { StartInfo = CreateLaunchInfo(app, port, token) };
       var launchError = new StringBuilder();
       launch.ErrorDataReceived += (_, args) =>
       {
