@@ -9,18 +9,22 @@ export const youTubeChannelSchema = z.object({
   avatarUrl: z.string().nullable(),
 });
 
-export const youTubeLinkSchema = z.object({
-  /** False when this TUFReplay build cannot upload at all. */
-  available: z.boolean(),
-  status: z.enum(["unlinked", "linking", "linked", "expired", "unlinking"]),
-  /**
-   * Null while unlinked, and when the person kept the channel to themselves on Google's page. While
-   * linking, the channel that stays linked until another one takes its place.
-   */
-  channel: youTubeChannelSchema.nullable(),
-  errorCode: z.string().nullable(),
-  message: z.string().nullable(),
-});
+export const youTubeLinkSchema = z
+  .object({
+    /** False when this TUFReplay build cannot upload at all. */
+    available: z.boolean(),
+    status: z.enum(["unlinked", "linking", "linked", "expired", "unlinking"]),
+    /** While linking, the channel that stays linked until another one takes its place. */
+    channel: youTubeChannelSchema.nullable(),
+    errorCode: z.string().nullable(),
+    message: z.string().nullable(),
+  })
+  .transform((link) => {
+    // Older mods could report a link without identifying where the video would go.
+    if (link.status === "linked" && (!link.channel?.id.trim() || !link.channel.title.trim()))
+      return { ...link, status: "expired" as const, channel: null };
+    return link;
+  });
 
 export const youTubeVideoSchema = z.object({
   videoId: z.string(),

@@ -30,6 +30,7 @@ internal static class YouTubeUploadSuite
     TestPermanentRefusals(root);
     TestDailyLimitIsNotWaitedOut(root);
     TestLinkCanExpireOnTheWay(root);
+    TestUnidentifiedChannelCannotUpload(root);
     TestChangedOrMissingVideo(root);
     TestAnotherChannelStartsOver(root);
     TestOneUploadAtATime(root);
@@ -312,12 +313,20 @@ internal static class YouTubeUploadSuite
       Assert(failed.Message.Contains("In YouTube's words."), "YouTube's own explanation was lost.");
       Assert(setup.Delays.Count == 0, reason + " was tried again.");
       Assert((YouTubeRepository.LoadUnfinished() != null) == canResume, reason + " was kept wrongly.");
+      if (code == YouTubeErrors.PermissionMissing)
+      {
+        Assert(!setup.Link.IsUsable, "The upload lost permission but the link still looked usable.");
+        setup.Account.LinkChannel();
+        setup.Uploads.Resume(failed.Id);
+        Assert(setup.Finish().State == YouTubeUploadStates.Completed, "The upload could not resume with permission.");
+      }
     }
 
     Check(403, "quotaExceeded", YouTubeErrors.QuotaExceeded, true);
     Check(400, "uploadLimitExceeded", YouTubeErrors.UploadLimitReached, true);
     Check(403, "accessNotConfigured", YouTubeErrors.ApiDisabled, true);
     Check(403, "forbidden", YouTubeErrors.Forbidden, true);
+    Check(403, "insufficientPermissions", YouTubeErrors.PermissionMissing, true);
     Check(401, "youtubeSignupRequired", YouTubeErrors.ChannelMissing, true);
     Check(400, "invalidTitle", YouTubeErrors.TitleInvalid, false);
     Check(400, "invalidDescription", YouTubeErrors.DescriptionInvalid, false);
@@ -381,6 +390,22 @@ internal static class YouTubeUploadSuite
     Assert(setup.Finish().State == YouTubeUploadStates.Completed, "The upload did not go on after linking again.");
     Assert(setup.Server.Sessions == 1 && setup.Server.Received.SequenceEqual(setup.Video), "It started over.");
     Console.WriteLine("PASS an upload whose link expired goes on after linking again");
+  }
+
+  private static void TestUnidentifiedChannelCannotUpload(string root)
+  {
+    using var setup = new Setup(root, "upload-unidentified", Block);
+    YouTubeRepository.SaveChannel(FakeYouTube.ClientId, new YouTubeChannelRecord());
+    setup.Link.Restore();
+    Assert(
+      !setup.Link.IsUsable
+        && YouTubeLinkSuite.CodeOf(() => setup.Uploads.Start("run", "Cry", setup.Details)) == YouTubeErrors.LinkExpired
+        && YouTubeLinkSuite.CodeOf(() => setup.Link.GetAccessTokenAsync(false, default).Wait())
+          == YouTubeErrors.LinkExpired,
+      "A link from an older version could upload without a channel name."
+    );
+    Assert(setup.Server.Sessions == 0 && YouTubeRepository.LoadUnfinished() == null, "An upload started.");
+    Console.WriteLine("PASS an older link without a channel identity cannot upload");
   }
 
   private static void TestChangedOrMissingVideo(string root)

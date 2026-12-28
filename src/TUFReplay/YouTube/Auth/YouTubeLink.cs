@@ -127,7 +127,7 @@ internal sealed class YouTubeLink : IDisposable
     lock (_gate)
     {
       _channel = YouTubeRepository.LoadChannel(_clientId);
-      _expired = _channel?.Expired == true;
+      _expired = _channel != null && (_channel.Expired || !_channel.Identified);
     }
   }
 
@@ -138,6 +138,11 @@ internal sealed class YouTubeLink : IDisposable
   /// <param name="known">The channel as it was when YouTube was asked.</param>
   public void Refresh(YouTubeChannelRecord known, YouTubeChannelRecord current)
   {
+    if (current?.Identified != true || current.Id != known?.Id)
+    {
+      MarkExpired(known);
+      return;
+    }
     lock (_gate)
     {
       // In the meantime it was unlinked, or another one took its place.
@@ -151,14 +156,14 @@ internal sealed class YouTubeLink : IDisposable
   }
 
   /// <summary>
-  /// Forgets a channel that was read before <paramref name="time"/>. A link that works stays, only
-  /// without its channel's name. Of one that expired, nothing else is left.
+  /// Forgets a channel that was read before <paramref name="time"/>. Uploads need a new link
+  /// once the destination can no longer be shown.
   /// </summary>
   public void ForgetOlderThan(DateTime time)
   {
     lock (_gate)
     {
-      if (!YouTubeRepository.ForgetChannelsOlderThan(_clientId, time))
+      if (!YouTubeRepository.ForgetChannelsOlderThan(_clientId, time) || _access.SessionOnly)
         return;
       Restore();
     }
@@ -207,33 +212,45 @@ internal sealed class YouTubeLink : IDisposable
 
   public async Task<string> GetAccessTokenAsync(bool renew, CancellationToken cancellation)
   {
+    YouTubeChannelRecord known;
     lock (_gate)
+    {
       if (!HasAccess)
         throw new YouTubeException(
           _expired ? YouTubeErrors.LinkExpired : YouTubeErrors.NotLinked,
           "Link a YouTube channel first."
         );
+      known = _channel;
+    }
     try
     {
-      return await _access.GetTokenAsync(renew, cancellation).ConfigureAwait(false);
+      bool sessionOnly = _access.SessionOnly;
+      string token = await _access.GetTokenAsync(renew, cancellation).ConfigureAwait(false);
+      // A replacement refresh token may have arrived while the keyring was unavailable.
+      if (!sessionOnly && _access.SessionOnly)
+        lock (_gate)
+          if (_channel == known)
+            YouTubeRepository.ForgetChannel(_clientId);
+      return token;
     }
-    catch (YouTubeException exception) when (exception.Code == YouTubeErrors.LinkExpired)
+    catch (YouTubeException exception)
+      when (exception.Code is YouTubeErrors.LinkExpired or YouTubeErrors.PermissionMissing)
     {
-      MarkExpired();
+      MarkExpired(known);
       throw;
     }
   }
 
   /// <summary>Google or YouTube no longer accepts the link.</summary>
-  public void MarkExpired()
+  public void MarkExpired(YouTubeChannelRecord known = null)
   {
     lock (_gate)
     {
-      if (!HasAccess)
+      if (!HasAccess || (known != null && known != _channel))
         return;
+      YouTubeRepository.MarkChannelExpired(_clientId);
       _expired = true;
     }
-    YouTubeRepository.MarkChannelExpired(_clientId);
     Main.Instance?.Log("[YouTube] The link expired.");
     Notify();
   }
@@ -282,7 +299,7 @@ internal sealed class YouTubeLink : IDisposable
     try
     {
       YouTubeChannelRecord channel = await AcceptAsync(signIn, browser).ConfigureAwait(false);
-      Main.Instance?.Log("[YouTube] A channel was linked. nameKnown=" + (channel.Title != null));
+      Main.Instance?.Log("[YouTube] A channel was linked.");
       Notify();
       await browser.ShowAsync(SignInPage.Linked(channel.Title, browser.PrefersKorean)).ConfigureAwait(false);
       browser.Dispose();
@@ -308,11 +325,16 @@ internal sealed class YouTubeLink : IDisposable
     YouTubeChannelRecord channel;
     try
     {
-      if (Array.IndexOf(tokens.Scopes, YouTubeOAuthClient.UploadScope) < 0)
-        throw new YouTubeException(YouTubeErrors.PermissionMissing, "The upload permission was not given.");
+      if (!tokens.HasRequiredScopes)
+        throw new YouTubeException(YouTubeErrors.PermissionMissing, "Both YouTube permissions are required.");
       if (string.IsNullOrEmpty(tokens.RefreshToken))
         throw new YouTubeException(YouTubeErrors.SignInFailed, "Google gave no lasting access.");
-      channel = await ReadChannelAsync(tokens, signIn.Cancellation).ConfigureAwait(false);
+      channel = await _youTube.GetOwnChannelAsync(tokens.AccessToken, signIn.Cancellation).ConfigureAwait(false);
+      if (channel?.Identified != true)
+        throw new YouTubeException(
+          YouTubeErrors.ChannelMissing,
+          "YouTube did not identify a channel for this account."
+        );
       signIn.Cancellation.ThrowIfCancellationRequested();
       // From here on this link counts. It takes the place of the saved one, which a cancel that
       // comes too late could not bring back.
@@ -326,7 +348,11 @@ internal sealed class YouTubeLink : IDisposable
 
     lock (_gate)
     {
-      YouTubeRepository.SaveChannel(_clientId, channel);
+      // Never pair this channel with an older token that might still be in a locked keyring.
+      if (_access.SessionOnly)
+        YouTubeRepository.ForgetChannel(_clientId);
+      else
+        YouTubeRepository.SaveChannel(_clientId, channel);
       if (_signIn == signIn)
         _signIn = null;
       _channel = channel;
@@ -334,15 +360,6 @@ internal sealed class YouTubeLink : IDisposable
       _errorCode = _message = null;
     }
     return channel;
-  }
-
-  private async Task<YouTubeChannelRecord> ReadChannelAsync(GoogleTokens tokens, CancellationToken cancellation)
-  {
-    // The person may keep the channel to themselves on Google's page and still allow uploads.
-    if (Array.IndexOf(tokens.Scopes, YouTubeOAuthClient.ChannelScope) < 0)
-      return new YouTubeChannelRecord();
-    return await _youTube.GetOwnChannelAsync(tokens.AccessToken, cancellation).ConfigureAwait(false)
-      ?? throw new YouTubeException(YouTubeErrors.ChannelMissing, "This Google account has no YouTube channel.");
   }
 
   // Nothing was linked, so do not leave access behind that nobody can see in TUFReplay. Google takes

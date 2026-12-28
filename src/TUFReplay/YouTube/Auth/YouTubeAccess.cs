@@ -7,7 +7,7 @@ namespace TUFReplay.YouTube.Auth;
 
 /// <summary>
 /// TUFReplay's access to one YouTube channel. The refresh token stays in the operating system's
-/// credential store. The access token it buys lasts about an hour and is only ever held in memory.
+/// credential store when available. The access token lasts about an hour and is only held in memory.
 /// Call it off the game thread: the store can wait for the player to answer a system prompt.
 /// </summary>
 internal sealed class YouTubeAccess
@@ -27,11 +27,13 @@ internal sealed class YouTubeAccess
     _api = api;
   }
 
+  public bool SessionOnly => _store is LinuxCredentialStore { SessionOnly: true };
+
   public Task KeepAsync(GoogleTokens tokens, CancellationToken cancellation) =>
     InTurnAsync(
       () =>
       {
-        Save(tokens.RefreshToken);
+        _store.Save(tokens.RefreshToken);
         _tokens = tokens;
         return Task.FromResult(true);
       },
@@ -45,12 +47,18 @@ internal sealed class YouTubeAccess
       {
         if (!renew && _tokens != null && DateTimeOffset.UtcNow < _tokens.ExpiresAt - RenewBefore)
           return _tokens.AccessToken;
-        string refreshToken = Load();
+        string refreshToken = LoadForRefresh();
         if (refreshToken == null)
           throw new YouTubeException(YouTubeErrors.LinkExpired, "The saved link is missing from this computer.");
         try
         {
-          _tokens = await _api.RefreshAsync(refreshToken, cancellation).ConfigureAwait(false);
+          GoogleTokens refreshed = await _api.RefreshAsync(refreshToken, cancellation).ConfigureAwait(false);
+          if (refreshed.Scopes != null && !refreshed.HasRequiredScopes)
+            throw new YouTubeException(
+              YouTubeErrors.PermissionMissing,
+              "Google no longer grants both YouTube permissions."
+            );
+          _tokens = refreshed;
         }
         catch (GoogleOAuthException exception) when (exception.AccessLost)
         {
@@ -58,7 +66,7 @@ internal sealed class YouTubeAccess
           throw new YouTubeException(YouTubeErrors.LinkExpired, exception.Message, exception);
         }
         if (_tokens.RefreshToken != null)
-          Save(_tokens.RefreshToken);
+          _store.Save(_tokens.RefreshToken);
         return _tokens.AccessToken;
       },
       cancellation
@@ -69,7 +77,7 @@ internal sealed class YouTubeAccess
     InTurnAsync(
       async () =>
       {
-        string refreshToken = Load();
+        string refreshToken = _store.Load();
         if (refreshToken != null)
           await _api.RevokeAsync(refreshToken, cancellation).ConfigureAwait(false);
         Forget();
@@ -95,9 +103,19 @@ internal sealed class YouTubeAccess
     }
   }
 
-  private string Load() => _store.Load();
-
-  private void Save(string refreshToken) => _store.Save(refreshToken);
+  private string LoadForRefresh()
+  {
+    try
+    {
+      return _store.Load();
+    }
+    catch (CredentialStoreException) when (_store is LinuxCredentialStore)
+    {
+      // A saved link can outlive the desktop keyring. Offer a fresh, session-only sign-in.
+      // Unlinking still needs the original token so that it can be revoked at Google.
+      return null;
+    }
+  }
 
   private void Forget()
   {

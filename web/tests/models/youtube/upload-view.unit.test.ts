@@ -109,13 +109,11 @@ describe("the upload window", () => {
     expect(reason({ state: "interrupted", errorCode: "youtube_connection_lost" })).toMatchObject({
       reason: "connectionLost",
     });
-    const expired = {
-      state: "failed" as const,
-      errorCode: "youtube_link_expired",
-      canResume: true,
-    };
-    expect(reason(expired)).toMatchObject({ kind: "stopped", reason: "relinked" });
-    expect(kind({ upload: { ...upload, ...expired }, linked: false })).toBe("steps");
+    for (const errorCode of ["youtube_link_expired", "youtube_permission_missing"]) {
+      const expired = { state: "failed" as const, errorCode, canResume: true };
+      expect(reason(expired)).toMatchObject({ kind: "stopped", reason: "relinked" });
+      expect(kind({ upload: { ...upload, ...expired }, linked: false })).toBe("steps");
+    }
   });
 
   test("shows failures with the details open for changes", () => {

@@ -33,7 +33,7 @@
     <main>
       <div class="opening">
         <h1>Privacy Policy</h1>
-        <p class="quiet">Last updated December 24, 2026</p>
+        <p class="quiet">Last updated December 29, 2026</p>
         <p>
           This policy covers TUFReplay, a mod for A Dance of Fire and Ice, and its website,
           tufreplay.impl1113.dev. TUFReplay has no accounts, and runs and recordings are not sent to
@@ -116,7 +116,7 @@
             Google handles your data.
           </p>
 
-          <h3>Permissions</h3>
+          <h3>Permissions required to link a channel</h3>
           <ul>
             <li>
               <b>Upload videos:</b> when you press Upload, the video goes to your channel with the
@@ -133,9 +133,10 @@
           <p>The following is stored on your computer:</p>
           <ul>
             <li>
-              The Google sign-in token: in the Keychain on macOS, in Credential Manager on Windows, and
-              in a file only your user account can read on Linux. TUFReplay does not receive your
-              Google password.
+              TUFReplay stores the Google refresh token in Keychain on macOS, Credential Manager on
+              Windows or the desktop keyring (Secret Service) on Linux. If the keyring is unavailable
+              on Linux, the token stays in memory only and you'll need to link again the next time
+              you run ADOFAI. TUFReplay does not receive your Google password.
             </li>
             <li>The channel's ID, name, handle and picture address</li>
             <li>The ID, title, visibility, channel and upload time of uploaded videos</li>
@@ -160,7 +161,7 @@
             While ADOFAI is running, channel and video details are checked with YouTube about once a
             week. Details that could not be checked for 30 days, and uploads left unfinished for 30
             days, are deleted. If ADOFAI has not been run for more than 30 days, this happens the next
-            time it runs. The sign-in token is kept until you unlink.
+            time it runs. Tokens saved in the system credential store are kept until you unlink.
           </p>
 
           <h3>Unlinking and deletion</h3>

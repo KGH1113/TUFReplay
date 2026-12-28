@@ -4,8 +4,8 @@ using System.Runtime.InteropServices;
 namespace TUFReplay.Shared.Credentials;
 
 /// <summary>
-/// One secret in the operating system's own store. A call can wait for the player to answer a system
-/// prompt, so never make one on the game thread.
+/// One secret in the operating system's store or, without a Linux keyring, in memory.
+/// A call can wait for the player to answer a system prompt, so never make one on the game thread.
 /// </summary>
 public interface ICredentialStore
 {
@@ -36,6 +36,6 @@ public static class CredentialStore
       return new MacKeychainCredentialStore(account);
     if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
       return new WindowsCredentialStore(account);
-    return new LinuxFileCredentialStore(account);
+    return new LinuxCredentialStore(account);
   }
 }

@@ -16,8 +16,13 @@ internal sealed class GoogleTokens
   /// <summary>Null when Google keeps the current one, as it does for a refresh.</summary>
   public string RefreshToken;
 
-  /// <summary>What the person allowed, which can be less than what was asked for.</summary>
-  public string[] Scopes = Array.Empty<string>();
+  /// <summary>Google can omit unchanged scopes on refresh.</summary>
+  public string[] Scopes;
+
+  public bool HasRequiredScopes =>
+    Scopes != null
+    && Array.IndexOf(Scopes, YouTubeOAuthClient.UploadScope) >= 0
+    && Array.IndexOf(Scopes, YouTubeOAuthClient.ChannelScope) >= 0;
 }
 
 /// <summary>Google refused a token request. <see cref="Error"/> is OAuth's code, such as invalid_grant.</summary>
@@ -126,7 +131,7 @@ internal sealed class GoogleOAuthApi : IGoogleOAuthApi
       AccessToken = accessToken,
       ExpiresAt = asked.AddSeconds(lifetime.Value),
       RefreshToken = HttpJson.Text(body, "refresh_token"),
-      Scopes = (HttpJson.Text(body, "scope") ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries),
+      Scopes = HttpJson.Text(body, "scope")?.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries),
     };
   }
 

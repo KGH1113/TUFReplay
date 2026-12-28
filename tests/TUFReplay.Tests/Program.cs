@@ -21,6 +21,7 @@ internal static class Program
       if (args.Length == 1 && args[0] == "--youtube")
       {
         NativeSqliteLoader.Initialize();
+        LinuxCredentialStoreSuite.RunAll(root);
         YouTubeLinkSuite.RunAll(root);
         YouTubeUploadSuite.RunAll(root);
         YouTubeDataRefreshSuite.RunAll(root);
@@ -73,6 +74,7 @@ internal static class Program
       ReplayApiSuite.RunAll(root);
       RenderHostSuite.RunAll(root);
       RenderWebcamSuite.RunAll(root);
+      LinuxCredentialStoreSuite.RunAll(root);
       YouTubeLinkSuite.RunAll(root);
       YouTubeUploadSuite.RunAll(root);
       YouTubeDataRefreshSuite.RunAll(root);

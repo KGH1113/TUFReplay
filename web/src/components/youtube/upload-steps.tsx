@@ -129,8 +129,7 @@ function LinkText({
 }) {
   const { t } = useTranslation("youtube");
   const channel = link?.channel?.title;
-  if (link?.status === "linked")
-    return channel ? t("steps.link.done", { channel }) : t("steps.link.doneUnnamed");
+  if (link?.status === "linked" && channel) return t("steps.link.done", { channel });
   if (link?.status === "unlinking") return t("steps.link.unlinking");
   if (link?.status === "linking")
     return (

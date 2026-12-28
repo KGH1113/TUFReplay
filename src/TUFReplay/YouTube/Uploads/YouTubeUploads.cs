@@ -118,7 +118,7 @@ internal sealed class YouTubeUploads : IDisposable
   )
   {
     VideoDetailsRules.Check(details);
-    RequireLink();
+    string channelId = RequireLink();
     RenderedVideoRecord rendered = RenderedVideoRepository.Get(runId);
     VideoFile file = rendered == null ? null : VideoFile.Read(rendered.Path);
     if (file == null)
@@ -128,7 +128,7 @@ internal sealed class YouTubeUploads : IDisposable
       Id = Guid.NewGuid().ToString("N"),
       RunId = runId,
       LevelName = levelName ?? "",
-      ChannelId = _link.ChannelId,
+      ChannelId = channelId,
       File = file,
       Details = details,
       Thumbnail = thumbnail,
@@ -141,7 +141,7 @@ internal sealed class YouTubeUploads : IDisposable
   /// <summary>Continues an upload that stopped, from the last byte that arrived.</summary>
   public YouTubeUploadSnapshot Resume(string uploadId)
   {
-    RequireLink();
+    string channelId = RequireLink();
     UnfinishedUpload unfinished;
     YouTubeVideoRecord video;
     lock (_gate)
@@ -151,7 +151,6 @@ internal sealed class YouTubeUploads : IDisposable
       unfinished = _job.Upload;
       video = _job.Video;
     }
-    string channelId = _link.ChannelId;
     if (unfinished.VideoId == null && unfinished.ChannelId != channelId)
     {
       // What arrived belongs to the channel that was linked then.
@@ -238,7 +237,7 @@ internal sealed class YouTubeUploads : IDisposable
         _job = null;
   }
 
-  private void RequireLink()
+  private string RequireLink()
   {
     YouTubeLinkSnapshot link = _link.Snapshot();
     if (!link.Available)
@@ -248,6 +247,9 @@ internal sealed class YouTubeUploads : IDisposable
         link.Status == YouTubeLinkStatus.Expired ? YouTubeErrors.LinkExpired : YouTubeErrors.NotLinked,
         "Link a YouTube channel first."
       );
+    if (link.Channel?.Identified != true)
+      throw new YouTubeException(YouTubeErrors.ChannelMissing, "The upload needs an identified channel.");
+    return link.Channel.Id;
   }
 
   private YouTubeUploadSnapshot Run(Job job)
@@ -401,7 +403,7 @@ internal sealed class YouTubeUploads : IDisposable
       string code = (exception as YouTubeException)?.Code ?? YouTubeErrors.UploadFailed;
       if (!(exception is YouTubeException))
         Main.Instance?.LogException("YouTube/Thumbnail", exception);
-      if (code == YouTubeErrors.LinkExpired)
+      if (code is YouTubeErrors.LinkExpired or YouTubeErrors.PermissionMissing)
         _link.MarkExpired();
       lock (_gate)
         job.SetThumbnail(YouTubeThumbnailStates.Failed, code, exception.Message);
@@ -415,7 +417,7 @@ internal sealed class YouTubeUploads : IDisposable
     string code = (exception as YouTubeException)?.Code ?? YouTubeErrors.UploadFailed;
     if (!(exception is YouTubeException))
       Main.Instance?.LogException("YouTube/Upload", exception);
-    if (code == YouTubeErrors.LinkExpired)
+    if (code is YouTubeErrors.LinkExpired or YouTubeErrors.PermissionMissing)
       _link.MarkExpired();
     // These need a new decision about the video or its text, so the same upload cannot go on.
     bool canResume =

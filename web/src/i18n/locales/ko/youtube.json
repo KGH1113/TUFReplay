@@ -24,13 +24,12 @@
     "label": "올리기 순서",
     "link": {
       "title": "YouTube 연결",
-      "about": "브라우저에 Google이 열려요. 채널을 고르고 업로드를 허용해 주세요.",
+      "about": "Google에서 채널을 고르고 YouTube 계정 보기와 동영상 업로드를 모두 허용해 주세요.",
       "waiting": "브라우저의 Google 화면에서 마쳐 주세요. 끝나면 저절로 이어져요.",
       "switching": "Google에서 다른 채널을 골라 주세요. 그때까지 {{channel}} 연결은 그대로예요.",
       "openAgain": "Google 다시 열기",
       "done": "{{channel}}에 연결했어요",
-      "doneUnnamed": "연결했어요",
-      "expired": "연결이 끊겼어요. 다시 연결하면 적어 둔 내용 그대로 이어져요.",
+      "expired": "다시 연결하면서 YouTube 권한 두 가지를 모두 허용해 주세요. 적어 둔 내용은 그대로예요.",
       "unlinking": "채널 연결을 끊는 중…"
     },
     "video": {
@@ -48,7 +47,7 @@
   "linkProblems": {
     "cancelled": "연결을 마치지 않아서 바뀐 건 없어요. 다시 해 볼 수 있어요.",
     "timeout": "Google 화면이 오래 열려 있어서 닫혔어요. 준비되면 다시 연결해 주세요.",
-    "permission": "업로드가 허용되지 않았어요. 다시 연결하면서 동영상 업로드 항목에 체크해 주세요.",
+    "permission": "두 가지 권한이 모두 필요해요. 다시 연결하면서 YouTube 계정 보기와 동영상 업로드를 허용해 주세요.",
     "channelMissing": "이 Google 계정에는 아직 YouTube 채널이 없어요. 채널을 만들고 다시 연결해 주세요.",
     "offline": "Google에 연결하지 못했어요. 인터넷을 확인하고 다시 연결해 주세요.",
     "credentials": "컴퓨터의 비밀번호 저장소를 쓸 수 없었어요. TUFReplay를 허용하고 다시 연결해 주세요.",
@@ -63,8 +62,6 @@
   "channel": {
     "label": "채널",
     "yours": "내 채널",
-    "unnamed": "연결한 채널",
-    "unnamedHint": "이름을 불러오지 못했어요",
     "change": "바꾸기"
   },
   "details": {
@@ -222,8 +219,8 @@
       "about": "컴퓨터의 비밀번호 저장소에서 TUFReplay를 허용하고 다시 올려 주세요."
     },
     "permission": {
-      "title": "업로드가 허용되지 않았어요",
-      "about": "다시 연결하면서 Google의 동영상 업로드 항목에 체크해 주세요."
+      "title": "YouTube 권한 두 가지가 모두 필요해요",
+      "about": "다시 연결하면서 YouTube 계정 보기와 동영상 업로드를 허용해 주세요."
     },
     "channelMissing": {
       "title": "아직 YouTube 채널이 없어요",
@@ -260,7 +257,6 @@
   "settings": {
     "notLinked": "연결 안 됨",
     "waiting": "Google에서 연결 중…",
-    "linked": "연결됨",
     "linkAgain": "다시 연결해 주세요",
     "unlinking": "연결 끊는 중…",
     "uploading": "올리는 중 · {{percent}}%",
@@ -270,8 +266,8 @@
     "stopped": "{{percent}}%에서 멈췄어요",
     "failed": "다 올리지 못했어요",
     "thumbnailFailed": "썸네일만 남았어요",
-    "about": "한 번만 연결하면 만든 영상을 내 채널에 바로 올릴 수 있어요.",
-    "expired": "연결이 끊겼어요. YouTube에 있는 영상은 그대로예요.",
+    "about": "채널을 연결하려면 YouTube 계정 보기와 동영상 업로드를 모두 허용해 주세요.",
+    "expired": "다시 연결하면서 YouTube 권한 두 가지를 모두 허용해 주세요. YouTube에 있는 영상은 그대로예요.",
     "unavailable": "연결 상태를 읽지 못했어요. 얼불춤이 켜져 있는지 확인하고 다시 해 주세요.",
     "confirmTitle": "{{channel}} 연결을 끊을까요?",
     "confirmTitleUnnamed": "채널 연결을 끊을까요?",

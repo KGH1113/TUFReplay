@@ -26,7 +26,6 @@ internal static partial class YouTubeOAuthClient
 
   public const string UploadScope = "https://www.googleapis.com/auth/youtube.upload";
 
-  // Only for the linked channel's name and picture. The upload scope cannot read them, and YouTube
-  // requires showing which channel an upload goes to. Linking works without it, just without a name.
+  // YouTube requires identifying the destination channel. Upload access alone cannot read its name.
   public const string ChannelScope = "https://www.googleapis.com/auth/youtube.readonly";
 }

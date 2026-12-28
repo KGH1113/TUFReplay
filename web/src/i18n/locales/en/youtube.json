@@ -24,13 +24,12 @@
     "label": "Steps to upload",
     "link": {
       "title": "Link YouTube",
-      "about": "Google opens in your browser. Choose your channel and allow uploads.",
+      "about": "Choose your channel at Google. Allow TUFReplay to view your YouTube account and upload videos.",
       "waiting": "Finish at Google in your browser. This continues by itself.",
       "switching": "Choose another channel at Google. {{channel}} stays linked until then.",
       "openAgain": "Open Google again",
       "done": "Linked to {{channel}}",
-      "doneUnnamed": "Linked",
-      "expired": "This link stopped working. Link again and what you typed is still here.",
+      "expired": "Link again and allow both YouTube permissions. Your edits will stay here.",
       "unlinking": "Unlinking your channel…"
     },
     "video": {
@@ -48,7 +47,7 @@
   "linkProblems": {
     "cancelled": "Linking didn't finish, so nothing changed. You can try again.",
     "timeout": "Google's page was open for too long. Link again when you're ready.",
-    "permission": "Uploading wasn't allowed. Link again and tick the box for uploading at Google.",
+    "permission": "Both permissions are required. Link again and allow TUFReplay to view your YouTube account and upload videos.",
     "channelMissing": "This Google account has no YouTube channel yet. Create one, then link again.",
     "offline": "Google couldn't be reached. Check your internet, then link again.",
     "credentials": "This computer's password store said no. Allow TUFReplay there, then link again.",
@@ -63,8 +62,6 @@
   "channel": {
     "label": "Channel",
     "yours": "Your channel",
-    "unnamed": "Your linked channel",
-    "unnamedHint": "name unavailable",
     "change": "Change"
   },
   "details": {
@@ -222,8 +219,8 @@
       "about": "Allow TUFReplay in this computer's password store, then try again."
     },
     "permission": {
-      "title": "Uploading isn't allowed yet",
-      "about": "Link again and tick the box for uploading at Google."
+      "title": "Both YouTube permissions are required",
+      "about": "Link again and allow TUFReplay to view your YouTube account and upload videos."
     },
     "channelMissing": {
       "title": "No YouTube channel yet",
@@ -260,7 +257,6 @@
   "settings": {
     "notLinked": "Not linked",
     "waiting": "Waiting for Google…",
-    "linked": "Linked",
     "linkAgain": "Link again",
     "unlinking": "Unlinking…",
     "uploading": "Uploading · {{percent}}%",
@@ -270,8 +266,8 @@
     "stopped": "Stopped at {{percent}}%",
     "failed": "Upload didn't finish",
     "thumbnailFailed": "Thumbnail wasn't added",
-    "about": "Link once, then upload your videos straight to your own channel.",
-    "expired": "This link stopped working. Your videos on YouTube are still there.",
+    "about": "To link your channel, allow TUFReplay to view your YouTube account and upload videos.",
+    "expired": "Link again and allow both YouTube permissions. Your videos are still on YouTube.",
     "unavailable": "The link couldn't be read. Check that ADOFAI is running, then try again.",
     "confirmTitle": "Unlink {{channel}}?",
     "confirmTitleUnnamed": "Unlink your channel?",

@@ -19,7 +19,7 @@ internal static class YouTubeLinkSuite
     TestStrangersCannotAnswerTheSignIn(root);
     TestLinkSurvivesARestart(root);
     TestRefusedSignInsLeaveNothingBehind(root);
-    TestChannelNameCanStayPrivate(root);
+    TestSessionOnlyLink(root);
     TestSignInCanBeCancelledAndReopened(root);
     TestTheTabCanTryAgain(root);
     TestSwitchingKeepsTheOldChannelUntilTheEnd(root);
@@ -138,6 +138,11 @@ internal static class YouTubeLinkSuite
       Assert(setup.Store.Secret == null, name + " left a refresh token behind.");
       Assert(setup.Server.Revoked.Contains("refresh-secret") == revokes, name + " left access behind at Google.");
       Assert(page.Contains("data-outcome=\"failed\""), name + " told the browser that it worked.");
+      if (code == YouTubeErrors.PermissionMissing)
+        Assert(
+          page.Contains("view your YouTube account") && page.Contains("upload videos"),
+          "The retry omitted a permission."
+        );
     }
 
     const string code = "&code=4%2Fcode%2Bwith%2Fsigns";
@@ -151,24 +156,52 @@ internal static class YouTubeLinkSuite
       true,
       server => server.GrantedScopes = YouTubeOAuthClient.ChannelScope
     );
+    Check(
+      "no channel permission",
+      code,
+      YouTubeErrors.PermissionMissing,
+      true,
+      server => server.GrantedScopes = YouTubeOAuthClient.UploadScope
+    );
     Check("no channel", code, YouTubeErrors.ChannelMissing, true, server => server.HasChannel = false);
+    Check("no channel ID", code, YouTubeErrors.ChannelMissing, true, server => server.ChannelId = "");
+    Check("no channel name", code, YouTubeErrors.ChannelMissing, true, server => server.ChannelTitle = " ");
     Check("offline", code, YouTubeErrors.Offline, false, server => server.Offline = true);
     Console.WriteLine("PASS a sign-in that did not work says why and leaves no access behind");
   }
 
-  private static void TestChannelNameCanStayPrivate(string root)
+  private static void TestSessionOnlyLink(string root)
   {
-    using var setup = new Setup(root, "youtube-private-name");
-    setup.Server.GrantedScopes = YouTubeOAuthClient.UploadScope;
+    using var setup = new Setup(root, "youtube-session");
     setup.LinkChannel();
+    // An older channel's token may still be in the keyring when it becomes unavailable.
+    setup.Store.Refuses = true;
+    setup.Server.RefreshToken = "session-token";
+    setup.Server.ChannelId = "UC-second";
+    using YouTubeLink session = setup.CreateLink(FakeYouTube.ClientId, new LinuxCredentialStore(setup.Store));
+    session.Restore();
     Assert(
-      setup.Link.Snapshot().Status == YouTubeLinkStatus.Linked && setup.Link.Snapshot().Channel.Id == null,
-      "Uploading did not work without seeing the channel."
+      CodeOf(() => session.GetAccessTokenAsync(false, default).Wait()) == YouTubeErrors.LinkExpired,
+      "An unavailable keyring did not offer a new sign-in."
+    );
+    setup.LinkChannel(session);
+    Assert(
+      session.IsUsable
+        && session.ChannelId == "UC-second"
+        && session.GetAccessTokenAsync(true, default).Result == "access-1",
+      "The in-memory token could not renew the new link."
+    );
+    Assert(
+      setup.Store.Secret == "refresh-secret" && !setup.DatabaseText().Contains("session-token"),
+      "The token was saved."
     );
     using YouTubeLink restarted = setup.CreateLink(FakeYouTube.ClientId);
     restarted.Restore();
-    Assert(restarted.Snapshot().Status == YouTubeLinkStatus.Linked, "A link without a name was forgotten.");
-    Console.WriteLine("PASS a channel can be linked without letting TUFReplay see its name");
+    Assert(restarted.Snapshot().Status == YouTubeLinkStatus.Unlinked, "A session link was restored with an old token.");
+    session.Unlink();
+    session.Work.Wait();
+    Assert(setup.Server.Revoked.SequenceEqual(new[] { "session-token" }), "Unlinking revoked the wrong token.");
+    Console.WriteLine("PASS a Linux session link can renew and unlink but must be authorized again after restart");
   }
 
   private static void TestSignInCanBeCancelledAndReopened(string root)
@@ -278,6 +311,12 @@ internal static class YouTubeLinkSuite
       "One token was renewed many times."
     );
     Assert(restarted.GetAccessTokenAsync(true, default).Result == "access-2", "A refused token was used again.");
+    setup.Server.RefreshedScopes = YouTubeOAuthClient.UploadScope;
+    Assert(
+      CodeOf(() => restarted.GetAccessTokenAsync(true, default).Wait()) == YouTubeErrors.PermissionMissing
+        && !restarted.IsUsable,
+      "A token with reduced permissions was accepted."
+    );
     Console.WriteLine("PASS access tokens are renewed when needed, once for everyone");
   }
 
@@ -402,7 +441,7 @@ internal static class YouTubeLinkSuite
     public string Load()
     {
       Reads++;
-      return Secret;
+      return Refuses ? throw new CredentialStoreException("The prompt was denied.") : Secret;
     }
 
     public void Save(string secret) =>
@@ -433,14 +472,14 @@ internal static class YouTubeLinkSuite
     public string Address => Opened[^1];
     public IYouTubeApi Api => new YouTubeApi(_http);
 
-    public YouTubeLink CreateLink(string clientId)
+    public YouTubeLink CreateLink(string clientId, ICredentialStore store = null)
     {
       var oauth = new GoogleOAuthApi(_http, clientId, FakeYouTube.ClientSecret);
       return new YouTubeLink(
         clientId,
         oauth,
         new YouTubeApi(_http),
-        new YouTubeAccess(Store, oauth),
+        new YouTubeAccess(store ?? Store, oauth),
         address =>
         {
           lock (Opened)

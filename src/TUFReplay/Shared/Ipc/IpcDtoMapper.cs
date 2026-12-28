@@ -304,14 +304,13 @@ internal static class IpcDtoMapper
     {
       Available = value.Available,
       Status = value.Status,
-      // A linked channel whose name the person kept to themselves has nothing to show.
       Channel =
-        value.Channel?.Id == null
+        value.Channel?.Identified != true
           ? null
           : new Api.YouTubeChannel
           {
             Id = value.Channel.Id,
-            Title = value.Channel.Title ?? "",
+            Title = value.Channel.Title,
             Handle = value.Channel.Handle,
             AvatarUrl = value.Channel.AvatarUrl,
           },

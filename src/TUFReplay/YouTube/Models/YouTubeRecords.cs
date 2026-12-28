@@ -2,13 +2,15 @@ using System;
 
 namespace TUFReplay.YouTube.Models;
 
-/// <summary>The linked channel. Its fields are null when the person did not let TUFReplay see it.</summary>
+/// <summary>Older links and links past the retention limit may have no channel details.</summary>
 internal sealed class YouTubeChannelRecord
 {
   public string Id;
   public string Title;
   public string Handle;
   public string AvatarUrl;
+
+  public bool Identified => !string.IsNullOrWhiteSpace(Id) && !string.IsNullOrWhiteSpace(Title);
 
   /// <summary>Google no longer accepts the link. The channel stays, to say which one to link again.</summary>
   public bool Expired;

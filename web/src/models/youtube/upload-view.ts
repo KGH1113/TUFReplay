@@ -65,7 +65,11 @@ export function describeUpload({
       upload: own,
       reason: own.errorCode === "youtube_connection_lost" ? "connectionLost" : "gameClosed",
     };
-  if (own?.state === "failed" && own.errorCode === "youtube_link_expired" && own.canResume)
+  if (
+    own?.state === "failed" &&
+    own.canResume &&
+    (own.errorCode === "youtube_link_expired" || own.errorCode === "youtube_permission_missing")
+  )
     return { kind: "stopped", upload: own, reason: "relinked" };
   if (own?.state === "failed")
     return { kind: "problem", code: own.errorCode ?? "youtube_upload_failed" };

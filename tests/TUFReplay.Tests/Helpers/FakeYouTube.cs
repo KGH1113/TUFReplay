@@ -45,6 +45,7 @@ internal sealed class FakeYouTube : HttpMessageHandler
   public string ChannelId = "UC-test";
   public string ChannelTitle = "Guhyeon <ADOFAI>";
   public string GrantedScopes = YouTubeOAuthClient.UploadScope + " " + YouTubeOAuthClient.ChannelScope;
+  public string RefreshedScopes;
   public string RefreshToken = "refresh-secret";
   public string ExpectedChallenge;
   public string AppliedPrivacy;
@@ -117,6 +118,8 @@ internal sealed class FakeYouTube : HttpMessageHandler
           new JObject { ["error"] = "invalid_grant", ["error_description"] = "Token has been expired or revoked." }
         );
       Interlocked.Increment(ref Refreshes);
+      if (RefreshedScopes != null)
+        tokens["scope"] = RefreshedScopes;
       Log.Add("refresh");
     }
     tokens["access_token"] = "access-" + Refreshes;

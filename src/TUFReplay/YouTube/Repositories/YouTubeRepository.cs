@@ -59,6 +59,16 @@ VALUES(@client,@channel,@title,@handle,@avatar,0,@at)";
     DatabaseStore.ExecuteNonQueryWithLockRetry(command);
   }
 
+  /// <summary>A session-only link replaces any saved link, leaving videos and unfinished uploads alone.</summary>
+  public static void ForgetChannel(string clientId)
+  {
+    using SqliteConnection connection = DatabaseStore.OpenConnection();
+    using SqliteCommand command = connection.CreateCommand();
+    command.CommandText = "DELETE FROM youtube_channels WHERE client_id=@client";
+    command.Parameters.AddWithValue("@client", clientId);
+    DatabaseStore.ExecuteNonQueryWithLockRetry(command);
+  }
+
   /// <summary>Whether what is known about the linked channel was read before <paramref name="time"/>.</summary>
   public static bool IsChannelOlderThan(string clientId, DateTime time)
   {
@@ -88,8 +98,8 @@ WHERE client_id=@client";
   }
 
   /// <summary>
-  /// Forgets channels that were read before <paramref name="time"/>. A link that works stays, only
-  /// without its channel's name. One that expired, or belongs to another Google project, goes whole.
+  /// Forgets channels that were read before <paramref name="time"/>. Keep a row for the current
+  /// credential so the player can still revoke it after its channel details are gone.
   /// </summary>
   /// <returns>Whether there was anything to forget.</returns>
   public static bool ForgetChannelsOlderThan(string clientId, DateTime time)

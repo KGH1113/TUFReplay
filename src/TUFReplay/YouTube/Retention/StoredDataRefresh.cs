@@ -95,8 +95,6 @@ internal sealed class StoredDataRefresh : IDisposable
       {
         if (failures == TryAgainAfter.Length || !UploadRetry.MayPass(exception, cancellation))
         {
-          if ((exception as YouTubeApiException)?.Describe().Code == YouTubeErrors.LinkExpired)
-            _link.MarkExpired();
           Main.Instance?.Log("[YouTube] Could not read the stored channel and videos again: " + exception.Message);
           return;
         }
@@ -112,8 +110,7 @@ internal sealed class StoredDataRefresh : IDisposable
     DateTime due = DateTime.UtcNow - ReadAgainAfter;
     if (_link.IsChannelOlderThan(due))
       await ReadChannelAsync(cancellation).ConfigureAwait(false);
-    // Reading videos takes the same permission as reading the channel.
-    if (_link.ChannelId == null)
+    if (!_link.IsUsable)
       return;
     List<YouTubeVideoRecord> videos = YouTubeRepository.LoadVideosOlderThan(due);
     for (int start = 0; start < videos.Count; start += YouTubeApi.VideosAtOnce)
@@ -127,18 +124,12 @@ internal sealed class StoredDataRefresh : IDisposable
   private async Task ReadChannelAsync(CancellationToken cancellation)
   {
     YouTubeChannelRecord known = _link.Snapshot().Channel;
-    YouTubeChannelRecord current;
-    try
-    {
-      current = await AskAsync(token => _youTube.GetOwnChannelAsync(token, cancellation), cancellation)
-        .ConfigureAwait(false);
-    }
-    catch (YouTubeApiException exception) when (exception.Describe().Code == YouTubeErrors.PermissionMissing)
-    {
-      // The person keeps the channel to themselves. The link works all the same.
-      current = null;
-    }
-    _link.Refresh(known, current ?? new YouTubeChannelRecord());
+    YouTubeChannelRecord current = await AskAsync(
+        token => _youTube.GetOwnChannelAsync(token, cancellation),
+        cancellation
+      )
+      .ConfigureAwait(false);
+    _link.Refresh(known, current);
   }
 
   private async Task ReadVideosAsync(List<YouTubeVideoRecord> videos, CancellationToken cancellation)
@@ -198,16 +189,25 @@ internal sealed class StoredDataRefresh : IDisposable
   private async Task<T> AskAsync<T>(Func<string, Task<T>> question, CancellationToken cancellation)
   {
     await StandBackAsync(cancellation).ConfigureAwait(false);
-    string token = await _link.GetAccessTokenAsync(false, cancellation).ConfigureAwait(false);
-    try
+    YouTubeChannelRecord known = _link.Snapshot().Channel;
+    for (bool renew = false; ; renew = true)
     {
-      return await question(token).ConfigureAwait(false);
+      string token = await _link.GetAccessTokenAsync(renew, cancellation).ConfigureAwait(false);
+      try
+      {
+        return await question(token).ConfigureAwait(false);
+      }
+      catch (YouTubeApiException exception) when (!renew && exception.StatusCode == 401)
+      {
+        // Try once with a fresh token.
+      }
+      catch (YouTubeApiException exception)
+        when (exception.Describe().Code is YouTubeErrors.LinkExpired or YouTubeErrors.PermissionMissing)
+      {
+        _link.MarkExpired(known);
+        throw;
+      }
     }
-    catch (YouTubeApiException exception) when (exception.StatusCode == 401)
-    {
-      token = await _link.GetAccessTokenAsync(true, cancellation).ConfigureAwait(false);
-    }
-    return await question(token).ConfigureAwait(false);
   }
 
   private Task StandBackAsync(CancellationToken cancellation) =>

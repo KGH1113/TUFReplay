@@ -171,10 +171,10 @@ function LinkedChannel({
       <div className="flex items-center gap-3">
         <ChannelPicture channel={channel} faded={unlinking} className="size-10" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{channel?.title ?? t("channel.unnamed")}</p>
-          <p className="truncate text-xs text-muted-foreground">
-            {channel ? channel.handle : t("channel.unnamedHint")}
+          <p className="truncate text-sm font-medium">
+            {channel?.title ?? t("settings.unlinking")}
           </p>
+          <p className="truncate text-xs text-muted-foreground">{channel?.handle}</p>
         </div>
         <Button size="sm" variant="outline" disabled={unlinking} onClick={onUnlink}>
           {unlinking ? (
@@ -348,11 +348,12 @@ function settingSummary(
   if (link.status === "unlinking") return { text: t("settings.unlinking") };
   if (link.status === "linking") return { text: t("settings.waiting") };
   if (link.status === "unlinked") return { text: t("settings.notLinked") };
-  if (link.status === "expired") return { text: t("settings.linkAgain"), attention: true };
+  if (link.status === "expired" || !link.channel)
+    return { text: t("settings.linkAgain"), attention: true };
   if (upload && (uploadRunning(upload) || upload.state === "interrupted"))
     return { text: uploadSummary(upload, t), attention: upload.state === "interrupted" };
   if (newFailure) return { text: uploadSummary(newFailure, t), attention: true };
-  return { text: link.channel?.title ?? t("settings.linked") };
+  return { text: link.channel.title };
 }
 
 function uploadSummary(upload: YouTubeUpload, t: TFunction<"youtube">) {

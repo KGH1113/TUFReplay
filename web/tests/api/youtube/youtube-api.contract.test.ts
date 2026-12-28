@@ -5,7 +5,7 @@ import { scriptedChannels } from "../../fixtures/local-message-peer";
 
 const link = {
   available: true,
-  status: "linked",
+  status: "linked" as const,
   channel: { id: "UC1", title: "Orbit Diary", handle: "@orbitdiary", avatarUrl: null },
   errorCode: null,
   message: null,
@@ -56,7 +56,7 @@ describe("YouTube IPC contract", () => {
     );
     expect(await api.readRenderedVideo("run-1")).toBeNull();
     expect(await api.revealRenderedVideo("run-1")).toBe(true);
-    await api.readLink();
+    expect(await api.readLink()).toEqual(link);
     await api.startLink();
     await api.cancelLink();
     await api.unlink();
@@ -76,6 +76,13 @@ describe("YouTube IPC contract", () => {
       ["resumeYouTubeUpload", { uploadId: "upload-1" }],
       ["cancelYouTubeUpload", { uploadId: "upload-1" }],
     ]);
+  });
+
+  test("asks to link again when an older mod cannot identify the upload channel", async () => {
+    for (const channel of [null, { ...link.channel, id: "" }, { ...link.channel, title: " " }]) {
+      const api = createYouTubeApi(scriptedChannels(() => ({ ...link, channel })));
+      expect(await api.readLink()).toMatchObject({ status: "expired", channel: null });
+    }
   });
 
   test("reports what the game refused with its code", async () => {

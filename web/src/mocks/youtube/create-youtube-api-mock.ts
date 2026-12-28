@@ -76,7 +76,7 @@ export function createYouTubeApiMock({
   const link: YouTubeLink = {
     available: scenario !== "unavailable",
     status:
-      scenario === "expired"
+      scenario === "expired" || scenario === "noname"
         ? "expired"
         : scenario === "unlinked" ||
             scenario === "nochannel" ||
@@ -88,8 +88,7 @@ export function createYouTubeApiMock({
     errorCode: null,
     message: null,
   };
-  if ((link.status === "linked" && scenario !== "noname") || link.status === "expired")
-    link.channel = channel;
+  if (link.status === "linked" || scenario === "expired") link.channel = channel;
   let upload: YouTubeUpload | null = null;
   let picture: Blob | null = null;
   let signIn: ReturnType<typeof setTimeout> | undefined;
@@ -234,7 +233,12 @@ export function createYouTubeApiMock({
     async cancelLink() {
       clearTimeout(signIn);
       return showLink({
-        status: link.channel ? (scenario === "expired" ? "expired" : "linked") : "unlinked",
+        status:
+          scenario === "expired" || scenario === "noname"
+            ? "expired"
+            : link.channel
+              ? "linked"
+              : "unlinked",
         errorCode: null,
         message: null,
       });

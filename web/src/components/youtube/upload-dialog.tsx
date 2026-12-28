@@ -156,7 +156,7 @@ export function UploadDialog({
                       source={uploader.thumbnail?.source ?? null}
                       sent={locked ? (uploader.sent?.thumbnail ?? null) : null}
                       locked={locked}
-                      busy={!online || uploader.pending}
+                      busy={!online || uploader.pending || (locked && link?.status !== "linked")}
                       unreadable={editor.unreadable}
                       dropping={dropping}
                       arrival={editor.arrival}
@@ -266,9 +266,8 @@ export function UploadDialog({
 /** True when there is a channel to name, also one that has to be linked again. */
 function linkShown(link: YouTubeLink) {
   return (
-    link.status === "linked" ||
-    link.status === "expired" ||
-    (link.status === "linking" && link.channel !== null)
+    link.channel !== null &&
+    (link.status === "linked" || link.status === "expired" || link.status === "linking")
   );
 }
 
@@ -276,22 +275,13 @@ function linkShown(link: YouTubeLink) {
 function ChannelSlot({ youTube, changeable }: { youTube: YouTubeControl; changeable: boolean }) {
   const { t } = useTranslation("youtube");
   const { link } = youTube;
-  if (!link || !linkShown(link)) return null;
+  if (!link?.channel || !linkShown(link)) return null;
   const channel = link.channel;
   const content = (
     <>
       <ChannelPicture channel={channel} faded={link.status === "expired"} className="size-[18px]" />
-      <span className="min-w-0 truncate text-sm font-medium">
-        {channel?.title ?? t("channel.unnamed")}
-      </span>
-      <span
-        className={cn(
-          "min-w-0 truncate text-xs text-muted-foreground",
-          !channel && "max-sm:hidden",
-        )}
-      >
-        {channel ? channel.handle : t("channel.unnamedHint")}
-      </span>
+      <span className="min-w-0 truncate text-sm font-medium">{channel.title}</span>
+      <span className="min-w-0 truncate text-xs text-muted-foreground">{channel.handle}</span>
     </>
   );
   const box = "flex h-8 min-w-0 items-center gap-2 rounded-lg border pr-2.5 pl-2 text-left";

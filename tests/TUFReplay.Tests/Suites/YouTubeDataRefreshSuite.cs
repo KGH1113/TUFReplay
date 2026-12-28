@@ -21,7 +21,7 @@ internal static class YouTubeDataRefreshSuite
     TestManyVideosAreAskedForTogether(root);
     TestWhatCannotBeReadIsForgotten(root);
     TestEndedLinkIsNoticedAndForgotten(root);
-    TestChannelThatStaysPrivate(root);
+    TestLostChannelAccess(root);
     TestVideosOfAnotherChannel(root);
     TestUnclearAnswersDeleteNothing(root);
     TestRefusedTokenIsRenewed(root);
@@ -127,8 +127,8 @@ internal static class YouTubeDataRefreshSuite
     Assert(CountVideos() == 0, "A video was kept for more than thirty days.");
     YouTubeLinkSnapshot link = setup.Link.Snapshot();
     Assert(
-      link.Status == YouTubeLinkStatus.Linked && told.Count == 1 && link.Channel is { Id: null, Title: null },
-      "The channel's name was kept for more than thirty days, or the link was lost."
+      link.Status == YouTubeLinkStatus.Expired && told.Count == 1 && link.Channel is { Id: null, Title: null },
+      "The channel's name was kept for more than thirty days, or anonymous uploads stayed enabled."
     );
     string database = setup.Account.DatabaseText();
     Assert(
@@ -138,9 +138,12 @@ internal static class YouTubeDataRefreshSuite
     Assert(setup.Check().Count == 0 && told.Count == 1, "Forgetting the same again was told again.");
 
     setup.Server.Offline = false;
-    setup.Check();
-    Assert(setup.Link.Snapshot().Channel.Handle == "@guhyeon", "The link did not get its channel's name back.");
-    Console.WriteLine("PASS what could not be read for thirty days is forgotten, and the link stays");
+    setup.Account.LinkChannel();
+    Assert(
+      setup.Link.IsUsable && setup.Link.Snapshot().Channel.Handle == "@guhyeon",
+      "Relinking did not restore the channel."
+    );
+    Console.WriteLine("PASS after thirty days without channel details, uploads wait for a new link");
   }
 
   private static void TestEndedLinkIsNoticedAndForgotten(string root)
@@ -169,26 +172,25 @@ internal static class YouTubeDataRefreshSuite
     Console.WriteLine("PASS a link that was ended at Google is noticed, and its data goes in time");
   }
 
-  private static void TestChannelThatStaysPrivate(string root)
+  private static void TestLostChannelAccess(string root)
   {
     using var setup = new Setup(root, "refresh-private", "video");
     setup.Server.GrantedScopes = YouTubeOAuthClient.UploadScope;
-    setup.Account.LinkChannel();
     setup.Age(8);
-    int reads = setup.Account.Store.Reads;
-    Assert(setup.Check().Count == 0, "Something changed without a reason.");
-    Assert(setup.Link.Snapshot().Status == YouTubeLinkStatus.Linked, "A link that works was ended.");
     setup.Check();
-    Assert(setup.Questions == "" && setup.Delays.Count == 0, "YouTube was asked for what it may not tell.");
-    Assert(setup.Account.Store.Reads == reads, "The link was checked more than once a week.");
-
-    setup.Age(31);
-    setup.Check();
+    using YouTubeLink restarted = setup.Restart();
     Assert(
-      CountVideos() == 0 && setup.Link.Snapshot().Status == YouTubeLinkStatus.Linked,
-      "A video that cannot be read again was kept, or the link was lost with it."
+      !setup.Link.IsUsable && restarted.Snapshot().Status == YouTubeLinkStatus.Expired && setup.Questions == "",
+      "A link without channel permission stayed usable."
     );
-    Console.WriteLine("PASS without seeing the channel, uploads work and videos are forgotten after thirty days");
+
+    setup.Server.GrantedScopes += " " + YouTubeOAuthClient.ChannelScope;
+    setup.Account.LinkChannel();
+    setup.Server.HasChannel = false;
+    setup.Age(8);
+    setup.Check();
+    Assert(!setup.Link.IsUsable && setup.Questions == "", "The channel disappeared but uploads stayed enabled.");
+    Console.WriteLine("PASS losing channel permission or the channel itself requires relinking");
   }
 
   private static void TestVideosOfAnotherChannel(string root)

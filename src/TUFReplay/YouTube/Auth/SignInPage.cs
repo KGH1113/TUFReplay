@@ -24,8 +24,8 @@ internal static class SignInPage
       "failed",
       errorCode == YouTubeErrors.PermissionMissing
         ? korean
-          ? "업로드가 허용되지 않았어요"
-          : "Uploading wasn’t allowed"
+          ? "YouTube 권한이 더 필요해요"
+          : "YouTube permissions are missing"
         : korean
           ? "아직 채널을 연결하지 않았어요"
           : "Your channel isn’t linked yet",
@@ -45,8 +45,8 @@ internal static class SignInPage
           : "Google sign-in was cancelled, so nothing changed.";
       case YouTubeErrors.PermissionMissing:
         return korean
-          ? "다음 Google 화면에서 TUFReplay의 동영상 업로드 항목에 체크해 주세요."
-          : "On Google’s next screen, tick the box that lets TUFReplay upload videos.";
+          ? "업로드할 채널을 확인할 수 있도록 다음 Google 화면에서 YouTube 계정 보기와 동영상 업로드를 모두 허용해 주세요."
+          : "On Google’s next screen, allow TUFReplay to view your YouTube account and upload videos so you can see which channel gets the video.";
       case YouTubeErrors.ChannelMissing:
         return korean
           ? "이 Google 계정에는 아직 YouTube 채널이 없어요. 채널을 만들고 다시 연결해 주세요."
