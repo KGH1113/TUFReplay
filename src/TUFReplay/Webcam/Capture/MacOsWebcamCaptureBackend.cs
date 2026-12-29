@@ -16,7 +16,7 @@ internal sealed class MacOsWebcamCaptureBackend : IWebcamCaptureBackend
   private MacOsHostTimeConverter _clock;
   private WebcamCaptureProfile _profile;
   public CameraPreviewBuffer Preview { get; private set; }
-  public string CaptureWarning => null;
+  public (double Actual, double Target)? ReducedFrameRate => null;
 
   public Task<List<WebcamDevice>> ListDevicesAsync()
   {

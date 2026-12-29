@@ -106,13 +106,16 @@ internal sealed class ReplayTimelineHud : MonoBehaviour
     }
   }
 
-  internal static bool ShowNotificationToast(string title, string message)
+  internal static bool ShowNotificationToast(string titleKey, string messageKey) =>
+    ShowNotificationToast(titleKey, () => I18n.Get(messageKey));
+
+  internal static bool ShowNotificationToast(string titleKey, Func<string> message)
   {
     MicrophonePermissionWarningView view = _instance?._notificationView;
     if (view == null)
       return false;
 
-    return view.ShowToast(title, message);
+    return view.ShowToast(titleKey, message);
   }
 
   internal static bool ShowPersistentNotification(
@@ -120,6 +123,15 @@ internal sealed class ReplayTimelineHud : MonoBehaviour
     string message,
     string actionLabel = null,
     Action action = null
+  ) =>
+    ShowPersistentNotification(
+      () => (I18n.Get(title), I18n.Get(message), actionLabel == null ? null : I18n.Get(actionLabel)),
+      action
+    );
+
+  internal static bool ShowPersistentNotification(
+    Func<(string Title, string Message, string Label)> translate,
+    Action action
   )
   {
     ReplayTimelineHud instance = _instance;
@@ -127,7 +139,7 @@ internal sealed class ReplayTimelineHud : MonoBehaviour
     if (view == null)
       return false;
 
-    bool shown = view.ShowPersistent(title, message, actionLabel, action);
+    bool shown = view.ShowPersistent(translate, action);
     if (shown)
       instance._replayPreparationNotificationVisible = false;
     return shown;
@@ -140,7 +152,7 @@ internal sealed class ReplayTimelineHud : MonoBehaviour
     if (view == null)
       return false;
 
-    bool shown = view.ShowPersistent(title, message);
+    bool shown = view.ShowPersistent(() => (I18n.Get(title), I18n.Get(message), null), null);
     instance._replayPreparationNotificationVisible = shown;
     return shown;
   }
@@ -182,6 +194,9 @@ internal sealed class ReplayTimelineHud : MonoBehaviour
   {
     if (_view == null)
       return;
+
+    if (TimelineElements.Korean.Value != I18n.IsKorean)
+      TimelineElements.Korean.Value = I18n.IsKorean;
 
     if (!ReplaySessionService.TryGetTimelineSnapshot(out ReplayTimelinePlaybackSnapshot snapshot))
     {

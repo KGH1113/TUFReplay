@@ -15,6 +15,23 @@ internal sealed class MacOsCaptureHelperConnection : IDisposable
 {
   // Version 4 carries host times as CLOCK_UPTIME_RAW nanoseconds.
   internal const int ProtocolVersion = 4;
+
+  internal static ProcessStartInfo CreateLaunchInfo(string app, int port, string token)
+  {
+    var start = new ProcessStartInfo
+    {
+      FileName = "/usr/bin/open",
+      Arguments = "-n " + CaptureProcessArguments.Quote(app) + " --args --connect-port " + port + " --token " + token,
+      UseShellExecute = false,
+      RedirectStandardError = true,
+      CreateNoWindow = true,
+    };
+    // Steam and Doorstop target the game. Apple's arm64e open cannot load their libraries.
+    start.EnvironmentVariables.Remove("DYLD_INSERT_LIBRARIES");
+    start.EnvironmentVariables.Remove("DYLD_LIBRARY_PATH");
+    return start;
+  }
+
   private TcpClient _client;
   private StreamReader _reader;
   private StreamWriter _writer;
@@ -58,18 +75,7 @@ internal sealed class MacOsCaptureHelperConnection : IDisposable
     {
       listener.Start(1);
       int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-      using var launch = new Process
-      {
-        StartInfo = new ProcessStartInfo
-        {
-          FileName = "/usr/bin/open",
-          Arguments =
-            "-n " + CaptureProcessArguments.Quote(app) + " --args --connect-port " + port + " --token " + token,
-          UseShellExecute = false,
-          RedirectStandardError = true,
-          CreateNoWindow = true,
-        },
-      };
+      using var launch = new Process { StartInfo = CreateLaunchInfo(app, port, token) };
       var launchError = new StringBuilder();
       launch.ErrorDataReceived += (_, args) =>
       {

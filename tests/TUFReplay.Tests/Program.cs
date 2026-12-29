@@ -34,6 +34,7 @@ internal static class Program
       }
       NativeSqliteLoader.Initialize();
       MicrophonePermissionWarningSuite.RunAll();
+      LocalizationSuite.RunAll();
       MicrophoneCalibrationSuite.RunAll(root);
       WebcamSuite.RunAll(root);
       FfmpegCameraModeSuite.RunAll();

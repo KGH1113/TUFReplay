@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using TUFReplay.Replay.Sessions;
 using TUFReplay.Replay.Timeline;
 using UnityEngine;
@@ -220,7 +219,7 @@ internal static class ReplayStartHold
       return;
     _waitingShown = true;
     _announcedFrame = -1;
-    ReplayTimelineHud.ShowReplayPreparationNotification(Text.ReadyTitle, Text.ReadyMessage);
+    ReplayTimelineHud.ShowReplayPreparationNotification("replay.ready", "replay.focus");
   }
 
   // The restart that starts the replay holds up one frame. Before it, one frame shows that the
@@ -371,24 +370,16 @@ internal static class ReplayStartHold
 
   private static class Text
   {
-    private static bool Korean => RDString.language == SystemLanguage.Korean;
-
-    internal static string PreparingTitle => Korean ? "리플레이 준비 중" : "Preparing replay";
-    internal static string Loading => Korean ? "레벨을 여는 중" : "Opening the level";
-    internal static string Indexing => Korean ? "타임라인을 만드는 중" : "Building the timeline";
-    internal static string Collecting => Korean ? "메모리를 정리하는 중" : "Freeing memory";
-    internal static string Rewinding => Korean ? "레벨을 처음 상태로 되돌리는 중" : "Rewinding the level";
-    internal static string Starting => Korean ? "리플레이를 시작하는 중" : "Starting the replay";
-    internal static string ReadyTitle => Korean ? "리플레이 준비 완료" : "Replay ready";
-
-    internal static string ReadyMessage =>
-      Korean ? "ADOFAI 창을 클릭하면 리플레이가 시작돼요." : "Click the ADOFAI window to start the replay.";
+    internal static string PreparingTitle => I18n.Get("replay.preparing");
+    internal static string Loading => I18n.Get("replay.loading");
+    internal static string Indexing => I18n.Get("replay.indexing");
+    internal static string Collecting => I18n.Get("replay.collecting");
+    internal static string Rewinding => I18n.Get("replay.rewinding");
+    internal static string Starting => I18n.Get("replay.starting");
 
     internal static string Effects(int done, int total)
     {
-      string counts =
-        done.ToString("N0", CultureInfo.InvariantCulture) + " / " + total.ToString("N0", CultureInfo.InvariantCulture);
-      return (Korean ? "이펙트 기록 중 · " : "Recording effects · ") + counts;
+      return I18n.Format("replay.effects", done, total);
     }
   }
 }

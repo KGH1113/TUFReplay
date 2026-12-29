@@ -64,7 +64,10 @@ namespace TUFReplay.Unity.Notifications
       return view;
     }
 
-    public bool ShowToast(string title, string message, float duration = DefaultToastDuration)
+    private Func<(string Title, string Message, string Label)> translate;
+    private bool korean;
+
+    public bool ShowToast(string titleKey, Func<string> message, float duration = DefaultToastDuration)
     {
       if (state is NotificationState.ShowingPersistent or NotificationState.PersistentVisible)
         return false;
@@ -72,14 +75,18 @@ namespace TUFReplay.Unity.Notifications
       toastDuration = Mathf.Max(0.1f, duration);
       remaining = toastDuration;
       progressMode = false;
-      return Present(title, message, false, null, null);
+      translate = () => (I18n.Get(titleKey), message(), null);
+      var copy = translate();
+      return Present(copy.Title, copy.Message, false, null, null);
     }
 
-    public bool ShowPersistent(string title, string message, string actionText = null, Action actionCallback = null)
+    public bool ShowPersistent(Func<(string Title, string Message, string Label)> localize, Action actionCallback)
     {
       remaining = 0f;
       progressMode = false;
-      return Present(title, message, true, actionText, actionCallback);
+      translate = localize;
+      var copy = translate();
+      return Present(copy.Title, copy.Message, true, copy.Label, actionCallback);
     }
 
     // A persistent notification whose bottom line shows how far a task is. Showing it again while it
@@ -108,6 +115,7 @@ namespace TUFReplay.Unity.Notifications
       }
 
       remaining = 0f;
+      translate = null;
       progressMode = true;
       bool shown = Present(title, message, true, null, null);
       contents.ProgressFill.fillAmount = fill;
@@ -135,6 +143,7 @@ namespace TUFReplay.Unity.Notifications
       hovered = false;
       progressMode = false;
       action = null;
+      translate = null;
       enabled = false;
       if (canvasGroup != null)
       {
@@ -164,6 +173,17 @@ namespace TUFReplay.Unity.Notifications
     {
       if (state == NotificationState.Hidden)
         return;
+
+      if (translate != null && korean != I18n.IsKorean)
+      {
+        korean = I18n.IsKorean;
+        var copy = translate();
+        contents.Title.text = copy.Title;
+        contents.Message.text = copy.Message;
+        contents.ActionLabel.text = copy.Label ?? string.Empty;
+        Reflow(!contents.ShowProgress.Value, contents.ShowAction.Value);
+        Runtime.Flush();
+      }
 
       float deltaTime = Time.unscaledDeltaTime;
       stateElapsed += deltaTime;
@@ -211,6 +231,7 @@ namespace TUFReplay.Unity.Notifications
 
     private bool Present(string title, string message, bool persistent, string actionText, Action actionCallback)
     {
+      korean = I18n.IsKorean;
       contents.Title.text = string.IsNullOrWhiteSpace(title) ? "TUFReplay" : title.Trim();
       contents.Message.text = string.IsNullOrWhiteSpace(message) ? string.Empty : message.Trim();
       action = actionCallback;

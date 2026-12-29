@@ -215,10 +215,7 @@ public sealed class WebcamReplayPlayer : IReplayWebcamPlayer
     _overlay.ShowFrame = false;
     player.Stop();
     Main.Instance?.Log("[Replay/Camera] Video unavailable. error=" + message);
-    ReplayTimelineHud.ShowNotificationToast(
-      "Camera video unavailable",
-      "The video could not be played. The replay will continue. Try another recording or update your graphics driver."
-    );
+    ReplayTimelineHud.ShowNotificationToast("camera.video", "camera.driver");
   }
 
   public void Dispose()

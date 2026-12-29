@@ -49,7 +49,7 @@ public static class MicrophoneVolumeMenu
   public static string FormatValue(int step, bool korean)
   {
     if (step <= OffStep)
-      return korean ? "끔" : "Off";
+      return I18n.Get("mic.off", korean);
     double decibels = Math.Min(step, MaxStep) / (double)StepsPerDecibel;
     string number = decibels.ToString("0.#", CultureInfo.InvariantCulture);
     return (decibels > 0d ? "+" : "") + number + " dB";
@@ -59,11 +59,9 @@ public static class MicrophoneVolumeMenu
   public static string Text(string key, bool korean)
   {
     if (string.Equals(key, LabelKey, StringComparison.Ordinal))
-      return korean ? "TUFReplay 마이크" : "TUFReplay Microphone";
+      return I18n.Get("mic.label", korean);
     if (string.Equals(key, DescriptionKey, StringComparison.Ordinal))
-      return korean
-        ? "녹음된 마이크 소리의 음량이에요. 리플레이와 렌더에 함께 적용되고, 얼불춤의 다른 음량 설정에는 영향을 받지 않아요."
-        : "How loud the recorded microphone is in replays and renders. ADOFAI's volume settings do not change it.";
+      return I18n.Get("mic.description", korean);
     return null;
   }
 

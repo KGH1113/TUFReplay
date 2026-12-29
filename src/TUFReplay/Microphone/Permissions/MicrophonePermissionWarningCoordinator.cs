@@ -112,28 +112,15 @@ internal static class MicrophonePermissionWarningCoordinator
   {
     if (state == MicrophonePermissionState.Denied)
     {
-      return new WarningCopy(
-        "Microphone access is off",
-        "Allow TUFReplay Microphone Capture in System Settings → Privacy & Security → Microphone. "
-          + "This run will continue without microphone audio.",
-        "Open System Settings"
-      );
+      return new WarningCopy("mic.offTitle", "mic.permission", "settings.open");
     }
 
     if (state == MicrophonePermissionState.Restricted)
     {
-      return new WarningCopy(
-        "Microphone access is restricted",
-        "Screen Time or a device management policy is blocking microphone access. Check the restriction or contact "
-          + "your administrator. This run will continue without microphone audio."
-      );
+      return new WarningCopy("mic.restricted", "mic.restrictedHelp");
     }
 
-    return new WarningCopy(
-      "Microphone recording could not start",
-      "Restart the game. If this keeps happening, reinstall TUFReplay and check the mod log. "
-        + "This run will continue without microphone audio."
-    );
+    return new WarningCopy("mic.failed", "mic.failedHelp");
   }
 
   private static void OpenMicrophoneSettings() => Application.OpenURL(MicrophoneSettingsUrl);

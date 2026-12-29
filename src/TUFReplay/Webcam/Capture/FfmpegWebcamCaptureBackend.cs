@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -24,7 +23,7 @@ internal sealed class FfmpegWebcamCaptureBackend : IWebcamCaptureBackend
   private long _readyEncoderBytes;
   private volatile bool _hardwareEncoderFailed;
   public CameraPreviewBuffer Preview => _session?.Preview;
-  public string CaptureWarning { get; private set; }
+  public (double Actual, double Target)? ReducedFrameRate { get; private set; }
 
   public FfmpegWebcamCaptureBackend(string managedExecutable, IFfmpegCameraInput input)
   {
@@ -66,13 +65,8 @@ internal sealed class FfmpegWebcamCaptureBackend : IWebcamCaptureBackend
         double inputRate = session.InputFrameRate;
         if (inputRate > 0 && inputRate < profile.FrameRate * 0.995)
         {
-          CaptureWarning =
-            "Camera connected at "
-            + inputRate.ToString("0.##", CultureInfo.InvariantCulture)
-            + " fps; this quality targets "
-            + profile.FrameRate
-            + " fps. Try a lower camera quality and reconnect.";
-          Log("Camera frame rate reduced: " + CaptureWarning);
+          ReducedFrameRate = (inputRate, profile.FrameRate);
+          Log($"Camera frame rate reduced: {inputRate} fps (target {profile.FrameRate} fps)");
         }
         break;
       }
@@ -289,7 +283,7 @@ internal sealed class FfmpegWebcamCaptureBackend : IWebcamCaptureBackend
 
   public async Task DisarmAsync()
   {
-    CaptureWarning = null;
+    ReducedFrameRate = null;
     try
     {
       WebcamRecordingStore.Discard(await EndAsync(false));

@@ -27,6 +27,7 @@ internal static class WebcamSuite
 {
   public static void RunAll(string root)
   {
+    MacHelperLaunchIsolatesGameLibraries();
     StoreDownloadCancellationReleasesItsLease(root);
     TimelineSkipsRecordedPausesAndHandlesRateChanges();
     AttachingAnEarlierCameraFrameKeepsReplaySynchronized();
@@ -62,6 +63,32 @@ internal static class WebcamSuite
     NativeRelayPublishesManagedReadablePreviews(root);
     PreparedFfmpegWriterKeepsIdleTimeOutOfVideo(root);
     Console.WriteLine("TUFReplay webcam timing, storage, and disposition tests passed.");
+  }
+
+  private static void MacHelperLaunchIsolatesGameLibraries()
+  {
+    const string insert = "DYLD_INSERT_LIBRARIES";
+    const string path = "DYLD_LIBRARY_PATH";
+    string previousInsert = Environment.GetEnvironmentVariable(insert);
+    string previousPath = Environment.GetEnvironmentVariable(path);
+    try
+    {
+      Environment.SetEnvironmentVariable(insert, "libdoorstop.dylib:steamloader.dylib");
+      Environment.SetEnvironmentVariable(path, "/game");
+      var start = MacOsCaptureHelperConnection.CreateLaunchInfo("/Test Helper.app", 1234, "test");
+      if (
+        start.EnvironmentVariables.ContainsKey(insert)
+        || start.EnvironmentVariables.ContainsKey(path)
+        || Environment.GetEnvironmentVariable(insert) != "libdoorstop.dylib:steamloader.dylib"
+        || Environment.GetEnvironmentVariable(path) != "/game"
+      )
+        throw new Exception("Only the macOS capture launcher should lose the game's library overrides.");
+    }
+    finally
+    {
+      Environment.SetEnvironmentVariable(insert, previousInsert);
+      Environment.SetEnvironmentVariable(path, previousPath);
+    }
   }
 
   private static long Ticks(double seconds) => (long)Math.Round(seconds * Stopwatch.Frequency);

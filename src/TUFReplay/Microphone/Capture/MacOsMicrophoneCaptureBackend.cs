@@ -652,18 +652,9 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
 
   private static void LaunchApp(string appPath, int port, string token)
   {
-    using var process = new Process
-    {
-      StartInfo = new ProcessStartInfo
-      {
-        FileName = "/usr/bin/open",
-        Arguments = "-n " + QuoteArgument(appPath) + " --args --connect-port " + port + " --token " + token,
-        UseShellExecute = false,
-        RedirectStandardOutput = true,
-        RedirectStandardError = true,
-        CreateNoWindow = true,
-      },
-    };
+    var start = MacOsCaptureHelperConnection.CreateLaunchInfo(appPath, port, token);
+    start.RedirectStandardOutput = true;
+    using var process = new Process { StartInfo = start };
     if (!process.Start())
       throw new IOException("Could not ask LaunchServices to start the macOS microphone helper.");
     if (!process.WaitForExit(ConnectTimeoutMilliseconds))
@@ -675,11 +666,6 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
       throw new IOException(
         "LaunchServices failed to start the macOS microphone helper: " + process.StandardError.ReadToEnd()
       );
-  }
-
-  private static string QuoteArgument(string value)
-  {
-    return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
   }
 
   private void ResetConnection()
