@@ -9,6 +9,25 @@ internal static class ReplayHitMarginSuite
     NamesModernTimingJudgments();
     NamesLegacyTimingJudgments();
     LeavesOtherJudgmentsToTheGame();
+    MapsJudgmentsToTheRunningBuildAfterSeek();
+  }
+
+  private static void MapsJudgmentsToTheRunningBuildAfterSeek()
+  {
+    const RunJudgmentSystem legacy = RunJudgmentSystem.Legacy;
+    const RunJudgmentSystem modern = RunJudgmentSystem.ModernCompetitive;
+    int[] legacyToModern = { 0, 1, 2, 4, 6, 7, 8, 9, 10, 11, 12 };
+    for (int i = 0; i < legacyToModern.Length; i++)
+    {
+      int mapped = RecordedTimingJudgment.TrackerIndex(i, legacy, true);
+      Assert(mapped == legacyToModern[i], "Legacy judgment " + i + " was misplaced after a seek.");
+      Assert(RecordedTimingJudgment.TrackerIndex(mapped, modern, false) == i, "Round-trip changed judgment " + i);
+      Assert(RecordedTimingJudgment.TrackerIndex(i, legacy, false) == i, "A legacy replay changed on a legacy build.");
+    }
+    foreach (int perfect in new[] { 3, 4, 5 })
+      Assert(RecordedTimingJudgment.TrackerIndex(perfect, modern, false) == 3, "Legacy has one Perfect bin.");
+    Assert(RecordedTimingJudgment.TrackerIndex(14, modern, false) == -1, "A missing Midspin must not score.");
+    Assert(RecordedTimingJudgment.TrackerIndex(14, modern, true) == 14, "Modern Midspin was lost.");
   }
 
   private static void NamesModernTimingJudgments()

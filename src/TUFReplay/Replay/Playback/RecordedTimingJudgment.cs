@@ -35,6 +35,21 @@ internal static class RecordedTimingJudgment
 
   internal static int MaxCount => ModernNames.Length;
 
+  // A seek adds the old hits directly to the running game's tracker. Modern builds
+  // split Perfect (3) into PerfectMinus, XPerfect and PerfectPlus (3..5). This also
+  // moves the non-timing entries Multipress, FailMiss, FailOverload and Auto by two.
+  internal static int TrackerIndex(int value, RunJudgmentSystem recorded, bool modern)
+  {
+    bool recordedModern = recorded != RunJudgmentSystem.Legacy;
+    if (recordedModern == modern || value < 3)
+      return value;
+    if (value > (recordedModern ? 12 : 10))
+      return -1;
+    if (modern)
+      return value == 3 ? 4 : value + 2;
+    return value <= 5 ? 3 : value - 2;
+  }
+
   /// <summary>
   /// Null for judgments that do not come from the key press timing, such as Midspin, Auto,
   /// Multipress, a miss or an overload.

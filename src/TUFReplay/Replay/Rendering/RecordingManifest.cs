@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -20,6 +21,9 @@ internal sealed class RecordingManifest
 
   [JsonProperty("inputsFile", Required = Required.Always)]
   public string InputsFile { get; set; }
+
+  [JsonProperty("heldInputSequences")]
+  public HashSet<long> HeldInputSequences { get; set; }
 
   [JsonProperty("hitsFile", Required = Required.Always)]
   public string HitsFile { get; set; }
@@ -121,6 +125,13 @@ internal sealed class ReplayManifest
   [JsonProperty("judgmentDifficulty")]
   public string JudgmentDifficulty { get; set; }
 
+  /// <summary>
+  /// ADOFAI's own Limit Judgments setting during the run: which judgments pass a tile. Older
+  /// bundles leave it out.
+  /// </summary>
+  [JsonProperty("hitMarginLimit")]
+  public string HitMarginLimit { get; set; }
+
   [JsonProperty("startTile")]
   public int StartTile { get; set; }
 
@@ -171,6 +182,8 @@ internal sealed class ReplayManifest
         "The recording uses an unsupported judgment system. Use a compatible recorder and game version.",
         "judgmentSystem"
       );
+    if (HitMarginLimit is not (null or "None" or "PerfectsOnly" or "PurePerfectOnly"))
+      throw Invalid("hitMarginLimit");
     if (TerminalTimeUs < 0 || (WonTimeUs.HasValue && (WonTimeUs.Value < 0 || WonTimeUs.Value > TerminalTimeUs)))
       throw Invalid(TerminalTimeUs < 0 ? "terminalTimeUs" : "wonTimeUs");
     if (FailedTimeUs.HasValue && (FailedTimeUs.Value < 0 || FailedTimeUs.Value > TerminalTimeUs))

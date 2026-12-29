@@ -25,6 +25,7 @@ internal static class RenderHostSuite
     FailedRunsRecordTheFailScreen(root);
     LimitsOnlyTheClearScreen();
     KeepsTheRecordedSpeedMultiplier(root);
+    KeepsTheRecordedHitLimit(root);
     GivesOrbitRenderOverlayVideosAsJson();
     Console.WriteLine("TUFReplay render host tests passed.");
   }
@@ -383,6 +384,28 @@ internal static class RenderHostSuite
       "A zero speed multiplier was accepted."
     );
     Console.WriteLine("PASS replays and renders keep the recorded speed multiplier");
+  }
+
+  // A press the limit refused stays on its tile, so a render needs the limit the run was played with.
+  private static void KeepsTheRecordedHitLimit(string root)
+  {
+    foreach (string limit in new[] { "None", "PerfectsOnly", "PurePerfectOnly" })
+    {
+      RecordingBundle played = RecordingBundle.Load(
+        WriteBundle(root, "limit-" + limit, media: null, replay => replay["hitMarginLimit"] = limit)
+      );
+      Assert(played.Manifest.Replay.HitMarginLimit == limit, "The render did not read the recorded hit limit.");
+    }
+    RecordingBundle older = RecordingBundle.Load(WriteBundle(root, "limit-older", media: null));
+    Assert(older.Manifest.Replay.HitMarginLimit == null, "An older bundle got a hit limit it never had.");
+    AssertThrows<RecordingFormatException>(
+      () =>
+        RecordingBundle.Load(
+          WriteBundle(root, "limit-unknown", media: null, replay => replay["hitMarginLimit"] = "Unknown")
+        ),
+      "An unknown hit limit was accepted."
+    );
+    Console.WriteLine("PASS renders keep the recorded hit limit");
   }
 
   private static void Fail(JObject replay, long? failedTimeUs)

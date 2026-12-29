@@ -1,8 +1,56 @@
 import { describe, expect, test } from "bun:test";
+import { createIpc } from "adofai-ipc";
 import { createLazyAppChannels, createRecorderSnapshots } from "@/adapters/adofai-ipc/connection";
 import { scriptedChannels } from "../fixtures/local-message-peer";
 
 describe("typed ADOFAI recorder adapter", () => {
+  test("the installed SDK joins an active scan and wakes the next retry", async () => {
+    let scans = 0;
+    let available = false;
+    const app = createIpc({
+      startPort: 32145,
+      endPort: 32145,
+      transportFactory: () => {
+        let receive = (_text: string) => {};
+        return {
+          async connect() {
+            scans++;
+            if (!available) throw new Error("Game closed");
+            receive(
+              JSON.stringify({
+                id: "welcome",
+                kind: "welcome",
+                name: "connection.welcome",
+                payload: {
+                  server: "AdofaiIpc",
+                  protocolVersion: 3,
+                  peerId: "peer",
+                  connectionId: "connection",
+                },
+              }),
+            );
+          },
+          onMessage(listener) {
+            receive = listener;
+            return () => {};
+          },
+          onClose: () => () => {},
+          send() {},
+          close() {},
+        };
+      },
+    }).registerApp({ displayName: "Test" });
+    try {
+      expect(await Promise.all([app.reconnect(), app.reconnect()])).toEqual([false, false]);
+      expect(scans).toBe(1);
+      available = true;
+      expect(await app.reconnect()).toBe(true);
+      expect(scans).toBe(2);
+    } finally {
+      app.dispose();
+    }
+  });
+
   test("retains initial snapshots for late subscribers and clears disconnected state", () => {
     const snapshots = createRecorderSnapshots();
     snapshots.handlers.activityChanged({ value: { revision: 3, runId: null } });
@@ -50,7 +98,7 @@ describe("typed ADOFAI recorder adapter", () => {
     await channels.recorder.whenReady();
     expect(attempts).toBe(2);
   });
-  test("checking the connection starts the first attempt, then asks the live session", async () => {
+  test("manual reconnect loads once and forwards each scan result", async () => {
     let attempts = 0;
     let checks = 0;
     const channels = createLazyAppChannels(async () => {
@@ -60,18 +108,15 @@ describe("typed ADOFAI recorder adapter", () => {
         session: {
           state: "connected",
           onState: () => () => {},
-          checkConnection: () => {
-            checks++;
+          reconnect: async () => {
+            return ++checks > 1;
           },
         },
       };
     });
-    channels.session?.checkConnection?.();
-    await channels.recorder.whenReady();
+    expect(await channels.session?.reconnect?.()).toBe(false);
+    expect(await channels.session?.reconnect?.()).toBe(true);
     expect(attempts).toBe(1);
-    expect(checks).toBe(0);
-    channels.session?.checkConnection?.();
-    expect(attempts).toBe(1);
-    expect(checks).toBe(1);
+    expect(checks).toBe(2);
   });
 });

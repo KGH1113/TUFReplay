@@ -18,6 +18,8 @@ internal sealed class ReplayFollower
 | `void OnReplayBegin(bool render)` 또는 `void OnReplayBegin()` | 레벨이 시작하기 전. 영상으로 렌더할 때 `render`가 true입니다. |
 | `void OnReplayClock(long ticks)` | 매 프레임 |
 | `void OnReplayKey(KeyCode key, int? nativeKey, bool down, long ticks)` | 기록된 키마다, 그 키의 시간에 |
+| `void OnReplayKeyCount(KeyCode key, int? nativeKey, int presses, long ticks)` | 타임라인을 탐색할 때마다 기록에 있는 키별로 한 번씩 |
+| `void OnReplayKeyState(KeyCode key, int? nativeKey, bool down, long ticks)` | 녹화를 시작하거나 다시 창으로 돌아왔을 때, 또는 탐색한 지점에서 이미 눌려 있던 키 |
 | `void OnReplayEnd()` | 리플레이가 끝나거나, 실패하거나, 다른 리플레이로 바뀔 때 |
 
 ## 리플레이 중에는
@@ -54,6 +56,16 @@ public static long ReplayTicks { get; }     // 리플레이 시계, 100 ns 단�
 - `OnReplayEnd`는 리플레이가 끝나거나, 실패하거나, 다른 리플레이로 바뀔 때 불립니다. 눌린 키를 먼저 뗍니다.
 
 렌더도 같은 호출을 영상 시간으로 합니다. 렌더에서 더해지는 건 [5단계](5-render.md)에서 다룹니다.
+
+### 키를 누른 횟수와 눌림 상태 복원하기
+
+`OnReplayState`에서 카운터를 시작 값으로 되돌리고, `OnReplayKey`에서 키를 새로 누를 때마다 1을 더합니다. 타임라인을 탐색하면 TUFReplay가 기존에 눌린 키를 떼고 시작 값과 이벤트를 복원합니다. 그다음 기록에 있는 `(key, nativeKey)` 조합마다 `OnReplayKeyCount`를 한 번씩 호출합니다. 해당 키의 시작 값에 `presses`를 더하세요. 하나의 카운터에 여러 네이티브 키 코드가 연결된다면 전달된 횟수를 모두 합칩니다.
+
+`presses`에는 탐색한 순간에 누른 키까지 포함합니다. 뒤로 이동하면 0일 수 있습니다. 키를 누른 채 반복해서 들어온 입력은 한 번만 셉니다. 렌더할 때는 누적 횟수를 보내지 않습니다. `ticks`는 탐색한 순간의 세션 시간입니다.
+
+`OnReplayKeyState`에서는 횟수를 늘리거나 애니메이션을 시작하지 않고 키의 눌림 표시만 바꿉니다. 녹화를 시작하거나 재개할 때 이미 눌려 있던 키는 첫 `OnReplayKey` 누름 대신 이 메서드로 전달됩니다. 이후 실제로 키를 떼면 `OnReplayKey`로 받습니다. 탐색한 지점에서 눌려 있는 키는 누적 횟수 다음에 눌림 상태를 받습니다. 다시 탐색하거나 재생을 끝내면 `down = false`로 해당 상태를 해제할 수 있습니다.
+
+두 메서드는 모두 선택 사항입니다. `OnReplayKeyState`가 없으면 기존처럼 첫 누름을 `OnReplayKey`로 받고, 탐색 후에는 키가 떼어진 상태로 남습니다. 이전 녹화는 녹화 시작 때 이미 눌려 있던 키와 새 입력을 구분할 수 없습니다. 이전 API v2 빌드는 두 메서드를 무시합니다.
 
 ## 호출과 실패
 

@@ -11,8 +11,8 @@ import type { RunApi } from "@/api/run/run-api";
 import type { WebcamApi } from "@/api/webcam/webcam-api";
 
 export interface ConnectionApi {
-  /** Looks for the game now; the result arrives through the connection events. */
-  check(): void;
+  /** Wait for one discovery pass and recorder registration. */
+  reconnect(): Promise<boolean>;
 }
 
 export interface AppApi {

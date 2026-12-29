@@ -315,6 +315,19 @@ public static partial class ReplaySessionService
       TrySetTimelinePaused(false, originTimeUs);
   }
 
+  // For a return to the editor, which resets the level: the drag ends where it is instead of going
+  // back to its origin. The level's tweens it paused play again, so that ADOFAI's ResetScene, which
+  // kills only playing ones, takes them too.
+  internal static void DropTimelineScrub()
+  {
+    if (_timelineScrubActive)
+    {
+      ReplayScrubPreview.End();
+      ResetTimelineScrubState();
+    }
+    LiveTweenFreeze.Release();
+  }
+
   // Pauses the replay's level right after it started, before its music is scheduled: ADOFAI's start
   // waits on scaled time, which stops while paused.
   internal static bool TryPauseForStartHold()
@@ -604,10 +617,7 @@ public static partial class ReplaySessionService
     List<scrFloor> floors = ADOBase.lm.listFloors;
     NormalizeTimelineFloorLighting(floors, floorIndex);
 
-    long nowTicks = ReplaySessions.NowTicks;
-    context.NativeInputPlayer?.SkipTo(targetTimeUs);
-    context.KeyFeed?.SkipTo(targetTimeUs, nowTicks);
-    ReplaySessions.SeekEvents(targetTimeUs, nowTicks);
+    context.SeekInputs(targetTimeUs, ReplaySessions.NowTicks);
     ResetReplayHeldInputState();
     context.HitContextPlayer?.ResetToAndRebuildJudgments(ADOBase.controller);
     ReplayPlaybackCoordinator.OnReplayTimeAdvanced(targetTimeUs);
@@ -655,9 +665,7 @@ public static partial class ReplaySessionService
     if (floors[floorIndex].entryTime > targetSongTime && floorIndex > 1)
       floorIndex--;
 
-    context.NativeInputPlayer?.SkipTo(targetTimeUs);
-    context.KeyFeed?.SkipTo(targetTimeUs, ReplaySessions.NowTicks);
-    ReplaySessions.SeekEvents(targetTimeUs, ReplaySessions.NowTicks);
+    context.SeekInputs(targetTimeUs, ReplaySessions.NowTicks);
     context.MicrophonePlayer?.Stop();
     context.WebcamPlayer?.Stop();
     ResetReplayHeldInputState();

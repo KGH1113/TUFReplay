@@ -21,6 +21,15 @@ public static class RenderBundleCsv
     string platform,
     long terminalTimeUs,
     CancellationToken cancellation = default
+  ) => WriteInputs(writer, inputs, platform, terminalTimeUs, cancellation, null);
+
+  internal static void WriteInputs(
+    TextWriter writer,
+    IEnumerable<RecordedInput> inputs,
+    string platform,
+    long terminalTimeUs,
+    CancellationToken cancellation,
+    List<long> heldAtCapture
   )
   {
     writer.WriteLine(InputHeader);
@@ -45,6 +54,8 @@ public static class RenderBundleCsv
         continue;
       }
       ValidateTime(input.TimeUs, previous, terminalTimeUs, checked((int)sequence + 2), "inputs.csv");
+      if (input.HeldAtCapture)
+        heldAtCapture?.Add(sequence);
       writer.WriteLine(FormattableString.Invariant($"{input.TimeUs},{name},{(input.Down ? 1 : 0)},{sequence++}"));
       previous = input.TimeUs;
     }

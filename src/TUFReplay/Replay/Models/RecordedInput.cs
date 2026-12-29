@@ -14,6 +14,7 @@ public readonly struct RecordedInput
   public bool MainCandidate => (Flags & RecordInputFlags.MainCandidate) != 0;
   public bool GameplayCounted => (Flags & RecordInputFlags.GameplayCounted) != 0;
   public bool ExtendedKey => (Flags & RecordInputFlags.ExtendedKey) != 0;
+  public bool HeldAtCapture => Down && (Flags & RecordInputFlags.HeldAtCapture) != 0;
 
   public bool HasNativeMetadata => NativeCode >= 0;
 
@@ -36,4 +37,8 @@ public enum RecordInputFlags : ushort
   MainCandidate = 1 << 3,
   GameplayCounted = 1 << 4,
   ExtendedKey = 1 << 5,
+
+  // A physical-state snapshot when the input window opens or regains focus.
+  // The native player still holds the key, but this is not a new press.
+  HeldAtCapture = 1 << 6,
 }

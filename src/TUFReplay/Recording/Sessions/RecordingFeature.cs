@@ -371,6 +371,8 @@ public partial class RecordingFeature
       persistWebcam: persistWebcam
     );
     FeatureRegistry.MicrophoneRecording?.Disarm();
+    // A cancelled run or an unavailable activity draft has no save to close it.
+    DiscardRunStates();
     Session.Stop();
     RecordingPatches.ResetHitContextState();
   }
