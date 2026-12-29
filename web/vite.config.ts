@@ -6,6 +6,9 @@ import { defineConfig, normalizePath, type Plugin } from "vite";
 
 const ipcContractDirectory = fileURLToPath(new URL("./vendor/tuf-replay-ipc/", import.meta.url));
 
+/** The companion, and the public pages beside it, which work without JavaScript (src/site/site.css). */
+const pages = ["index", "about", "privacy", "ko/about", "ko/privacy"];
+
 /**
  * A new contract needs a new game connection, which only a fresh page makes.
  * Hot-swapping the module would leave the old connection open beside a new one.
@@ -34,6 +37,9 @@ export default defineConfig({
   plugins: [reloadOnIpcContractChange(), react(), tailwindcss()],
   build: {
     chunkSizeWarningLimit: 1024,
+    rollupOptions: {
+      input: pages.map((page) => fileURLToPath(new URL(`./${page}.html`, import.meta.url))),
+    },
   },
   resolve: {
     alias: {

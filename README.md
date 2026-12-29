@@ -96,7 +96,7 @@ VITE_WEB_ADOFAI_EMBED_URL=http://127.0.0.1:5173/embed/chart ./scripts/run.sh web
 - `tests/`: C# tests (`TUFReplay.Tests`, `TUFReplay.IpcTests`).
 - `native/`: native code, one folder per build output (macOS input shim and helper app, Windows DLL, camera relay). See [its README](native/README.md).
 - `ipc/main.tsp`: the typed contract between the mod and the web companion.
-- `web/`: the web companion (Bun, React, Vite).
+- `web/`: the web companion (Bun, React, Vite), and the public pages about TUFReplay (`about.html`, `privacy.html`).
 - `scripts/`: `run.sh` and its tasks.
 - `deploy/`: home server deployment.
 
