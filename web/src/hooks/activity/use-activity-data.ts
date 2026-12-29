@@ -17,11 +17,7 @@ import {
   type ActivityConnectionSnapshot,
   observeActivityConnection,
 } from "@/state/activity/connection-lifecycle";
-import {
-  needsDataRetry,
-  RECONNECT_ATTEMPT_MS,
-  statusDuringReconnect,
-} from "@/state/activity/reconnect-attempt";
+import { needsDataRetry, statusDuringReconnect } from "@/state/activity/reconnect-attempt";
 
 interface ActivityDataSnapshot {
   sessions: AppSession[];
@@ -131,11 +127,15 @@ export function useActivityData() {
               connectionState.recorder === "initializing"
             ? "connecting"
             : statusForQuery(query.status, query.error);
-  const reconnection = useReconnection(connectionStatus, () => {
-    void apiPromise.then((api) => {
-      api.connection?.check();
-      if (needsDataRetry(connectionState)) void query.refetch({ cancelRefetch: false });
-    });
+  const reconnection = useReconnection(async () => {
+    const api = await apiPromise;
+    const connectionFailed = query.error instanceof ApiError && query.error.kind === "connection";
+    if (api.connection && (connectionFailed || !needsDataRetry(connectionState))) {
+      // The ready event invalidates active queries once registration completes.
+      return api.connection.reconnect();
+    }
+    const result = await query.refetch({ cancelRefetch: false });
+    return result.isSuccess;
   });
   const status = statusDuringReconnect(connectionStatus, reconnection.attempting);
   return {
@@ -153,57 +153,20 @@ export function useActivityData() {
   };
 }
 
-interface ReconnectAttempt {
-  promise: Promise<boolean>;
-  finish: (connected: boolean) => void;
-}
-
-/**
- * Runs the reconnection the user asked for: looks for the game at once and shows it as connecting
- * for a moment. Resolves true once the game answers, or false when it still cannot be reached.
- * Asking again while an attempt runs joins it, so repeated presses send nothing more.
- */
-function useReconnection(status: ConnectionStatus, start: () => void) {
+function useReconnection(start: () => Promise<boolean>) {
   const [attempting, setAttempting] = useState(false);
-  const attempt = useRef<ReconnectAttempt | null>(null);
-  const latestStatus = useRef(status);
-  latestStatus.current = status;
-  const latestStart = useRef(start);
-  latestStart.current = start;
-
-  useEffect(() => {
-    if (status === "online") attempt.current?.finish(true);
-  }, [status]);
-  useEffect(() => () => attempt.current?.finish(false), []);
-
-  const reconnect = useCallback((): Promise<boolean> => {
-    if (attempt.current) return attempt.current.promise;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let resolve!: (connected: boolean) => void;
-    const promise = new Promise<boolean>((done) => {
-      resolve = done;
-    });
-    const current: ReconnectAttempt = {
-      promise,
-      finish(connected) {
-        if (attempt.current !== current) return;
-        clearTimeout(timer);
+  const attempt = useRef<Promise<boolean> | null>(null);
+  const reconnect = useCallback(() => {
+    if (attempt.current) return attempt.current;
+    setAttempting(true);
+    attempt.current = start()
+      .catch(() => false)
+      .finally(() => {
         attempt.current = null;
         setAttempting(false);
-        resolve(connected);
-      },
-    };
-    attempt.current = current;
-    setAttempting(true);
-    // Still connecting at the end means the game answered and its recorder is starting.
-    timer = setTimeout(
-      () => current.finish(latestStatus.current !== "error"),
-      RECONNECT_ATTEMPT_MS,
-    );
-    latestStart.current();
-    return promise;
-  }, []);
-
+      });
+    return attempt.current;
+  }, [start]);
   return { attempting, reconnect };
 }
 

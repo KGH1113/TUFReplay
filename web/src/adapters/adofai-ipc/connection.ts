@@ -123,7 +123,7 @@ export async function getAdofaiIpcClients(): Promise<LocalAppChannels> {
           states.delete(listener);
         };
       },
-      checkConnection,
+      reconnect: () => app.reconnect(),
     },
   };
 }
@@ -207,10 +207,9 @@ export function createLazyAppChannels(
           states.delete(listener);
         };
       },
-      // Before a connection exists, looking for the game is the first connection attempt.
-      checkConnection() {
-        if (current) current.session?.checkConnection?.();
-        else void get().catch(() => {});
+      async reconnect() {
+        const clients = await get();
+        return clients.session?.reconnect?.() ?? false;
       },
     },
   };
