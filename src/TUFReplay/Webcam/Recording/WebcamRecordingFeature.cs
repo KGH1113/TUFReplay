@@ -59,7 +59,6 @@ public sealed class WebcamRecordingFeature
     }
   }
 
-
   public bool Supported => RuntimeInformation.IsOSPlatform(OSPlatform.OSX) || FfmpegCameraInputs.IsSupported;
 
   public void Enable()

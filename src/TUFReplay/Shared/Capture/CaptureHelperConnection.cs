@@ -2,8 +2,8 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
-using System.Runtime.InteropServices;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -45,8 +45,12 @@ internal sealed class CaptureHelperConnection : IDisposable
       return;
     }
     bool windows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
-    string binary = Path.Combine(Main.Instance.PayloadPath, "Helpers", windows ? "windows" : "linux",
-      windows ? "tuf-capture.exe" : "tuf-capture");
+    string binary = Path.Combine(
+      Main.Instance.PayloadPath,
+      "Helpers",
+      windows ? "windows" : "linux",
+      windows ? "tuf-capture.exe" : "tuf-capture"
+    );
     var start = new ProcessStartInfo(binary, "--connect-port " + port + " --token " + token)
     {
       UseShellExecute = false,

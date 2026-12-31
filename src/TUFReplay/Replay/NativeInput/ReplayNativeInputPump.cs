@@ -13,6 +13,7 @@ internal sealed class ReplayNativeInputPump : IDisposable
 {
   private const long ClockDiscontinuityUs = 50_000L;
   private const int MaxCatchUpGroupsBeforeYield = 256;
+
   // Unity can stop ticking before it sends a focus notification. Never keep
   // injecting globally on the strength of an old foreground observation.
   private const int FocusTimeoutMs = 250;
@@ -77,7 +78,9 @@ internal sealed class ReplayNativeInputPump : IDisposable
     ReplayInputScheduler scheduler,
     INativeInputEmitter emitter,
     IWorkerForegroundCheck foreground
-  ) : this(scheduler, emitter, StopwatchReplayMonotonicClock.Instance, ReplayDeadlineWaiterFactory.Create(), foreground) { }
+  )
+    : this(scheduler, emitter, StopwatchReplayMonotonicClock.Instance, ReplayDeadlineWaiterFactory.Create(), foreground)
+  { }
 
   internal ReplayNativeInputPump(
     ReplayInputScheduler scheduler,

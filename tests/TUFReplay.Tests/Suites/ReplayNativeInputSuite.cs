@@ -1405,8 +1405,10 @@ internal static class ReplayNativeInputSuite
     Assert(emitter.WaitForBatchCount(4), "Held state did not resume.");
     var batches = emitter.Snapshot();
     Assert(batches.Count == 4, "Blocked frames queued extra key releases.");
-    Assert(batches[2].Length == 1 && !batches[2][0].Down && batches[2][0].Key == 1,
-      "Blocked frames must release only the key held by replay.");
+    Assert(
+      batches[2].Length == 1 && !batches[2][0].Down && batches[2][0].Key == 1,
+      "Blocked frames must release only the key held by replay."
+    );
     Assert(batches[3].Length == 1 && batches[3][0].Down, "Resume replayed skipped input.");
 
     focus.Focused = false;
@@ -1420,8 +1422,10 @@ internal static class ReplayNativeInputSuite
     barrier.ResetTo(6_000, 1d, true);
     Assert(next.WaitForBatchCount(1), "Background shutdown stalled the next replay.");
     batches = emitter.Snapshot();
-    Assert(batches.Count == 5 && batches[4].Length == 1 && !batches[4][0].Down,
-      "A background seek or shutdown swept unheld keys.");
+    Assert(
+      batches.Count == 5 && batches[4].Length == 1 && !batches[4][0].Down,
+      "A background seek or shutdown swept unheld keys."
+    );
   }
 
   private static void TestReplayWorkerLosesForeground()
@@ -1435,8 +1439,10 @@ internal static class ReplayNativeInputSuite
     focus.Focused = false;
     Assert(emitter.WaitForBatchCount(2), "Lost foreground without a Unity notification left key held.");
     var released = emitter.Snapshot()[1];
-    Assert(released.Length == 1 && released[0].Key == 1 && !released[0].Down,
-      "The worker sent input to the new foreground window.");
+    Assert(
+      released.Length == 1 && released[0].Key == 1 && !released[0].Down,
+      "The worker sent input to the new foreground window."
+    );
   }
 
   private static void TestReplayStopsWithoutHeartbeats()
@@ -1447,13 +1453,14 @@ internal static class ReplayNativeInputSuite
     pump.ResetTo(0, 1d, true);
     Assert(emitter.WaitForBatchCount(2), "The worker did not release keys when Unity stopped ticking.");
     var released = emitter.Snapshot()[1];
-    Assert(released.Length == 1 && released[0].Key == 1 && !released[0].Down,
-      "The worker injected a later key using stale focus.");
+    Assert(
+      released.Length == 1 && released[0].Key == 1 && !released[0].Down,
+      "The worker injected a later key using stale focus."
+    );
     pump.Synchronize(800_000, 1d, true);
     Assert(emitter.WaitForBatchCount(3), "The worker failed to reanchor after a stall.");
     var resumed = emitter.Snapshot()[2];
-    Assert(resumed.Length == 1 && resumed[0].Key == 1 && resumed[0].Down,
-      "The worker replayed the stalled interval.");
+    Assert(resumed.Length == 1 && resumed[0].Key == 1 && resumed[0].Down, "The worker replayed the stalled interval.");
   }
 
   private static void TestReplayPumpPauseSuspendsAndResumes()

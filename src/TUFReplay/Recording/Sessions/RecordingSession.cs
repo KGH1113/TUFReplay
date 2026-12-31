@@ -825,7 +825,11 @@ public class RecordingSession
     long terminalTimeUs = _timeline.RecordTerminal(Data.TerminalTimeUs, CurrentTimelineTimeUsLocked());
     // An aborted run can have no advancing conductor sample. Its committed
     // terminal is a last-resort anchor, never a replacement for a real one.
-    _captureBoundary ??= new CaptureTimelineAnchor(Stopwatch.GetTimestamp(), terminalTimeUs, EffectiveTimelineRateLocked());
+    _captureBoundary ??= new CaptureTimelineAnchor(
+      Stopwatch.GetTimestamp(),
+      terminalTimeUs,
+      EffectiveTimelineRateLocked()
+    );
     if (Data.TerminalTimeUs != terminalTimeUs && !Data.FailedTimeUs.HasValue)
       Data.EndedAtUtc = DateTime.UtcNow.ToString("O");
     Data.TerminalTimeUs = terminalTimeUs;

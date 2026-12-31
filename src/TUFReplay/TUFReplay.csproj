@@ -15,8 +15,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Localization/Strings.*.json" WithCulture="false"
-      LogicalName="TUFReplay.Localization.%(Filename)%(Extension)" />
+    <EmbeddedResource
+      Include="Localization/Strings.*.json"
+      WithCulture="false"
+      LogicalName="TUFReplay.Localization.%(Filename)%(Extension)"
+    />
     <Compile Include="../TUFReplay.Bootstrap/BundledIpcFiles.cs" Link="Shared/Ipc/BundledIpcFiles.cs" />
     <Compile Include="../TUFReplay.Bootstrap/SdkMigration.cs" Link="Shared/Ipc/SdkMigration.cs" />
     <Reference Include="ElementUI.Core">

@@ -60,8 +60,7 @@ internal sealed class CaptureHostClock
     {
       if (!QueryPerformanceFrequency(out long frequency) || !QueryPerformanceCounter(out long count))
         return 0;
-      return (ulong)(count / frequency) * 1_000_000_000UL
-        + (ulong)((count % frequency) * 1_000_000_000d / frequency);
+      return (ulong)(count / frequency) * 1_000_000_000UL + (ulong)((count % frequency) * 1_000_000_000d / frequency);
     }
     return ClockGetTime(1, out Timespec time) == 0 ? time.Seconds * 1_000_000_000UL + time.Nanoseconds : 0;
   }
@@ -75,8 +74,10 @@ internal sealed class CaptureHostClock
 
   [DllImport("kernel32.dll")]
   private static extern bool QueryPerformanceFrequency(out long frequency);
+
   [DllImport("kernel32.dll")]
   private static extern bool QueryPerformanceCounter(out long count);
+
   [DllImport("libc", EntryPoint = "clock_gettime")]
   private static extern int ClockGetTime(int clockId, out Timespec result);
 
