@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.InteropServices;
 using Microsoft.Data.Sqlite;
 using TUFReplay;
 using TUFReplay.Activity.Charts;
@@ -66,6 +67,7 @@ internal static class ReplayNativeInputSuite
     TestMacOsTimestampConversion();
     TestMicrophoneHostTimestampConversion();
     TestMacOsNativeShimAbi();
+    TestMacOsReplayHardwareCoexistence();
     TestUnsupportedCaptureHasNoPollingFallback();
     TestReplayInputFormatGate();
     TestCrossPlatformNativeInputFallback();
@@ -1221,6 +1223,87 @@ internal static class ReplayNativeInputSuite
       "CGEvent nanosecond clock mapping changed on a long-running host."
     );
     Assert(new MacOsNativeInputEmitter().IsSupported(128), "macOS replay omitted mouse buttons.");
+  }
+
+  private static class QuartzProbe
+  {
+    private const string Quartz = "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";
+
+    [DllImport(Quartz)]
+    internal static extern IntPtr CGEventCreateSourceFromEvent(IntPtr ev);
+
+    [DllImport(Quartz)]
+    internal static extern int CGEventSourceGetSourceStateID(IntPtr source);
+
+    [DllImport(Quartz)]
+    internal static extern double CGEventSourceGetLocalEventsSuppressionInterval(IntPtr source);
+
+    [DllImport(Quartz)]
+    internal static extern uint CGEventSourceGetLocalEventsFilterDuringSuppressionState(IntPtr source, uint state);
+
+    [DllImport(Quartz)]
+    internal static extern ulong CGEventGetFlags(IntPtr ev);
+
+    [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
+    internal static extern void CFRelease(IntPtr value);
+  }
+
+  private static void TestMacOsReplayHardwareCoexistence()
+  {
+    if (!RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+      return;
+
+    const ulong nonCoalesced = 0x100;
+    const ulong rightOption = 0x80040;
+    const int mouse = MacOsNativeInputKey.MouseButtonBase;
+    var flags = new List<ulong>();
+    int? replaySourceId = null;
+    // Inspect the actual keyboard and mouse events in memory. Never post them.
+    var emitter = new MacOsNativeInputEmitter(ev =>
+    {
+      flags.Add(QuartzProbe.CGEventGetFlags(ev));
+      IntPtr source = QuartzProbe.CGEventCreateSourceFromEvent(ev);
+      Assert(source != IntPtr.Zero, "Quartz event did not carry a source.");
+      try
+      {
+        // -1 requests a new table. Quartz assigns the table its own ID.
+        int id = QuartzProbe.CGEventSourceGetSourceStateID(source);
+        Assert(id != 0 && id != 1, "Replay used the combined session or HID state.");
+        replaySourceId ??= id;
+        Assert(id == replaySourceId, "Replay switched source state mid-batch.");
+        Assert(QuartzProbe.CGEventSourceGetLocalEventsSuppressionInterval(source) == 0d, "Local input suppression.");
+        for (uint state = 0; state < 2; state++)
+          Assert(
+            QuartzProbe.CGEventSourceGetLocalEventsFilterDuringSuppressionState(source, state) == 7,
+            "Local mouse, keyboard or system events were filtered."
+          );
+      }
+      finally
+      {
+        QuartzProbe.CFRelease(source);
+      }
+    });
+    try
+    {
+      var batch = new[]
+      {
+        new NativeInputEmission(0x3D, true, nativeCode: 0x3D, nativeFlags: rightOption | nonCoalesced),
+        new NativeInputEmission(0x31, true, nativeCode: 0x31, nativeFlags: rightOption | nonCoalesced),
+        new NativeInputEmission(0x31, false, synthetic: true),
+        new NativeInputEmission(0x3D, false, synthetic: true),
+        new NativeInputEmission(mouse, true, nativeCode: mouse, nativeFlags: nonCoalesced),
+        new NativeInputEmission(mouse, false, synthetic: true),
+      };
+      Assert(emitter.EmitBatch(batch, 0, batch.Length).Complete(batch.Length), "Quartz failed to prepare a batch.");
+      Assert(
+        flags.SequenceEqual(new[] { rightOption, rightOption, rightOption, 0UL, 0UL, 0UL }),
+        "Replay changed modifier state or restored the recording's mouse coalescing bit."
+      );
+    }
+    finally
+    {
+      ((IReplayWorkerResource)emitter).ReleaseWorkerResources();
+    }
   }
 
   private static void TestReplayPumpTimingAndBatching()

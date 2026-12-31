@@ -4,10 +4,55 @@ using TUFReplay.Shared.NativeInput;
 
 namespace TUFReplay.Replay.NativeInput;
 
-public sealed class MacOsNativeInputEmitter : INativeInputEmitter, INativeInputUnheldRelease
+public sealed class MacOsNativeInputEmitter : INativeInputEmitter, INativeInputUnheldRelease, IReplayWorkerResource
 {
   private const int EscapeKeyCode = 0x35;
+  private const int PrivateSourceState = -1;
+  private const uint PermitAllEvents = 1 | 2 | 4; // mouse, keyboard, system-defined
+  private const uint SuppressionInterval = 0;
+  private const uint RemoteMouseDrag = 1;
+  private const string Quartz = "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";
+  private readonly Action<IntPtr> _post;
+  private ReplaySource _source;
   private CGEventFlags _modifierFlags;
+
+  public MacOsNativeInputEmitter() : this(ev => CGEventPost(CGEventTapLocation.HID, ev)) { }
+
+  internal MacOsNativeInputEmitter(Action<IntPtr> post)
+  {
+    _post = post ?? throw new ArgumentNullException(nameof(post));
+  }
+
+  private sealed class ReplaySource : SafeHandle
+  {
+    public ReplaySource() : base(IntPtr.Zero, true)
+    {
+      SetHandle(CGEventSourceCreate(PrivateSourceState));
+      if (IsInvalid)
+        return;
+
+      // A dense replay can post another event before the previous suppression
+      // interval ends. Always allow local hardware, including during a drag.
+      CGEventSourceSetLocalEventsSuppressionInterval(handle, 0d);
+      CGEventSourceSetLocalEventsFilterDuringSuppressionState(handle, PermitAllEvents, SuppressionInterval);
+      CGEventSourceSetLocalEventsFilterDuringSuppressionState(handle, PermitAllEvents, RemoteMouseDrag);
+    }
+
+    public override bool IsInvalid => handle == IntPtr.Zero;
+
+    protected override bool ReleaseHandle()
+    {
+      CFRelease(handle);
+      return true;
+    }
+  }
+
+  void IReplayWorkerResource.ReleaseWorkerResources()
+  {
+    _source?.Dispose();
+    _source = null;
+    _modifierFlags = CGEventFlags.None;
+  }
 
   private enum CGEventTapLocation
   {
@@ -18,6 +63,7 @@ public sealed class MacOsNativeInputEmitter : INativeInputEmitter, INativeInputU
   private enum CGEventFlags : ulong
   {
     None = 0,
+    NonCoalesced = 0x100,
     MaskAlphaShift = 0x00010000,
     MaskShift = 0x00020000,
     MaskControl = 0x00040000,
@@ -25,9 +71,18 @@ public sealed class MacOsNativeInputEmitter : INativeInputEmitter, INativeInputU
     MaskCommand = 0x00100000,
   }
 
-  [DllImport("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")]
+  [DllImport(Quartz)]
+  private static extern IntPtr CGEventSourceCreate(int id);
+
+  [DllImport(Quartz)]
+  private static extern void CGEventSourceSetLocalEventsSuppressionInterval(IntPtr source, double seconds);
+
+  [DllImport(Quartz)]
+  private static extern void CGEventSourceSetLocalEventsFilterDuringSuppressionState(IntPtr source, uint mask, uint state);
+
+  [DllImport(Quartz)]
   private static extern IntPtr CGEventCreateKeyboardEvent(
-    IntPtr source,
+    ReplaySource source,
     ushort virtualKey,
     [MarshalAs(UnmanagedType.I1)] bool keyDown
   );
@@ -39,19 +94,19 @@ public sealed class MacOsNativeInputEmitter : INativeInputEmitter, INativeInputU
     public double Y;
   }
 
-  [DllImport("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")]
+  [DllImport(Quartz)]
   private static extern IntPtr CGEventCreate(IntPtr source);
 
-  [DllImport("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")]
+  [DllImport(Quartz)]
   private static extern CGPoint CGEventGetLocation(IntPtr eventRef);
 
-  [DllImport("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")]
-  private static extern IntPtr CGEventCreateMouseEvent(IntPtr source, uint type, CGPoint position, uint button);
+  [DllImport(Quartz)]
+  private static extern IntPtr CGEventCreateMouseEvent(ReplaySource source, uint type, CGPoint position, uint button);
 
-  [DllImport("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")]
+  [DllImport(Quartz)]
   private static extern void CGEventSetFlags(IntPtr eventRef, CGEventFlags flags);
 
-  [DllImport("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")]
+  [DllImport(Quartz)]
   private static extern void CGEventPost(CGEventTapLocation tap, IntPtr eventRef);
 
   [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
@@ -86,20 +141,25 @@ public sealed class MacOsNativeInputEmitter : INativeInputEmitter, INativeInputU
       int nativeKey = emission.NativeCode >= 0 ? emission.NativeCode : emission.Key;
       if (nativeKey < 0 || nativeKey >= MacOsNativeInputKey.Capacity)
         return new NativeInputEmitResult(i, -1);
+      _source ??= new ReplaySource();
+      if (_source.IsInvalid)
+        return new NativeInputEmitResult(i, -1);
       CGEventFlags nextFlags =
         emission.Synthetic ? (CGEventFlags)SyntheticFlags((ulong)_modifierFlags, nativeKey, emission.Down)
         : emission.NativeCode >= 0 ? (CGEventFlags)emission.NativeFlags
         : GetNextModifierFlags(emission.Key, emission.Down);
+      // The capture's mouse/pen coalescing mode is not a keyboard modifier.
+      nextFlags &= ~CGEventFlags.NonCoalesced;
       IntPtr ev = MacOsNativeInputKey.IsMouseButton(nativeKey)
-        ? CreateMouseButtonEvent(nativeKey - MacOsNativeInputKey.MouseButtonBase, emission.Down)
-        : CGEventCreateKeyboardEvent(IntPtr.Zero, (ushort)nativeKey, emission.Down);
+        ? CreateMouseButtonEvent(_source, nativeKey - MacOsNativeInputKey.MouseButtonBase, emission.Down)
+        : CGEventCreateKeyboardEvent(_source, (ushort)nativeKey, emission.Down);
       if (ev == IntPtr.Zero)
         return new NativeInputEmitResult(i, -1);
 
       try
       {
         CGEventSetFlags(ev, nextFlags);
-        CGEventPost(CGEventTapLocation.HID, ev);
+        _post(ev);
         _modifierFlags = nextFlags;
       }
       finally
@@ -116,7 +176,7 @@ public sealed class MacOsNativeInputEmitter : INativeInputEmitter, INativeInputU
     return key == EscapeKeyCode;
   }
 
-  private static IntPtr CreateMouseButtonEvent(int button, bool down)
+  private static IntPtr CreateMouseButtonEvent(ReplaySource source, int button, bool down)
   {
     IntPtr current = CGEventCreate(IntPtr.Zero);
     if (current == IntPtr.Zero)
@@ -127,7 +187,7 @@ public sealed class MacOsNativeInputEmitter : INativeInputEmitter, INativeInputU
         button == 0 ? (down ? 1u : 2u)
         : button == 1 ? (down ? 3u : 4u)
         : (down ? 25u : 26u);
-      return CGEventCreateMouseEvent(IntPtr.Zero, type, CGEventGetLocation(current), (uint)button);
+      return CGEventCreateMouseEvent(source, type, CGEventGetLocation(current), (uint)button);
     }
     finally
     {

@@ -416,6 +416,14 @@ internal sealed class ReplayNativeInputPump : IDisposable
       {
         _emissionFailures++;
       }
+      try
+      {
+        (_emitter as IReplayWorkerResource)?.ReleaseWorkerResources();
+      }
+      catch (Exception)
+      {
+        _emissionFailures++;
+      }
       PublishSnapshot();
       // Only the worker disposes wait handles, after its last native call. The
       // Unity thread must keep pumping messages even while shutdown is pending.
