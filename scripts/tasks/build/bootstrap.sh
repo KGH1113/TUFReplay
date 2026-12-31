@@ -2,14 +2,13 @@
 set -euo pipefail
 
 TASK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=../../lib/context.sh
-source "$TASK_DIR/../../lib/context.sh"
+# shellcheck source=../../lib/dotnet.sh
+source "$TASK_DIR/../../lib/dotnet.sh"
 
 configuration="${1:-Debug}"
 
-DOTNET_ROOT="$DOTNET_ROOT" DOTNET_ROOT_ARM64="$DOTNET_ROOT_ARM64" \
-  "$DOTNET_EXE" build "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay.Bootstrap/TUFReplay.Bootstrap.csproj" \
-    --configuration "$configuration" \
-    -p:OutputPath="$TUFREPLAY_BOOTSTRAP_BUILD_OUTPUT/" \
-    -p:AdofaiManaged="$ADOFAI_MANAGED" \
-    -p:UnityModManagerDll="$UNITY_MOD_MANAGER_DLL"
+dotnet_build "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay.Bootstrap/TUFReplay.Bootstrap.csproj" \
+  --configuration "$configuration" \
+  -p:OutputPath="$TUFREPLAY_BOOTSTRAP_BUILD_OUTPUT/" \
+  -p:AdofaiManaged="$ADOFAI_MANAGED" \
+  -p:UnityModManagerDll="$UNITY_MOD_MANAGER_DLL"

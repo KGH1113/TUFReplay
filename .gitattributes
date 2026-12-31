@@ -1,0 +1,7 @@
+# Git Bash scripts and files checked byte-for-byte by the mod build.
+scripts/**/*.sh text eol=lf
+.env.example text eol=lf
+vendor/adofai-ipc-*/SHA256SUMS text eol=lf
+vendor/adofai-ipc-runtime/ipc/manifest.json text eol=lf
+src/TUFReplay/Shared/Ipc/Generated/* text eol=lf
+web/vendor/tuf-replay-ipc/* text eol=lf

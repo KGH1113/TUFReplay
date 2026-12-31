@@ -9,8 +9,8 @@ source "$TASK_DIR/../../lib/guards.sh"
 # shellcheck source=../../lib/build-metadata.sh
 source "$TASK_DIR/../../lib/build-metadata.sh"
 
-require_file "$DOTNET_EXE"
-require_command python3
+require_command "$DOTNET_EXE"
+if is_windows; then require_command cygpath; fi
 tufreplay_resolve_build_version "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json" >/dev/null
 require_dir "$ADOFAI_MANAGED"
 require_file "$UNITY_MOD_MANAGER_DLL"

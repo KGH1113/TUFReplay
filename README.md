@@ -60,10 +60,10 @@ See [docs/replay-api](docs/replay-api/README.md). Renderers read the bundle desc
 
 ## Development
 
-You need the .NET SDK and [Bun](https://bun.sh). Install Rust with rustup and zig for the native builds. macOS capture requires macOS 14.2+, the Xcode command line tools and both Apple Rust targets (`rustup target add aarch64-apple-darwin x86_64-apple-darwin`).
+You need the [.NET SDK pinned in global.json](global.json), Python 3, Node.js 22+ and [Bun](https://bun.sh). Install Rust with rustup and Zig for the native builds. On Windows, run the scripts in Git Bash with `dotnet` on PATH. macOS capture requires macOS 14.2+, the Xcode command line tools and both Apple Rust targets (`rustup target add aarch64-apple-darwin x86_64-apple-darwin`).
 
 ```bash
-cp .env.example .env    # adjust paths if ADOFAI is not in the macOS Steam default location
+cp .env.example .env    # optional for default Steam installs on macOS and Windows
 bun install
 ./scripts/run.sh capture-build  # test and build the host capture helper (needs FFmpeg)
 ./scripts/run.sh build  # build, test and install into ADOFAI

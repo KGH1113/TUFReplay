@@ -55,7 +55,7 @@ copy_runtime_core() {
   cp "$TUFREPLAY_UPDATE_ENGINE_BUILD_OUTPUT/TUFReplay.UpdateEngine.dll" "$destination/"
   cp "$TUFREPLAY_BOOTSTRAP_BUILD_OUTPUT/TUFReplay.SdkLauncher.dll" "$destination/"
   # Keep the actual deployed v1 controls for old updater validation and StageCandidate.
-  (cd "$TUFREPLAY_PROJECT_ROOT/vendor/adofai-ipc-legacy" && shasum -a 256 -c SHA256SUMS)
+  verify_ipc_checksums "$TUFREPLAY_PROJECT_ROOT/vendor/adofai-ipc-legacy"
   cp "$TUFREPLAY_PROJECT_ROOT/vendor/adofai-ipc-legacy/"*.dll "$destination/"
   cp "$TUFREPLAY_PROJECT_ROOT/vendor/adofai-ipc-legacy/AdofaiIpcBootstrap.json" "$destination/"
   copy_ipc_bundle "$destination"
@@ -101,7 +101,9 @@ copy_capture_binary() {
   require_file "$source"
   mkdir -p "$1/Helpers/$platform"
   cp "$source" "$1/Helpers/$platform/$binary"
-  chmod +x "$1/Helpers/$platform/$binary"
+  if ! is_windows; then
+    chmod +x "$1/Helpers/$platform/$binary"
+  fi
 }
 
 copy_mac_helper() {
@@ -182,6 +184,7 @@ copy_sqlite_override() {
   require_file "$SQLITE_NATIVE_LIBRARY"
   target="$destination/$(basename "$SQLITE_NATIVE_LIBRARY")"
   cp "$SQLITE_NATIVE_LIBRARY" "$target"
+  if is_windows; then return 0; fi
   chmod +x "$target" 2>/dev/null || true
   if command -v xattr >/dev/null 2>&1; then
     xattr -d com.apple.quarantine "$target" 2>/dev/null || true

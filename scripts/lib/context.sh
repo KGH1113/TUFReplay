@@ -15,14 +15,51 @@ if [ -f "$TUFREPLAY_PROJECT_ROOT/.env" ]; then
   set +a
 fi
 
-ADOFAI_DIR="${ADOFAI_DIR:-$HOME/Library/Application Support/Steam/steamapps/common/A Dance of Fire and Ice}"
+TUFREPLAY_PLATFORM="$(uname -s)"
+
+is_macos() {
+  [ "$TUFREPLAY_PLATFORM" = "Darwin" ]
+}
+
+is_windows() {
+  case "$TUFREPLAY_PLATFORM" in
+    MINGW*|MSYS*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Unity names the data folder after the player executable.
+windows_managed_dir() {
+  local preferred="$1/A Dance of Fire and Ice_Data/Managed" candidate
+  for candidate in "$preferred" "$1"/*_Data/Managed; do
+    if [ -d "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return
+    fi
+  done
+  # Report the expected Steam path if the game isn't installed.
+  printf '%s\n' "$preferred"
+}
+
+if is_windows; then
+  ADOFAI_DIR="${ADOFAI_DIR:-C:/Program Files (x86)/Steam/steamapps/common/A Dance of Fire and Ice}"
+  ADOFAI_MANAGED="${ADOFAI_MANAGED:-$(windows_managed_dir "$ADOFAI_DIR")}"
+  TUFREPLAY_NUGET_PACKAGES_DIR="${NUGET_PACKAGES:-${USERPROFILE:-$HOME}/.nuget/packages}"
+  if [ -n "${DOTNET_ROOT:-}" ]; then
+    DOTNET_EXE="${DOTNET_EXE:-$DOTNET_ROOT/dotnet.exe}"
+  else
+    DOTNET_EXE="${DOTNET_EXE:-$(command -v dotnet || echo dotnet.exe)}"
+  fi
+else
+  ADOFAI_DIR="${ADOFAI_DIR:-$HOME/Library/Application Support/Steam/steamapps/common/A Dance of Fire and Ice}"
+  ADOFAI_MANAGED="${ADOFAI_MANAGED:-$ADOFAI_DIR/ADanceOfFireAndIce.app/Contents/Resources/Data/Managed}"
+  TUFREPLAY_NUGET_PACKAGES_DIR="${NUGET_PACKAGES:-$HOME/.nuget/packages}"
+  DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
+  DOTNET_ROOT_ARM64="${DOTNET_ROOT_ARM64:-$DOTNET_ROOT}"
+  DOTNET_EXE="${DOTNET_EXE:-$DOTNET_ROOT/dotnet}"
+fi
+
 ADOFAI_MODS_DIR="${ADOFAI_MODS_DIR:-$ADOFAI_DIR/Mods}"
-ADOFAI_MANAGED="${ADOFAI_MANAGED:-$ADOFAI_DIR/ADanceOfFireAndIce.app/Contents/Resources/Data/Managed}"
-
-DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
-DOTNET_ROOT_ARM64="${DOTNET_ROOT_ARM64:-$DOTNET_ROOT}"
-DOTNET_EXE="${DOTNET_EXE:-$DOTNET_ROOT/dotnet}"
-
 UNITY_MOD_MANAGER_DLL="${UNITY_MOD_MANAGER_DLL:-$ADOFAI_MANAGED/UnityModManager/UnityModManager.dll}"
 
 TUFREPLAY_BUILD_OUTPUT="${TUFREPLAY_BUILD_DIR:-$TUFREPLAY_PROJECT_ROOT/build/TUFReplay}"
@@ -47,7 +84,7 @@ TUFREPLAY_WIN_INPUT_SMOKE="$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT/tufreplay-input-sm
 TUFREPLAY_WIN_AUDIO_SMOKE="$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT/tufreplay-audio-smoke.exe"
 TUFREPLAY_LINUX_NATIVE_BUILD_OUTPUT="${TUFREPLAY_LINUX_NATIVE_BUILD_DIR:-$TUFREPLAY_PROJECT_ROOT/build/linux-native}"
 TUFREPLAY_LINUX_CAMERA_LIBRARY="$TUFREPLAY_LINUX_NATIVE_BUILD_OUTPUT/libTUFReplayCamera.so"
-case "$(uname -s)" in
+case "$TUFREPLAY_PLATFORM" in
   Darwin) TUFREPLAY_CAMERA_HOST_LIBRARY="$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT/libTUFReplayCameraHost.dylib" ;;
   *) TUFREPLAY_CAMERA_HOST_LIBRARY="$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT/libTUFReplayCameraHost.so" ;;
 esac
@@ -58,8 +95,6 @@ TUFREPLAY_PACKAGE_ZIP_PATH="${TUFREPLAY_PACKAGE_ZIP:-$TUFREPLAY_PROJECT_ROOT/bui
 TUFREPLAY_UPDATE_MANIFEST_PATH="${TUFREPLAY_UPDATE_MANIFEST:-$TUFREPLAY_PROJECT_ROOT/build/TUFReplay.update.json}"
 TUFREPLAY_BUILD_FLAVOR="${TUFREPLAY_BUILD_FLAVOR:-standard}"
 TUFREPLAY_BUILD_VERSION="${TUFREPLAY_BUILD_VERSION:-}"
-TUFREPLAY_NUGET_PACKAGES_DIR="${NUGET_PACKAGES:-$HOME/.nuget/packages}"
-TUFREPLAY_PLATFORM="$(uname -s)"
 
 export TUFREPLAY_PROJECT_ROOT
 export ADOFAI_DIR ADOFAI_MODS_DIR ADOFAI_MANAGED
@@ -79,10 +114,6 @@ export TUFREPLAY_PACKAGE_BUILD_ROOT TUFREPLAY_PACKAGE_STAGE TUFREPLAY_PACKAGE_ZI
 export TUFREPLAY_UPDATE_MANIFEST_PATH TUFREPLAY_NUGET_PACKAGES_DIR
 export TUFREPLAY_BUILD_FLAVOR TUFREPLAY_BUILD_VERSION
 export TUFREPLAY_PLATFORM
-
-is_macos() {
-  [ "$TUFREPLAY_PLATFORM" = "Darwin" ]
-}
 
 ADOFAI_IPC_BUNDLE="${ADOFAI_IPC_BUNDLE:-$TUFREPLAY_PROJECT_ROOT/vendor/adofai-ipc-runtime}"
 export ADOFAI_IPC_BUNDLE
