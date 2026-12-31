@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>impl.tufreplay.microphone-capture</string>
+<key>CFBundleExecutable</key><string>TUFReplayMicrophoneCapture</string>
+<key>CFBundleName</key><string>TUFReplay Microphone Capture</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSUIElement</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>TUFReplay records microphone audio alongside a run when automatic recording is enabled.</string>
+<key>NSCameraUsageDescription</key><string>TUFReplay keeps your camera active while camera capture is enabled and saves video only during runs.</string>
+</dict></plist>

@@ -1,0 +1,12 @@
+[package]
+name = "capture-video"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+capture-core = { path = "../capture-core" }
+capture-protocol = { path = "../capture-protocol" }
+capture-platform = { path = "../capture-platform" }
+camera-rs = { version = "=0.5.1", features = ["blocking", "convert-rgb"] }
+jpeg-decoder = { version = "0.3", default-features = false }
+memmap2 = "0.9"

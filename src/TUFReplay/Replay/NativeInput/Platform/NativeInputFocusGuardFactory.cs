@@ -63,7 +63,7 @@ internal abstract class StableNativeInputFocusGuard : INativeInputFocusGuard
 
   protected abstract bool EvaluateForegroundTarget(out string reason);
 
-  protected void InvalidateStability()
+  internal void InvalidateStability()
   {
     _trackingStableFocus = false;
     _stableSince = 0d;

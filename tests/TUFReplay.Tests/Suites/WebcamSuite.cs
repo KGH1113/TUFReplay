@@ -75,7 +75,7 @@ internal static class WebcamSuite
     {
       Environment.SetEnvironmentVariable(insert, "libdoorstop.dylib:steamloader.dylib");
       Environment.SetEnvironmentVariable(path, "/game");
-      var start = MacOsCaptureHelperConnection.CreateLaunchInfo("/Test Helper.app", 1234, "test");
+      var start = CaptureHelperConnection.CreateLaunchInfo("/Test Helper.app", 1234, "test");
       if (
         start.EnvironmentVariables.ContainsKey(insert)
         || start.EnvironmentVariables.ContainsKey(path)

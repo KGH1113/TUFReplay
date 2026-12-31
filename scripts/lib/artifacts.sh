@@ -94,6 +94,16 @@ copy_assets() {
   cp -R "$source" "$target"
 }
 
+copy_capture_binary() {
+  local platform="$2" binary="tuf-capture"
+  if [ "$platform" = windows ]; then binary="tuf-capture.exe"; fi
+  local source="$TUFREPLAY_PROJECT_ROOT/build/capture/$platform/$binary"
+  require_file "$source"
+  mkdir -p "$1/Helpers/$platform"
+  cp "$source" "$1/Helpers/$platform/$binary"
+  chmod +x "$1/Helpers/$platform/$binary"
+}
+
 copy_mac_helper() {
   local destination="$1"
   local requirement="${2:-required}"

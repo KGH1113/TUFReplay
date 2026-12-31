@@ -246,6 +246,17 @@ public sealed partial class MicrophoneRecordingFeature
     ReplayTimelineHud.ShowNotificationToast("mic.bluetooth", "mic.bluetoothHelp");
   }
 
+  private static void OnConnectionChanged(bool connected)
+  {
+    UnityMainThread.Post(() =>
+    {
+      if (connected)
+        ReplayTimelineHud.ShowNotificationToast("mic.reconnected", "mic.reconnectedHelp");
+      else
+        ReplayTimelineHud.ShowNotificationToast("mic.disconnected", "mic.disconnectedHelp");
+    });
+  }
+
   private static void OnRunCaptureFailed(string error)
   {
     Main.Instance?.Log("[Microphone] Capture start failed; this run will have no recording. error=" + error);
@@ -339,6 +350,8 @@ public sealed partial class MicrophoneRecordingFeature
       MicrophoneCaptureTicker ticker = gameObject.AddComponent<MicrophoneCaptureTicker>();
       ticker.Backend = backend;
       backend.RunCaptureFailed += OnRunCaptureFailed;
+      if (backend is HelperMicrophoneCaptureBackend helper)
+        helper.ConnectionChanged += OnConnectionChanged;
       _backend = backend;
       _ticker = ticker;
       MicrophoneCaptureRuntime.Backend = backend;
@@ -369,6 +382,8 @@ public sealed partial class MicrophoneRecordingFeature
     if (backend == null)
       return;
     backend.RunCaptureFailed -= OnRunCaptureFailed;
+    if (backend is HelperMicrophoneCaptureBackend helper)
+      helper.ConnectionChanged -= OnConnectionChanged;
     try
     {
       backend.Disarm();

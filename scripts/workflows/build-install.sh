@@ -17,7 +17,7 @@ if is_macos; then
   run_task "Build macOS native input shim" "$TASKS_DIR/build/macos-native-input.sh"
   run_task "Validate macOS native input artifact" "$TASKS_DIR/validate/macos-native-input-artifact.sh"
 else
-  log_skip "Build macOS microphone helper (macOS only)"
+  "$SCRIPTS_DIR/run.sh" capture-build
   log_skip "Build macOS native input shim (macOS only)"
 fi
 

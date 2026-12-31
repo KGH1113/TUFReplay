@@ -4,6 +4,7 @@ using TUFReplay.Microphone.Models;
 using TUFReplay.Microphone.Recording;
 using TUFReplay.Microphone.Timing;
 using TUFReplay.Recording.Microphone;
+using TUFReplay.Shared.Timing;
 using TUFReplay.Webcam.Recording;
 
 namespace TUFReplay.Recording.Sessions;
@@ -19,7 +20,10 @@ public partial class RecordingFeature
       return;
     }
     MicrophoneCaptureTimeline timeline = _microphoneTimeline;
+    if (timeline != null && Session.CaptureBoundary(timeline.HasAnchor) is CaptureTimelineAnchor end)
+      timeline.Finish(end);
     bool frozenStart = Session.GameplayStartedFrozen;
+    bool calibration = _calibrationRun;
     _microphoneCaptureStarted = false;
     _microphoneTimeline = null;
 
@@ -34,9 +38,15 @@ public partial class RecordingFeature
     {
       if (recording != null && !TryAlignMicrophoneRecording(recording, timeline, frozenStart))
       {
-        FeatureRegistry.MicrophoneRecording?.Discard(recording);
-        completed?.Invoke(null);
-        return;
+        // Calibration requires exact timing. For a saved run, retain the WAV
+        // in the existing offset-only format if no clock could be recovered.
+        if (calibration)
+        {
+          FeatureRegistry.MicrophoneRecording?.Discard(recording);
+          completed?.Invoke(null);
+          return;
+        }
+        recording.Timeline = null;
       }
       completed?.Invoke(recording);
     });
@@ -50,7 +60,7 @@ public partial class RecordingFeature
   {
     if (timeline == null || !timeline.HasAnchor || recording.CaptureStartTimestampTicks <= 0)
     {
-      Main.Instance?.Log("[Recording/Microphone] Discarded recording without a capture timeline anchor.");
+      Main.Instance?.Log("[Recording/Microphone] No capture timeline anchor. runId=" + recording.RunId);
       return false;
     }
 
@@ -62,12 +72,11 @@ public partial class RecordingFeature
     catch (Exception exception) when (exception is InvalidOperationException || exception is OverflowException)
     {
       Main.Instance?.Log(
-        "[Recording/Microphone] Discarded recording with an invalid timeline. error=" + exception.Message
+        "[Recording/Microphone] Invalid capture timeline. runId=" + recording.RunId + " error=" + exception.Message
       );
       return false;
     }
 
-    MicrophoneTimelinePoint first = recording.Timeline.Points[0];
     return true;
   }
 
@@ -91,18 +100,6 @@ public partial class RecordingFeature
       return;
     ObserveWebcamTimeline(captureTicks, timelineUs, rate);
     _microphoneTimeline?.Observe(captureTicks, timelineUs, rate);
-  }
-
-  private void ObserveMicrophoneWon()
-  {
-    if (_microphoneTimeline != null && Session.Data.WonTimeUs.HasValue)
-      _microphoneTimeline.ObserveGameplayEnd(Session.Data.WonTimeUs.Value);
-  }
-
-  private void ObserveMicrophoneFailure()
-  {
-    if (_microphoneTimeline != null && Session.Data.FailedTimeUs.HasValue)
-      _microphoneTimeline.ObserveGameplayEnd(Session.Data.FailedTimeUs.Value);
   }
 
   private void QueueEditorRecording()

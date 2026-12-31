@@ -27,6 +27,7 @@ Commands:
   migration-check Test the release ZIP with the actually published beta.4 updater
   web-check   Run web tests, typecheck, Biome, and production build
   web-dev     Run the companion web development server (extra arguments go to Vite)
+  capture-build Build and test the native Rust capture helper for this host
   mac-helper  Build and verify the macOS microphone/webcam helper
   windows-native Cross-compile and validate the Windows native library (needs zig)
   linux-native  Cross-compile and validate the Linux camera library (needs zig)
@@ -102,6 +103,18 @@ case "$command_name" in
   linux-native)
     run_task "Build Linux native library" "$SCRIPTS_DIR/tasks/build/linux-native.sh"
     run_task "Validate Linux native library" "$SCRIPTS_DIR/tasks/validate/linux-native-artifact.sh"
+    ;;
+  capture-build)
+    cd "$SCRIPTS_DIR/../native/capture"
+    cargo test --locked --release
+    case "$(uname -s)" in
+      Darwin) exec "$SCRIPTS_DIR/tasks/build/macos-microphone-helper.sh" ;;
+      Linux) platform=linux; binary=tuf-capture ;;
+      *) platform=windows; binary=tuf-capture.exe ;;
+    esac
+    cargo build --locked --release
+    mkdir -p "../../build/capture/$platform"
+    cp "target/release/$binary" "../../build/capture/$platform/"
     ;;
   mac-helper)
     run_task "Build macOS microphone helper" "$SCRIPTS_DIR/tasks/build/macos-microphone-helper.sh"

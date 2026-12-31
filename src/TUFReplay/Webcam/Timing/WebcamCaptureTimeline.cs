@@ -48,6 +48,21 @@ public sealed class WebcamCaptureTimeline
     _previous = anchor;
   }
 
+  internal void Finish(CaptureTimelineAnchor end)
+  {
+    if (end.TimestampTicks <= 0 || !ValidRate(end.GameplayRate))
+      return;
+    // A final hit may resolve at or before the most recent conductor tick.
+    // A normal observation would reject the boundary and leave a pitched tail.
+    if (_previous.HasValue && end.TimelineTimeUs <= _previous.Value.TimelineTimeUs)
+    {
+      while (_segments.Count > 0 && _segments[_segments.Count - 1].TimelineTimeUs > end.TimelineTimeUs)
+        _segments.RemoveAt(_segments.Count - 1);
+      _previous = null;
+    }
+    Observe(end);
+  }
+
   public bool TryApplyTo(WebcamRecording recording)
   {
     if (!First.HasValue || recording == null || recording.CaptureStartTimestampTicks <= 0)

@@ -1,11 +1,12 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Threading;
 using UnityEngine;
 
 namespace TUFReplay.Replay.NativeInput;
 
-internal sealed class WindowsNativeInputFocusGuard : StableNativeInputFocusGuard
+internal sealed class WindowsNativeInputFocusGuard : StableNativeInputFocusGuard, IWorkerForegroundCheck
 {
   private const uint GetWindowOwner = 4;
 
@@ -13,6 +14,12 @@ internal sealed class WindowsNativeInputFocusGuard : StableNativeInputFocusGuard
   private IntPtr _targetWindow;
   private IntPtr _foregroundWindow;
   private bool _targetMinimized;
+
+  public bool IsStillForeground()
+  {
+    IntPtr target = Volatile.Read(ref _targetWindow);
+    return target != IntPtr.Zero && GetForegroundWindow() == target && !IsIconic(target);
+  }
 
   protected override bool EvaluateForegroundTarget(out string reason)
   {
@@ -66,7 +73,7 @@ internal sealed class WindowsNativeInputFocusGuard : StableNativeInputFocusGuard
       return _targetWindow;
 
     IntPtr previous = _targetWindow;
-    _targetWindow = ResolveProcessMainWindow();
+    Volatile.Write(ref _targetWindow, ResolveProcessMainWindow());
     if (_targetWindow != previous)
       InvalidateStability();
 

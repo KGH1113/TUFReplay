@@ -58,27 +58,27 @@ internal static class MicrophonePermissionWarningSuite
   private static void TestHelperStatusMapping()
   {
     Assert(
-      MacOsMicrophoneCaptureBackend.ParsePermissionState("authorized", out string authorizedError)
+      HelperMicrophoneCaptureBackend.ParsePermissionState("authorized", out string authorizedError)
         == MicrophonePermissionState.Authorized
         && authorizedError == null,
       "The helper authorized state was not mapped."
     );
     Assert(
-      MacOsMicrophoneCaptureBackend.ParsePermissionState("denied", out _) == MicrophonePermissionState.Denied,
+      HelperMicrophoneCaptureBackend.ParsePermissionState("denied", out _) == MicrophonePermissionState.Denied,
       "The helper denied state was not mapped."
     );
     Assert(
-      MacOsMicrophoneCaptureBackend.ParsePermissionState("restricted", out _) == MicrophonePermissionState.Restricted,
+      HelperMicrophoneCaptureBackend.ParsePermissionState("restricted", out _) == MicrophonePermissionState.Restricted,
       "The helper restricted state was not mapped."
     );
     Assert(
-      MacOsMicrophoneCaptureBackend.ParsePermissionState("notDetermined", out string undeterminedError)
+      HelperMicrophoneCaptureBackend.ParsePermissionState("notDetermined", out string undeterminedError)
         == MicrophonePermissionState.Failed
         && !string.IsNullOrEmpty(undeterminedError),
       "An unresolved helper permission request was not treated as failed."
     );
     Assert(
-      MacOsMicrophoneCaptureBackend.ParsePermissionState(null, out string missingError)
+      HelperMicrophoneCaptureBackend.ParsePermissionState(null, out string missingError)
         == MicrophonePermissionState.Failed
         && !string.IsNullOrEmpty(missingError),
       "A missing helper permission state was not treated as failed."

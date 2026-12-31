@@ -53,6 +53,10 @@ copy_assets "$runtime" optional
 if is_macos; then
   copy_mac_helper "$runtime" required
   copy_mac_native_input "$runtime" required
+elif [ "$(uname -s)" = Linux ]; then
+  copy_capture_binary "$runtime" linux
+else
+  copy_capture_binary "$runtime" windows
 fi
 copy_windows_native "$runtime" optional
 copy_linux_native "$runtime" optional
