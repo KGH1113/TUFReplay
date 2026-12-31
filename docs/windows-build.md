@@ -40,7 +40,8 @@ When a step says to add a folder to `PATH`, search for **Edit environment variab
 | --- | --- |
 | .NET SDK | Install Microsoft's [SDK 10.0.203 for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/thank-you/sdk-10.0.203-windows-x64-installer). [global.json](../global.json) disables roll-forward. A runtime alone or a different SDK version cannot satisfy the pin. Multiple SDKs can coexist. |
 | Python 3 | Run a [Windows x64 Python 3 installer](https://www.python.org/downloads/windows/) and enable **Add python.exe to PATH** if offered. The scripts try `python3` then `python` and check that the interpreter runs Python 3. |
-| Node.js and Bun | Install [Node.js](https://nodejs.org/en/download) 22 or newer with npm. In Git Bash run `npm install --global bun@1.3.11` to install [Bun](https://bun.com/docs/installation) at the version in [package.json](../package.json). Bun installs the project dependencies. Node checks the generated IPC files during the mod build. |
+| Bun | Download `bun-windows-x64.zip` from [Bun 1.3.11](https://github.com/oven-sh/bun/releases/tag/bun-v1.3.11), the version in [package.json](../package.json). Extract it, add the folder containing `bun.exe` to Path, and reopen Git Bash. This works without Node.js or npm. |
+| Node.js (optional) | The IPC generator uses `node` when available and runs under Bun otherwise. If you use [Node.js](https://nodejs.org/en/download), install version 22 or newer. |
 | Zig | For a complete local install, extract the Windows x86_64 ZIP from [Zig downloads](https://ziglang.org/download/) and add the folder containing `zig.exe` to `PATH`. Keep the adjacent `lib` directory. [CI](../.github/workflows/ci.yml) uses Zig 0.17.0. Zig builds `TUFReplayNative.dll` for the keyboard hook, audio endpoint queries, and camera relay. The Rust helper builds independently. |
 
 ## 3. Get the branch and check the tools
@@ -54,7 +55,9 @@ git branch --show-current
 bun install --frozen-lockfile
 ```
 
-If you have a checkout, use the update commands at the top through `bun install`. Run the following from the folder containing `global.json` and `scripts/`.
+For an existing checkout, use the update commands at the top through `bun install --frozen-lockfile`. This installs the versions in `bun.lock`, including the local IPC generator. If the generator is missing on a fresh clone, `build` runs the same install automatically. Keep development dependencies enabled.
+
+Run the following from the folder containing `global.json` and `scripts/`.
 
 ```bash
 rustc -vV
@@ -63,7 +66,6 @@ ffmpeg -hide_banner -encoders | grep -w libx264
 dotnet --list-sdks
 dotnet --version
 python3 --version || python --version
-node --version
 bun --version
 zig version
 ```
@@ -131,7 +133,7 @@ Close ADOFAI, then run the full workflow.
 ./scripts/run.sh build
 ```
 
-1. Validates the SDK command, game references, metadata and bundled IPC checksums. Node checks the generated IPC files.
+1. Validates the SDK command, game references, metadata and bundled IPC checksums. Checks the generated IPC files using Node.js if available or Bun if `node` is missing.
 2. Runs `capture-build` again. For ordinary rebuilds, `build` alone is enough.
 3. If Zig is available, builds the x64 Windows native DLL and smoke-test programs. If `llvm-objdump` or `objdump` is available, it checks the DLL's architecture, exports and dependencies. The local Windows workflow skips the Linux library and Unix host tests.
 4. Builds the C# launcher, update engine and mod in Debug mode, then checks all three assemblies for Unity/Mono compatibility. The C# test suite currently uses a macOS-only native setup and is skipped on Windows.
@@ -191,7 +193,8 @@ If `10.0.203` is missing, install the pinned x64 SDK from step 2. If the shell f
 - **`python3` is missing or opens the Store.** Try `python -c "import sys; print(sys.executable, sys.version)"`. A working Python 3 under either command is enough. If neither works, install Python 3, put its directory on Path and reopen Git Bash.
 - **`link.exe` or Windows libraries are missing.** Check the MSVC host in `rustc -vV` and the C++ workload and Windows SDK in Visual Studio Installer. Zig does not replace the MSVC tools for this Rust build.
 - **FFmpeg fails during Cargo tests.** Check `type -a ffmpeg` and repeat the `libx264` check in step 3. Put the intended FFmpeg `bin` folder first on Path.
-- **Node cannot find `@adofai-ipc/typespec`.** Run `bun install --frozen-lockfile` from the repository root. A successful standalone Rust build does not check the Node dependencies.
+- **`node: command not found` at Verify bundled IPC v2.** Update this branch with `git pull --ff-only`. Check `bun --version` in Git Bash. Bun alone can run the check.
+- **Missing IPC generator or `@adofai-ipc/typespec`.** Run `bun install --frozen-lockfile` from the repository root, then `./scripts/run.sh ipc-check`. Expect `0 file(s) need updating`. A standalone `capture-build` skips IPC verification.
 
 ### The build skipped Zig or the install is incomplete
 
