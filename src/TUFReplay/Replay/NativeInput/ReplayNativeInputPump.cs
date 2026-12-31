@@ -13,6 +13,11 @@ internal sealed class ReplayNativeInputPump : IDisposable
 {
   private const long ClockDiscontinuityUs = 50_000L;
   private const int MaxCatchUpGroupsBeforeYield = 256;
+  // Unity can stop ticking before it sends a focus notification. Never keep
+  // injecting globally on the strength of an old foreground observation.
+  private const int FocusTimeoutMs = 250;
+  private readonly IWorkerForegroundCheck _foreground;
+  private long _focusDeadline;
 
   // There is only one OS keyboard state. A replacement replay must not press
   // keys until the previous worker has released its in-flight inputs. Only
@@ -66,19 +71,27 @@ internal sealed class ReplayNativeInputPump : IDisposable
   private IReplayDeadlineWaiter _waiter;
 
   public ReplayNativeInputPump(ReplayInputScheduler scheduler, INativeInputEmitter emitter)
-    : this(scheduler, emitter, StopwatchReplayMonotonicClock.Instance, ReplayDeadlineWaiterFactory.Create()) { }
+    : this(scheduler, emitter, null) { }
+
+  internal ReplayNativeInputPump(
+    ReplayInputScheduler scheduler,
+    INativeInputEmitter emitter,
+    IWorkerForegroundCheck foreground
+  ) : this(scheduler, emitter, StopwatchReplayMonotonicClock.Instance, ReplayDeadlineWaiterFactory.Create(), foreground) { }
 
   internal ReplayNativeInputPump(
     ReplayInputScheduler scheduler,
     INativeInputEmitter emitter,
     IReplayMonotonicClock clock,
-    IReplayDeadlineWaiter waiter
+    IReplayDeadlineWaiter waiter,
+    IWorkerForegroundCheck foreground = null
   )
   {
     _scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
     _emitter = emitter ?? throw new ArgumentNullException(nameof(emitter));
     _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     _waiter = waiter ?? throw new ArgumentNullException(nameof(waiter));
+    _foreground = foreground;
     PublishSnapshot();
     _thread = new Thread(Run)
     {
@@ -226,12 +239,30 @@ internal sealed class ReplayNativeInputPump : IDisposable
   private void ApplyCommand(Command command)
   {
     _appliedGeneration = command.Generation;
+    if (command.CanEmit || command.Kind == CommandKind.Suspend)
+    {
+      _focusDeadline = command.Ticks + _clock.Frequency * FocusTimeoutMs / 1000;
+      if (!HasForeground())
+      {
+        // The transport clock keeps advancing while an OS call is blocked.
+        // Account for skipped events without replaying them into a different app.
+        long elapsed = Math.Max(0L, _clock.Timestamp - command.Ticks);
+        long deltaUs = (long)(elapsed * 1_000_000d * NormalizeRate(command.Rate) / _clock.Frequency);
+        Suspend(command.TimeUs + (command.CanEmit ? deltaUs : 0L));
+        return;
+      }
+    }
     switch (command.Kind)
     {
       case CommandKind.ResetTo:
-        ReleaseEverything();
-        SeekAndAnchor(command.TimeUs, command.Ticks, command.Rate, command.CanEmit);
-        _resumePending = !command.CanEmit;
+        // Apply even superseded seeks in order, but never inject their keys.
+        bool restore = command.CanEmit && IsCurrentGeneration;
+        if (restore)
+          ReleaseEverything();
+        else
+          ReleaseHeldKeys();
+        SeekAndAnchor(command.TimeUs, command.Ticks, command.Rate, restore);
+        _resumePending = !restore;
         break;
       case CommandKind.Synchronize:
         if (!command.CanEmit)
@@ -252,24 +283,28 @@ internal sealed class ReplayNativeInputPump : IDisposable
         }
         break;
       case CommandKind.Suspend:
-        // A seek or a pause of the timeline: every key the recording uses goes up, held or not.
-        Suspend(command.TimeUs, releaseEveryKey: true);
+        // Dragging the timeline can issue multiple seeks during one pause.
+        // Only the transition into a focused pause needs a defensive sweep.
+        Suspend(command.TimeUs, releaseEveryKey: !_resumePending);
         break;
       case CommandKind.Reset:
-        ReleaseEverything();
+        ReleaseHeldKeys();
         _scheduler.Reset();
         _active = false;
         _resumePending = false;
         break;
       case CommandKind.Release:
       case CommandKind.Shutdown:
-        ReleaseEverything();
+        ReleaseHeldKeys();
         _active = false;
         _resumePending = false;
         _shutdown = command.Kind == CommandKind.Shutdown;
         break;
     }
   }
+
+  private bool HasForeground() =>
+    _clock.Timestamp < _focusDeadline && (_foreground == null || _foreground.IsStillForeground());
 
   // Focus loss suspends too; then only the keys the replay holds go up, since every other key-up
   // would reach whichever app has the focus now.
@@ -284,6 +319,7 @@ internal sealed class ReplayNativeInputPump : IDisposable
     _explicitSeekSkipped += Math.Max(0, _scheduler.NextIndex - before);
     _active = false;
     _resumePending = true;
+    _focusDeadline = 0;
   }
 
   private void Run()
@@ -298,6 +334,12 @@ internal sealed class ReplayNativeInputPump : IDisposable
         if (TryTakeCommand(out Command command))
         {
           ApplyCommand(command);
+          PublishSnapshot();
+          continue;
+        }
+        if ((_active || (_heldKeys.Count > 0 && _focusDeadline != 0)) && !HasForeground())
+        {
+          Suspend(PredictReplayTime(_clock.Timestamp));
           PublishSnapshot();
           continue;
         }
@@ -345,10 +387,12 @@ internal sealed class ReplayNativeInputPump : IDisposable
         PublishSnapshot();
         if (yieldAfterCatchUp)
           Thread.Yield();
+        else if (waitInactive && _heldKeys.Count > 0 && _focusDeadline != 0)
+          WaitForDeadline(_focusDeadline);
         else if (waitInactive)
           _wake.WaitOne();
         else if (deadlineTicks > 0L)
-          WaitForDeadline(deadlineTicks);
+          WaitForDeadline(Math.Min(deadlineTicks, _focusDeadline));
       }
     }
     catch (Exception)
@@ -569,7 +613,7 @@ internal sealed class ReplayNativeInputPump : IDisposable
     if (count == 0)
       return;
     _scheduled += count;
-    int emitted = EmitWithRetry(count, releasing: true);
+    int emitted = EmitWithRetry(count);
     ApplyEmittedState(emitted);
   }
 
@@ -577,7 +621,7 @@ internal sealed class ReplayNativeInputPump : IDisposable
 
   private int EmitWithRetry(int count, bool releasing = false)
   {
-    if (!releasing && !IsCurrentGeneration)
+    if (!releasing && (!IsCurrentGeneration || !HasForeground()))
       return 0;
     NativeInputEmitResult first = _emitter.EmitBatch(_emissions, 0, count);
     int emitted = Math.Max(0, Math.Min(count, first.Emitted));
@@ -586,7 +630,7 @@ internal sealed class ReplayNativeInputPump : IDisposable
       _emissionFailures++;
       // A pause/seek/stop may arrive while SendInput is in flight. Account for
       // its accepted prefix, but never retry stale key-downs after that barrier.
-      if (releasing || IsCurrentGeneration)
+      if (releasing || (IsCurrentGeneration && HasForeground()))
       {
         _partialRetries++;
         NativeInputEmitResult retry = _emitter.EmitBatch(_emissions, emitted, count - emitted);

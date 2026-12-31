@@ -76,16 +76,10 @@ internal static class CameraFirstRunCoordinator
     try
     {
       if (_view == null && ReplayTimelineHud.OverlayRoot != null)
-        _view = CameraSetupView.Create(
-          ReplayTimelineHud.OverlayRoot,
-          Application.systemLanguage == SystemLanguage.Korean
-        );
+        _view = CameraSetupView.Create(ReplayTimelineHud.OverlayRoot);
       if (_view == null)
       {
-        ReplayTimelineHud.ShowNotificationToast(
-          "Camera setup is unavailable",
-          "You can still change camera settings in the companion."
-        );
+        ReplayTimelineHud.ShowNotificationToast("camera.unavailable", "camera.web");
         _confirmed = true;
         return false;
       }
@@ -154,12 +148,12 @@ internal static class CameraFirstRunCoordinator
   {
     if (!WebcamSettingsPatch.TryCreate(values, out var patch))
       return false;
-    if (FeatureRegistry.WebcamRecording.TryUpdate(patch, out string message))
+    if (FeatureRegistry.WebcamRecording.TryUpdateSettings(patch, out string messageKey))
     {
       _state = null;
       return true;
     }
-    ReplayTimelineHud.ShowNotificationToast("Camera settings could not be saved", message);
+    ReplayTimelineHud.ShowNotificationToast("camera.save", messageKey);
     return false;
   }
 

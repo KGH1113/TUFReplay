@@ -31,6 +31,8 @@ copy_linux_native "$runtime" required
 "$TASK_DIR/../validate/linux-native-artifact.sh" "$runtime/libTUFReplayCamera.so"
 copy_assets "$runtime" required
 copy_mac_helper "$runtime" required
+copy_capture_binary "$runtime" windows
+copy_capture_binary "$runtime" linux
 copy_mac_native_input "$runtime" required
 "$TASK_DIR/../validate/macos-native-input-artifact.sh" "$runtime/libTUFReplayInput.dylib"
 copy_runtime_dependencies "$runtime" required

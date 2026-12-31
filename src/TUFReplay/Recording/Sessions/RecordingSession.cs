@@ -6,6 +6,7 @@ using TUFReplay.Activity.Models;
 using TUFReplay.Recording.Input;
 using TUFReplay.Replay.Models;
 using TUFReplay.Shared.Compatibility;
+using TUFReplay.Shared.Timing;
 
 namespace TUFReplay.Recording.Sessions;
 
@@ -20,6 +21,7 @@ public class RecordingSession
 
   // After a clear or a death, the timeline follows real time from that point.
   private double? _gameplayEndUnscaledTime;
+  private CaptureTimelineAnchor? _captureBoundary;
   private bool _completed;
 
   // Set when X-Accuracy and judgment counts were read before the run is saved; see CaptureFinalJudgments.
@@ -82,6 +84,7 @@ public class RecordingSession
       _gameplayStateCaptureTicks = 0L;
       _gameplayTimelineWasAdvancing = false;
       _gameplayEndUnscaledTime = null;
+      _captureBoundary = null;
       _timeline.Reset();
     }
 
@@ -190,6 +193,7 @@ public class RecordingSession
     );
     long timeUs = _timeline.RecordBoundary(ToRecordTimeUs(songPosition));
     _gameplayEndUnscaledTime = RecordingClock.CurrentUnscaledTime();
+    _captureBoundary = new CaptureTimelineAnchor(captureTicks, timeUs, 1d);
     _previousInputAnchor = new InputTimelineAnchor(captureTicks, timeUs, 1d);
     Data.InputDiscontinuities++;
     Data.InputLastDiscontinuity = reason;
@@ -197,6 +201,14 @@ public class RecordingSession
   }
 
   private long? GameplayEndTimeUsLocked() => Data.WonTimeUs ?? Data.FailedTimeUs;
+
+  // Media may finish long after the last hit. Keep the exact boundary used by
+  // native input, even when no conductor update ran before the first death.
+  internal CaptureTimelineAnchor? CaptureBoundary(bool hasGameplayAnchor)
+  {
+    lock (_lock)
+      return hasGameplayAnchor && !GameplayEndTimeUsLocked().HasValue ? null : _captureBoundary;
+  }
 
   public void MarkTerminal()
   {
@@ -811,6 +823,9 @@ public class RecordingSession
     // Stopping capture drains native events, and a final hit can finish after a
     // committed terminal. Include those actual events without adding later waiting time.
     long terminalTimeUs = _timeline.RecordTerminal(Data.TerminalTimeUs, CurrentTimelineTimeUsLocked());
+    // An aborted run can have no advancing conductor sample. Its committed
+    // terminal is a last-resort anchor, never a replacement for a real one.
+    _captureBoundary ??= new CaptureTimelineAnchor(Stopwatch.GetTimestamp(), terminalTimeUs, EffectiveTimelineRateLocked());
     if (Data.TerminalTimeUs != terminalTimeUs && !Data.FailedTimeUs.HasValue)
       Data.EndedAtUtc = DateTime.UtcNow.ToString("O");
     Data.TerminalTimeUs = terminalTimeUs;

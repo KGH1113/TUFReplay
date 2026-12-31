@@ -59,8 +59,6 @@ public sealed class WebcamRecordingFeature
     }
   }
 
-  // Windows and Linux capture through TUFReplay's FFmpeg; macOS through its helper app.
-  private static bool UsesFfmpeg => !RuntimeInformation.IsOSPlatform(OSPlatform.OSX) && FfmpegCameraInputs.IsSupported;
 
   public bool Supported => RuntimeInformation.IsOSPlatform(OSPlatform.OSX) || FfmpegCameraInputs.IsSupported;
 
@@ -149,10 +147,7 @@ public sealed class WebcamRecordingFeature
         Supported = Supported,
         Enabled = settings.WebcamEnabled,
         CaptureLocked = _recording || _finalizing > 0,
-        Backend =
-          RuntimeInformation.IsOSPlatform(OSPlatform.OSX) ? "avfoundation"
-          : FfmpegCameraInputs.IsSupported ? "ffmpeg"
-          : "unsupported",
+        Backend = Supported ? "ffmpeg" : "unsupported",
         Status =
           !settings.WebcamEnabled ? "off"
           : _error != null ? "error"
@@ -180,18 +175,25 @@ public sealed class WebcamRecordingFeature
 
   public bool TryUpdate(WebcamSettingsPatch patch, out string message)
   {
+    bool updated = TryUpdateSettings(patch, out string key);
+    message = key == null ? null : I18n.Get(key, korean: false);
+    return updated;
+  }
+
+  internal bool TryUpdateSettings(WebcamSettingsPatch patch, out string message)
+  {
     message = null;
     lock (_gate)
     {
       if (!_active || (patch.ChangesCapture && (_recording || _finalizing > 0)))
       {
-        message = "Finish the current recording before changing the camera or recording quality.";
+        message = "camera.busy";
         return false;
       }
     }
     if (!Supported && patch.RearmsCapture)
     {
-      message = "Camera recording is available on macOS and Windows.";
+      message = "camera.unsupported";
       return false;
     }
     TUFReplaySetting settings = Main.Settings;
@@ -205,7 +207,7 @@ public sealed class WebcamRecordingFeature
     {
       CopyWebcamSettings(previous, settings);
       Main.Instance?.LogException("Webcam/Settings", exception);
-      message = "Camera settings could not be saved. Check available disk space and try again.";
+      message = "camera.saveHelp";
       return false;
     }
     if (patch.RearmsCapture)
@@ -272,8 +274,7 @@ public sealed class WebcamRecordingFeature
       {
         try
         {
-          if (UsesFfmpeg)
-            await TUFReplay.Shared.Media.FfmpegInstallCoordinator.EnsureAvailableAsync(armToken);
+          await TUFReplay.Shared.Media.FfmpegInstallCoordinator.EnsureAvailableAsync(armToken);
           if (!_active || generation != _generation)
             return;
           EnsureBackend();
@@ -288,21 +289,24 @@ public sealed class WebcamRecordingFeature
           {
             throw new IOException("The camera is not sending video. Reconnect it or choose another camera.");
           }
-          string warning = null;
+          (double Actual, double Target)? warning = null;
           lock (_gate)
             if (_active && generation == _generation)
             {
               _armed = true;
-              warning = _backend.CaptureWarning;
+              warning = _backend.ReducedFrameRate;
             }
           await ApplyLevelEncoder();
-          if (!string.IsNullOrEmpty(warning))
+          if (warning is { } rate)
             UnityMainThread.Post(() =>
             {
               lock (_gate)
                 if (!_active || !_armed || generation != _generation)
                   return;
-              ReplayTimelineHud.ShowNotificationToast("Camera frame rate reduced", warning);
+              ReplayTimelineHud.ShowNotificationToast(
+                "camera.rate",
+                () => I18n.Format("camera.rateHelp", rate.Actual, rate.Target)
+              );
             });
         }
         finally
@@ -483,10 +487,8 @@ public sealed class WebcamRecordingFeature
           if (!saved || recording.SizeLimited)
             UnityMainThread.Post(() =>
               ReplayTimelineHud.ShowNotificationToast(
-                "Camera recording limit",
-                saved
-                  ? "The camera video reached its recording limit. Microphone audio and replay recording continued. Increase the per-recording limit for longer videos."
-                  : "This camera video exceeded its recording limit. Increase the per-recording limit for the next run."
+                "camera.limit",
+                saved ? "camera.limitSaved" : "camera.limitExceeded"
               )
             );
         }
@@ -533,8 +535,6 @@ public sealed class WebcamRecordingFeature
       {
         try
         {
-          if (UsesFfmpeg && !TUFReplay.Shared.Media.FfmpegInstallCoordinator.Status().Available)
-            return;
           EnsureBackend();
           List<WebcamDevice> devices = await _backend.ListDevicesAsync();
 
@@ -557,15 +557,7 @@ public sealed class WebcamRecordingFeature
   {
     if (_backend != null)
       return;
-    if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
-      _backend = new MacOsWebcamCaptureBackend();
-    else if (UsesFfmpeg)
-      _backend = new FfmpegWebcamCaptureBackend(
-        TUFReplay.Shared.Media.FfmpegInstallCoordinator.Status().Path,
-        FfmpegCameraInputs.ForCurrentPlatform()
-      );
-    else
-      throw new PlatformNotSupportedException("Camera recording is available on macOS, Windows and Linux.");
+    _backend = new HelperWebcamCaptureBackend();
   }
 
   private void Cleanup(bool retentionChanged = false)
@@ -620,9 +612,7 @@ public sealed class WebcamRecordingFeature
     if (!repeated)
       UnityMainThread.Post(() => LogFailure(operation, exception));
     if (Main.Settings?.WebcamEnabled == true)
-      UnityMainThread.Post(() =>
-        ReplayTimelineHud.ShowNotificationToast("Camera recording unavailable", exception.Message)
-      );
+      UnityMainThread.Post(() => ReplayTimelineHud.ShowNotificationToast("camera.record", "camera.recordHelp"));
   }
 
   // An unavailable or busy camera is an expected IOException, told in its message.

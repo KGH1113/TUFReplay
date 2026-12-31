@@ -17,15 +17,21 @@ if is_macos; then
   run_task "Build macOS native input shim" "$TASKS_DIR/build/macos-native-input.sh"
   run_task "Validate macOS native input artifact" "$TASKS_DIR/validate/macos-native-input-artifact.sh"
 else
-  log_skip "Build macOS microphone helper (macOS only)"
+  "$SCRIPTS_DIR/run.sh" capture-build
   log_skip "Build macOS native input shim (macOS only)"
 fi
 
 if command -v zig >/dev/null 2>&1; then
   run_task "Build Windows native library" "$TASKS_DIR/build/windows-native.sh"
-  run_task "Validate Windows native library" "$TASKS_DIR/validate/windows-native-artifact.sh"
-  run_task "Build Linux native library" "$TASKS_DIR/build/linux-native.sh"
-  run_task "Validate Linux native library" "$TASKS_DIR/validate/linux-native-artifact.sh"
+  if is_windows && ! command -v llvm-objdump >/dev/null && ! command -v objdump >/dev/null; then
+    log_skip "Validate Windows native library (install llvm-objdump or objdump)"
+  else
+    run_task "Validate Windows native library" "$TASKS_DIR/validate/windows-native-artifact.sh"
+  fi
+  if ! is_windows; then
+    run_task "Build Linux native library" "$TASKS_DIR/build/linux-native.sh"
+    run_task "Validate Linux native library" "$TASKS_DIR/validate/linux-native-artifact.sh"
+  fi
 else
   log_skip "Build Windows native library (install zig to build it)"
 fi

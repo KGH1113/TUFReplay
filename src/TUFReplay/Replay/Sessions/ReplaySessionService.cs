@@ -519,19 +519,14 @@ public static partial class ReplaySessionService
       return false;
     }
 
-    if (_playbackPauseSuspended)
-      ResumeReplayAt(nowUs);
-
-    bool focusReady = player.CanEmit(out _);
-    if (!focusReady)
-      player.ReleaseAll();
-
-    if (!focusReady)
+    if (!player.CheckPlaybackFocus(nowUs))
     {
-      player.SkipTo(nowUs);
       ReplayPlaybackCoordinator.OnReplayTimeAdvanced(nowUs);
       return false;
     }
+
+    if (_playbackPauseSuspended)
+      ResumeReplayAt(nowUs);
 
     return true;
   }
@@ -542,14 +537,10 @@ public static partial class ReplaySessionService
     if (player == null)
       return;
 
+    // Revoke emission even during a scene change, when the clock is unavailable.
+    player.SuspendForFocus();
     if (!TryComputeReplayTimeUs(out long nowUs, out _))
-    {
-      player.ReleaseAll();
       return;
-    }
-
-    player.SkipTo(nowUs);
-    _playbackPauseSuspended = true;
     ReplayPlaybackCoordinator.OnReplayTimeAdvanced(nowUs);
   }
 

@@ -117,7 +117,7 @@ public sealed class Main
     WebsiteButton.Draw();
     if (TUFReplayBuildFlavor.Name == "auto-submission")
       return;
-    bool receiveBetaUpdates = GUILayout.Toggle(UpdaterSettings.ReceiveBetaUpdates, "Receive beta updates");
+    bool receiveBetaUpdates = GUILayout.Toggle(UpdaterSettings.ReceiveBetaUpdates, I18n.Get("settings.beta"));
     if (receiveBetaUpdates != UpdaterSettings.ReceiveBetaUpdates)
     {
       UpdaterSettings.ReceiveBetaUpdates = receiveBetaUpdates;

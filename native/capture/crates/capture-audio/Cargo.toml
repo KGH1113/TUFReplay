@@ -1,0 +1,11 @@
+[package]
+name = "capture-audio"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+capture-core = { path = "../capture-core" }
+capture-protocol = { path = "../capture-protocol" }
+capture-platform = { path = "../capture-platform" }
+cpal = "=0.18.2"
+hound = "3.5"

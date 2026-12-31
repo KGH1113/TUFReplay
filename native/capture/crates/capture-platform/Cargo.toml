@@ -1,0 +1,15 @@
+[package]
+name = "capture-platform"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+capture-protocol = { path = "../capture-protocol" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-av-foundation = {version="0.3", default-features=false, features=["AVCaptureDevice","AVMediaFormat","block2","std"]}
+block2 = "0.6"
+objc2 = "0.6"

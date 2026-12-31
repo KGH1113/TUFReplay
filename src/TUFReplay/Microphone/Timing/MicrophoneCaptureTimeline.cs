@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using TUFReplay.Microphone.Models;
+using TUFReplay.Shared.Timing;
 
 namespace TUFReplay.Microphone.Timing;
 
@@ -58,6 +59,30 @@ public sealed class MicrophoneCaptureTimeline
   {
     if (_windows.Count > 0 && !_gameplayEndTimelineUs.HasValue)
       _gameplayEndTimelineUs = timelineTimeUs;
+  }
+
+  // A frozen start can end at zero before the first moving conductor tick.
+  // The input clock's committed boundary supersedes any stale observations
+  // there. Preserve the averaged clock for ordinary, continuous gameplay.
+  internal void Finish(CaptureTimelineAnchor end)
+  {
+    if (end.TimestampTicks <= 0 || !IsValidRate(end.GameplayRate))
+      return;
+    while (_windows.Count > 0 && _windows[_windows.Count - 1].StartTimelineTimeUs >= end.TimelineTimeUs)
+      _windows.RemoveAt(_windows.Count - 1);
+    _current = _windows.Count > 0 ? _windows[_windows.Count - 1] : null;
+    double endUs = end.TimestampTicks * MicrosecondsPerTick;
+    if (_current != null)
+    {
+      double estimateUs = _current.MeanOriginUs + end.TimelineTimeUs / _current.GameplayRate;
+      if (Math.Abs(endUs - estimateUs) <= SectionBreakUs)
+      {
+        ObserveGameplayEnd(end.TimelineTimeUs);
+        return;
+      }
+    }
+    double originUs = endUs - end.TimelineTimeUs / end.GameplayRate;
+    StartWindow(end.TimelineTimeUs, end.GameplayRate, originUs, originUs, startsSection: true);
   }
 
   public MicrophoneTimeline Build(long firstSampleTicks, bool frozenStart)

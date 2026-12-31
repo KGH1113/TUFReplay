@@ -67,8 +67,7 @@ public static partial class ReplayPlaybackCoordinator
         Main.Instance?.Log(
           "[Replay/Microphone] Recording unavailable; replay will continue without it. error=" + exception.Message
         );
-        operation.MicrophoneWarning =
-          "The microphone recording could not be loaded. The replay will continue without microphone audio.";
+        operation.MicrophoneWarning = "mic.load";
       }
       finally
       {
@@ -80,7 +79,7 @@ public static partial class ReplayPlaybackCoordinator
         catch (Exception exception)
         {
           Main.Instance?.Log("[Replay/Camera] Video unavailable. error=" + exception.Message);
-          operation.WebcamWarning = "The camera video could not be loaded. The replay will continue without it.";
+          operation.WebcamWarning = "camera.load";
         }
         UnityMainThread.Post(() => BeginOnMainThread(operation));
       }
@@ -468,8 +467,7 @@ public static partial class ReplayPlaybackCoordinator
           "[Replay/Microphone] Playback initialization failed; replay will continue without it. error="
             + exception.Message
         );
-        operation.MicrophoneWarning =
-          "The microphone recording could not be played. The replay will continue without microphone audio.";
+        operation.MicrophoneWarning = "mic.play";
       }
     }
 
@@ -486,16 +484,16 @@ public static partial class ReplayPlaybackCoordinator
         operation.WebcamLease?.Dispose();
         operation.WebcamLease = null;
         Main.Instance?.Log("[Replay/Camera] Video initialization failed. error=" + exception.Message);
-        operation.WebcamWarning = "The camera video could not be played. The replay will continue without it.";
+        operation.WebcamWarning = "camera.play";
       }
     }
     // Under the start hold the preparation notification shows the timeline progress instead.
     if (!ReplayStartHold.Active)
       HidePreparationNotice();
     if (!string.IsNullOrEmpty(operation.MicrophoneWarning))
-      ReplayTimelineHud.ShowNotificationToast("Microphone audio unavailable", operation.MicrophoneWarning);
+      ReplayTimelineHud.ShowNotificationToast("mic.audio", operation.MicrophoneWarning);
     if (!string.IsNullOrEmpty(operation.WebcamWarning))
-      ReplayTimelineHud.ShowNotificationToast("Camera video unavailable", operation.WebcamWarning);
+      ReplayTimelineHud.ShowNotificationToast("camera.video", operation.WebcamWarning);
 
     ActiveReplayContext context = new ActiveReplayContext
     {

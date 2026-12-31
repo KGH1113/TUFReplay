@@ -19,7 +19,7 @@ for candidate in llvm-objdump objdump; do
 done
 [ -n "$objdump_tool" ] || fail "Missing required command: llvm-objdump or objdump"
 
-headers="$("$objdump_tool" -p "$artifact_path")"
+headers="$("$objdump_tool" -p "$artifact_path" | tr -d '\r')"
 # Here-strings, not pipes: grep -q exits at the first match, and under pipefail
 # the writer's broken pipe would fail a valid artifact.
 grep -Eq 'x86-64|x86_64|pe-x86-64|pei-x86-64' <<<"$headers" \

@@ -563,10 +563,7 @@ public static partial class ReplayPlaybackCoordinator
     if (!IsCurrent(operationId))
       return;
 
-    ReplayTimelineHud.ShowReplayPreparationNotification(
-      "Replay requested",
-      "Keep ADOFAI focused and leave the keyboard and mouse alone. The replay will start automatically."
-    );
+    ReplayTimelineHud.ShowReplayPreparationNotification("replay.requested", "replay.wait");
   }
 
   private static void HidePreparationNotice()

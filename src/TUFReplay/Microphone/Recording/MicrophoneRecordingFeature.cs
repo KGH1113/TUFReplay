@@ -243,10 +243,18 @@ public sealed partial class MicrophoneRecordingFeature
       return;
     _bluetoothWarningShown = true;
     Main.Instance?.Log("[Microphone] Recording from a Bluetooth microphone.");
-    ReplayTimelineHud.ShowNotificationToast(
-      "Bluetooth microphone in use",
-      "Recording through a Bluetooth headset microphone switches the headset to its call mode, which can lower the game's audio quality. Choose another microphone in the companion if the song sounds muffled."
-    );
+    ReplayTimelineHud.ShowNotificationToast("mic.bluetooth", "mic.bluetoothHelp");
+  }
+
+  private static void OnConnectionChanged(bool connected)
+  {
+    UnityMainThread.Post(() =>
+    {
+      if (connected)
+        ReplayTimelineHud.ShowNotificationToast("mic.reconnected", "mic.reconnectedHelp");
+      else
+        ReplayTimelineHud.ShowNotificationToast("mic.disconnected", "mic.disconnectedHelp");
+    });
   }
 
   private static void OnRunCaptureFailed(string error)
@@ -257,10 +265,7 @@ public sealed partial class MicrophoneRecordingFeature
 
   private static void ShowRecordingUnavailable()
   {
-    ReplayTimelineHud.ShowPersistentNotification(
-      "Microphone recording unavailable",
-      "This play will be saved without microphone audio. Check the selected input device and microphone permission."
-    );
+    ReplayTimelineHud.ShowPersistentNotification("mic.unavailable", "mic.unavailableHelp");
   }
 
   public void EndRun(Action<CapturedMicrophoneRecording> completed)
@@ -345,6 +350,8 @@ public sealed partial class MicrophoneRecordingFeature
       MicrophoneCaptureTicker ticker = gameObject.AddComponent<MicrophoneCaptureTicker>();
       ticker.Backend = backend;
       backend.RunCaptureFailed += OnRunCaptureFailed;
+      if (backend is HelperMicrophoneCaptureBackend helper)
+        helper.ConnectionChanged += OnConnectionChanged;
       _backend = backend;
       _ticker = ticker;
       MicrophoneCaptureRuntime.Backend = backend;
@@ -375,6 +382,8 @@ public sealed partial class MicrophoneRecordingFeature
     if (backend == null)
       return;
     backend.RunCaptureFailed -= OnRunCaptureFailed;
+    if (backend is HelperMicrophoneCaptureBackend helper)
+      helper.ConnectionChanged -= OnConnectionChanged;
     try
     {
       backend.Disarm();

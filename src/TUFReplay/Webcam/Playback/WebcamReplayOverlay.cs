@@ -305,10 +305,7 @@ public sealed class WebcamReplayOverlay
     catch (Exception exception)
     {
       Main.Instance?.LogException("Webcam/Layout", exception);
-      ReplayTimelineHud.ShowNotificationToast(
-        "Camera position could not be saved",
-        "The position applies for this session. Check available disk space and try again."
-      );
+      ReplayTimelineHud.ShowNotificationToast("camera.position", "camera.positionHelp");
     }
   }
 }

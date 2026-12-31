@@ -11,7 +11,7 @@ internal static class WebsiteButton
 
   public static void Draw()
   {
-    string label = RDString.language == SystemLanguage.Korean ? "TUFReplay 웹사이트 열기" : "Open TUFReplay website";
+    string label = I18n.Get("settings.website");
     if (GUILayout.Button(label, Layout))
       Application.OpenURL(TUFReplayBuildFlavor.WebsiteUrl);
   }

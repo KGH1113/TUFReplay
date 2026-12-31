@@ -77,6 +77,9 @@ internal static class ReplayNativeInputSuite
     TestNegativePreRollHeldStateRestore();
     TestReplayPumpTimingAndBatching();
     TestReplayPumpFocusAndReleaseAll();
+    TestReplayPlayerBlockedFrames();
+    TestReplayWorkerLosesForeground();
+    TestReplayStopsWithoutHeartbeats();
     TestReplayPumpPauseSuspendsAndResumes();
     TestReplayPumpSeekReleasesEveryRecordedKey();
     TestMacOsSyntheticModifierFlags();
@@ -1120,7 +1123,7 @@ internal static class ReplayNativeInputSuite
   {
     long origin = 123_456;
     long second = System.Diagnostics.Stopwatch.Frequency;
-    var converter = new MacOsHostTimeConverter(1_000_000, origin);
+    var converter = new CaptureHostClock(1_000_000, origin);
     Assert(
       Math.Abs(converter.ToStopwatchTicks(1_001_000_000) - (origin + second)) <= 1,
       "Host nanoseconds did not map to Stopwatch ticks."
@@ -1136,8 +1139,8 @@ internal static class ReplayNativeInputSuite
     long frequency = System.Diagnostics.Stopwatch.Frequency;
     const ulong hostOrigin = 9_007_199_254_740_993UL;
     const ulong second = 1_000_000_000UL;
-    var before = new MacOsHostTimeConverter(hostOrigin, frequency * 20);
-    var after = new MacOsHostTimeConverter(hostOrigin + second * 10, frequency * 30);
+    var before = new CaptureHostClock(hostOrigin, frequency * 20);
+    var after = new CaptureHostClock(hostOrigin + second * 10, frequency * 30);
     ulong firstSample = hostOrigin + second;
     Assert(before.ToHostNanoseconds(frequency * 21) == firstSample, "Camera boundary lost host timestamp precision.");
     Assert(
@@ -1153,7 +1156,7 @@ internal static class ReplayNativeInputSuite
     {
       // The helper may run natively while ADOFAI runs under Rosetta, so host
       // times must be nanoseconds, never this process's mach_absolute_time units.
-      MacOsHostTimeConverter clock = MacOsHostTimeConverter.CaptureSystemClock();
+      CaptureHostClock clock = CaptureHostClock.CaptureSystemClock();
       ulong hostNow = clock.ToHostNanoseconds(System.Diagnostics.Stopwatch.GetTimestamp());
       ulong machNow = MacOsMachClock.Nanoseconds();
       ulong difference = hostNow > machNow ? hostNow - machNow : machNow - hostNow;
@@ -1355,6 +1358,104 @@ internal static class ReplayNativeInputSuite
     Assert(batches[3].Length == 1 && !batches[3][0].Down, "Release-all emitted an invalid transition.");
   }
 
+  private sealed class ReplayTestFocus : INativeInputFocusGuard, IWorkerForegroundCheck
+  {
+    internal volatile bool Focused = true;
+
+    public bool IsForegroundTarget(out string reason)
+    {
+      reason = Focused ? null : "background";
+      return Focused;
+    }
+
+    public bool IsStable(out string reason) => IsForegroundTarget(out reason);
+
+    public bool IsStillForeground() => Focused;
+
+    public string Describe() => "test";
+  }
+
+  private static void TestReplayPlayerBlockedFrames()
+  {
+    var inputs = new List<RecordedInput>();
+    for (int key = 1; key <= 24; key++)
+    {
+      inputs.Add(Input(key * 2, key, true));
+      inputs.Add(Input(key * 2 + 1, key, false));
+    }
+    inputs.Add(Input(100, 1, true));
+    inputs.Add(Input(10_000_000, 1, false));
+    var focus = new ReplayTestFocus();
+    var emitter = new SweepingEmitter(mouseButton: 99);
+    using var player = new ReplayNativeInputPlayer(new ReplayInputScheduler(inputs), emitter, focus);
+    player.ResetTo(1_000, 1d);
+    Assert(emitter.WaitForBatchCount(2), "Replay did not establish held state.");
+    focus.Focused = false;
+    for (int frame = 0; frame < 120; frame++)
+      Assert(!player.CheckPlaybackFocus(2_000 + frame), "A blocked frame allowed input.");
+    Assert(!player.Finished, "A blocked run ended before its last key.");
+    player.CheckPlaybackFocus(10_000_000);
+    Assert(player.Finished, "An unfocused replay could not reach its endpoint.");
+    player.SuspendForFocus();
+    player.SkipTo(3_000);
+    Assert(!player.Finished, "A blocked seek left the replay at the end.");
+    Assert(emitter.WaitForBatchCount(3), "Held key was not released on focus loss.");
+    focus.Focused = true;
+    player.Tick(4_000, 1d);
+    Assert(emitter.WaitForBatchCount(4), "Held state did not resume.");
+    var batches = emitter.Snapshot();
+    Assert(batches.Count == 4, "Blocked frames queued extra key releases.");
+    Assert(batches[2].Length == 1 && !batches[2][0].Down && batches[2][0].Key == 1,
+      "Blocked frames must release only the key held by replay.");
+    Assert(batches[3].Length == 1 && batches[3][0].Down, "Resume replayed skipped input.");
+
+    focus.Focused = false;
+    player.ResetTo(5_000, 1d);
+    Assert(emitter.WaitForBatchCount(5), "A background seek left a key pressed.");
+    player.ReleaseAll();
+    player.Dispose();
+    // The next pump cannot emit before this one has completed its shutdown.
+    var next = new CapturingEmitter();
+    using var barrier = new ReplayNativeInputPump(new ReplayInputScheduler(inputs), next);
+    barrier.ResetTo(6_000, 1d, true);
+    Assert(next.WaitForBatchCount(1), "Background shutdown stalled the next replay.");
+    batches = emitter.Snapshot();
+    Assert(batches.Count == 5 && batches[4].Length == 1 && !batches[4][0].Down,
+      "A background seek or shutdown swept unheld keys.");
+  }
+
+  private static void TestReplayWorkerLosesForeground()
+  {
+    var focus = new ReplayTestFocus();
+    var emitter = new CapturingEmitter();
+    var inputs = new List<RecordedInput> { Input(0, 1, true), Input(100_000, 2, true), Input(120_000, 2, false) };
+    using var pump = new ReplayNativeInputPump(new ReplayInputScheduler(inputs), emitter, focus);
+    pump.ResetTo(0, 1d, true);
+    Assert(emitter.WaitForBatchCount(1), "Foreground setup failed.");
+    focus.Focused = false;
+    Assert(emitter.WaitForBatchCount(2), "Lost foreground without a Unity notification left key held.");
+    var released = emitter.Snapshot()[1];
+    Assert(released.Length == 1 && released[0].Key == 1 && !released[0].Down,
+      "The worker sent input to the new foreground window.");
+  }
+
+  private static void TestReplayStopsWithoutHeartbeats()
+  {
+    var emitter = new CapturingEmitter();
+    var inputs = new List<RecordedInput> { Input(0, 1, true), Input(500_000, 2, true), Input(600_000, 2, false) };
+    using var pump = new ReplayNativeInputPump(new ReplayInputScheduler(inputs), emitter);
+    pump.ResetTo(0, 1d, true);
+    Assert(emitter.WaitForBatchCount(2), "The worker did not release keys when Unity stopped ticking.");
+    var released = emitter.Snapshot()[1];
+    Assert(released.Length == 1 && released[0].Key == 1 && !released[0].Down,
+      "The worker injected a later key using stale focus.");
+    pump.Synchronize(800_000, 1d, true);
+    Assert(emitter.WaitForBatchCount(3), "The worker failed to reanchor after a stall.");
+    var resumed = emitter.Snapshot()[2];
+    Assert(resumed.Length == 1 && resumed[0].Key == 1 && resumed[0].Down,
+      "The worker replayed the stalled interval.");
+  }
+
   private static void TestReplayPumpPauseSuspendsAndResumes()
   {
     var emitter = new CapturingEmitter();
@@ -1402,6 +1503,11 @@ internal static class ReplayNativeInputSuite
     Assert(emitter.WaitForBatchCount(2), "Seeking did not release the recorded keys and restore the held one.");
     pump.SuspendAt(100_000);
     Assert(emitter.WaitForBatchCount(4), "Pausing did not release every other key and then the held key.");
+    for (int i = 0; i < 120; i++)
+      pump.SuspendAt(100_001 + i);
+    pump.SuspendAt(2_000_001);
+    Assert(SpinWait.SpinUntil(() => pump.Finished, 1000), "Scrubbing did not reach the last key-up.");
+    Assert(emitter.Snapshot().Count == 4, "Scrubbing while paused repeated the key sweep.");
     pump.ResetTo(100_000, 1d, true);
     Assert(emitter.WaitForBatchCount(6), "Resuming did not sweep before restoring the held key.");
     pump.Synchronize(100_000, 1d, false);

@@ -142,9 +142,6 @@ public sealed class FfmpegWebcamReplayPlayer : IReplayWebcamPlayer
     _overlay.ShowFrame = false;
     StopDecoder();
     Main.Instance?.Log("[Replay/Camera] Video unavailable. error=" + message);
-    ReplayTimelineHud.ShowNotificationToast(
-      "Camera video unavailable",
-      "The video could not be played. The replay will continue. Check that FFmpeg is installed in Downloads."
-    );
+    ReplayTimelineHud.ShowNotificationToast("camera.video", "camera.ffmpeg");
   }
 }

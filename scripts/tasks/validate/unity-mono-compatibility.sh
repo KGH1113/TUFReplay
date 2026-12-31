@@ -9,7 +9,6 @@ source "$TASK_DIR/../../lib/guards.sh"
 
 require_command find
 require_command grep
-require_command unzip
 
 scan_file() {
   local assembly="$1"
@@ -38,6 +37,7 @@ scan_archive() {
   local archive="$1"
   local assembly_count
 
+  require_command unzip
   assembly_count="$(unzip -Z1 "$archive" | grep -Ec '\.dll$')"
   [ "$assembly_count" -gt 0 ] || fail "No managed assemblies found in $archive"
   while IFS= read -r entry; do

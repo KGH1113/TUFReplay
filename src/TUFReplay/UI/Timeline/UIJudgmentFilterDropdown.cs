@@ -36,14 +36,14 @@ namespace TUFReplay.Unity.ReplayTimeline
 
     private readonly Option[] options =
     {
-      new Option(ReplayJudgmentKind.EarlyPerfect, "Early Perfect:", -142, 24, 76),
-      new Option(ReplayJudgmentKind.Perfect, "Perfect:", 0, 24, 45),
-      new Option(ReplayJudgmentKind.LatePerfect, "Late Perfect:", 142, 24, 73),
-      new Option(ReplayJudgmentKind.TooEarly, "Too Early:", -118, -6, 53),
-      new Option(ReplayJudgmentKind.Early, "Early:", 0, -6, 31),
-      new Option(ReplayJudgmentKind.Late, "Late:", 118, -6, 28),
-      new Option(ReplayJudgmentKind.Miss, "Miss:", -64, -36, 27),
-      new Option(ReplayJudgmentKind.Overload, "Overload:", 64, -36, 53),
+      new Option(ReplayJudgmentKind.EarlyPerfect, "judgment.EarlyPerfect", -142, 24, 76),
+      new Option(ReplayJudgmentKind.Perfect, "judgment.Perfect", 0, 24, 45),
+      new Option(ReplayJudgmentKind.LatePerfect, "judgment.LatePerfect", 142, 24, 73),
+      new Option(ReplayJudgmentKind.TooEarly, "judgment.TooEarly", -118, -6, 53),
+      new Option(ReplayJudgmentKind.Early, "judgment.Early", 0, -6, 31),
+      new Option(ReplayJudgmentKind.Late, "judgment.Late", 118, -6, 31),
+      new Option(ReplayJudgmentKind.Miss, "judgment.Miss", -64, -36, 31),
+      new Option(ReplayJudgmentKind.Overload, "judgment.Overload", 64, -36, 53),
     };
     private readonly State<int> selectedCount = new State<int>();
     private readonly int[] totals = new int[9];
@@ -61,7 +61,7 @@ namespace TUFReplay.Unity.ReplayTimeline
       Control(
         EUI.ZStack(
           Panel("JudgmentFilterButton", 140, 30, Color.white, 9, hit: true),
-          Label("Judgements", 10, Ink, 72, 30, TextAlignmentOptions.Left).Offset(x: -22),
+          Label("", 10, Ink, 72, 30, TextAlignmentOptions.Left, () => Localize("timeline.judgments")).Offset(x: -22),
           Panel("CountBadge", 20, 16, new Color32(124, 207, 0, 26), 8).Offset(x: 31),
           Label("", 10, Accent, 20, 16, TextAlignmentOptions.Center, () => selectedCount.Value.ToString())
             .Offset(x: 31),
@@ -103,7 +103,7 @@ namespace TUFReplay.Unity.ReplayTimeline
         EUI.ZStack(
             Panel("Shadow", 436, 144, new Color(0, 0, 0, .32f), 16).Offset(y: 5),
             Panel("Background", 432, 140, new Color32(11, 15, 23, 250), 16, new Color32(255, 255, 255, 32), 1, true),
-            Label("JUDGEMENT MARKERS", 10, Muted, 396, 18, TextAlignmentOptions.Left).Offset(y: -55),
+            Label("", 10, Muted, 396, 18, TextAlignmentOptions.Left, () => Localize("timeline.markers")).Offset(y: -55),
             EUI.ZStack(rows)
           )
           .Frame(width: 432, height: 140)
@@ -138,7 +138,8 @@ namespace TUFReplay.Unity.ReplayTimeline
               option.Toggle = toggle;
             }
           ),
-          Label(option.Label, 11, Ink, option.LabelWidth, 20, TextAlignmentOptions.Left).Offset(x: 2),
+          Label("", 11, Ink, option.LabelWidth, 20, TextAlignmentOptions.Left, () => Localize(option.Label))
+            .Offset(x: 2),
           Label("", 11, accent, 14, 20, TextAlignmentOptions.Left, () => option.Count.Value.ToString())
             .Offset(x: 14 + option.LabelWidth / 2)
         )

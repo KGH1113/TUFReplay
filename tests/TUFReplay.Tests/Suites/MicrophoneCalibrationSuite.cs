@@ -36,7 +36,10 @@ using TUFReplay.Replay.Transport;
 using TUFReplay.Shared.Database;
 using TUFReplay.Shared.NativeInput;
 using TUFReplay.Shared.Settings;
+using TUFReplay.Shared.Timing;
 using TUFReplay.Shared.Unity;
+using TUFReplay.Webcam.Models;
+using TUFReplay.Webcam.Timing;
 using static TestFixture;
 
 internal static class MicrophoneCalibrationSuite
@@ -392,6 +395,7 @@ internal static class MicrophoneCalibrationSuite
 
     TestMicrophoneTimelineJitter();
     TestMicrophoneTimelineSections();
+    TestCaptureBoundary();
     TestMicrophoneTimelineCursor();
   }
 
@@ -478,6 +482,57 @@ internal static class MicrophoneCalibrationSuite
     Assert(
       frozenMap.AudibleFromUs == 8_000_000L - MicrophoneCaptureTimeline.FrozenStartPrerollUs,
       "The EnhancedCountdown wait remained audible in the replay."
+    );
+  }
+
+  private static void TestCaptureBoundary()
+  {
+    // A failed frozen start can have no conductor observation, or several
+    // at the same position before the song really starts.
+    foreach (double rate in new[] { 0d, 1d, 1.2d, 4d })
+    {
+      var audio = new MicrophoneCaptureTimeline();
+      var video = new WebcamCaptureTimeline();
+      if (rate > 0d)
+      {
+        audio.Observe(Ticks(11d), 0, rate);
+        video.Observe(new CaptureTimelineAnchor(Ticks(11d), 0, rate));
+      }
+      var death = new CaptureTimelineAnchor(Ticks(11.8d), 0, 1d);
+      audio.Finish(death);
+      video.Finish(death);
+      MicrophoneTimeline map = audio.Build(Ticks(10d), frozenStart: true);
+      var camera = new WebcamRecording { CaptureStartTimestampTicks = Ticks(10.05d) };
+      video.ApplyTo(camera);
+      Assert(map.Points.Length == 1 && camera.Timeline.Length == 1, "Stale zero-time anchors survived a death.");
+      Assert(map.Points[0].GameplayRate == 1 && camera.GameplayRate == 1, "A death at zero retained gameplay pitch.");
+      Assert(map.AudibleFromUs == 1_700_000L, "The frozen wait was not trimmed relative to the committed death.");
+      Assert(
+        MicrophoneCaptureTimeline.ToCaptureStartOffsetUs(map) == -1_800_000L
+          && camera.CaptureStartOffsetUs == -1_750_000L,
+        "Media did not use the same death clock or lost its real start difference."
+      );
+    }
+
+    // The last observed frame can be ahead of the hit that ended gameplay.
+    var mic = new MicrophoneCaptureTimeline();
+    var cam = new WebcamCaptureTimeline();
+    mic.Observe(Ticks(10), 0, 2d);
+    mic.Observe(Ticks(10.51), 1_020_000, 2d);
+    cam.Observe(new CaptureTimelineAnchor(Ticks(10), 0, 2d));
+    cam.Observe(new CaptureTimelineAnchor(Ticks(10.51), 1_020_000, 2d));
+    var boundary = new CaptureTimelineAnchor(Ticks(10.5), 1_000_000, 1d);
+    mic.Finish(boundary);
+    cam.Finish(boundary);
+    var clip = new WebcamRecording { CaptureStartTimestampTicks = Ticks(10) };
+    cam.ApplyTo(clip);
+    Assert(
+      clip.Timeline.Last().GameplayRate == 1 && clip.Timeline.Last().VideoTimeUs == 500_000,
+      "A late pitched observation overrode the camera's death anchor."
+    );
+    Assert(
+      MicrophoneTimelineMap.ToAudioTimeUs(mic.Build(Ticks(10), false), 1_500_000) == 1_000_000,
+      "A late pitched observation overrode the microphone's death anchor."
     );
   }
 

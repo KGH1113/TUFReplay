@@ -64,15 +64,15 @@ namespace TUFReplay.Unity.ReplayTimeline
                 62,
                 18,
                 TextAlignmentOptions.Left,
-                () => playing.Value ? "PLAYING" : "PAUSED",
+                () => playing.Value ? Localize("timeline.playing") : Localize("timeline.paused"),
                 () => playing.Value ? Ink : Muted
               )
               .Offset(9, -43),
             Label("", 14, Muted, 54, 20, TextAlignmentOptions.Right, () => duration.Value).Offset(166, -43),
             Graphic("TimelineHitArea", 388, 28, BuildScrubber).Offset(y: -13),
-            SeekButton("−5s", -5, b => backward = b).Offset(-170, 32),
+            SeekButton("timeline.back", -5, b => backward = b).Offset(-170, 32),
             PlayButton().Offset(-122, 32),
-            SeekButton("+5s", 5, b => forward = b).Offset(-74, 32),
+            SeekButton("timeline.forward", 5, b => forward = b).Offset(-74, 32),
             filter.Trigger().Offset(74, 32),
             DockButton().Offset(190, 32)
           )
@@ -134,7 +134,7 @@ namespace TUFReplay.Unity.ReplayTimeline
       return Control(
         EUI.ZStack(
           Panel("SeekButton", 40, 30, Color.white, 8, hit: true),
-          Label(title, 10, Ink, 40, 30, TextAlignmentOptions.Center)
+          Label("", 10, Ink, 40, 30, TextAlignmentOptions.Center, () => Localize(title))
         ),
         () => seekRelative?.Invoke(seconds),
         bind,

@@ -5,11 +5,19 @@ if [ "${TUFREPLAY_BUILD_METADATA_LOADED:-0}" = "1" ]; then
 fi
 TUFREPLAY_BUILD_METADATA_LOADED=1
 
+# Windows may have a python3 Store alias on PATH alongside a working python.
+for TUFREPLAY_PYTHON in python3 python; do
+  if "$TUFREPLAY_PYTHON" -c 'import sys; sys.exit(sys.version_info.major != 3)' >/dev/null 2>&1; then
+    break
+  fi
+  TUFREPLAY_PYTHON=""
+done
+[ -n "$TUFREPLAY_PYTHON" ] || fail "Python 3 is required (python3 or python on PATH)."
+
 tufreplay_resolve_build_version() {
   local source_info="$1"
-  command -v python3 >/dev/null 2>&1 || fail "python3 is required to create package metadata."
 
-  python3 - "$source_info" "$TUFREPLAY_BUILD_VERSION" "$TUFREPLAY_BUILD_FLAVOR" <<'PY'
+  "$TUFREPLAY_PYTHON" - "$source_info" "$TUFREPLAY_BUILD_VERSION" "$TUFREPLAY_BUILD_FLAVOR" <<'PY'
 import json
 import re
 import sys
@@ -32,7 +40,8 @@ if flavor == "auto-submission" and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-aut
 if flavor == "standard" and "-auto-submission." in version:
     raise SystemExit("An auto-submission package version cannot be used for the standard build flavor.")
 
-print(version)
+# Command substitution strips LF but would leave a Windows CR in the path.
+sys.stdout.write(version)
 PY
 }
 
@@ -42,9 +51,7 @@ tufreplay_write_build_info() {
   local version="$3"
   local entrypoint_mode="${4:-runtime}"
 
-  command -v python3 >/dev/null 2>&1 || fail "python3 is required to create package metadata."
-
-  python3 - "$source_info" "$destination_info" "$version" "$TUFREPLAY_BUILD_FLAVOR" "$entrypoint_mode" <<'PY'
+  "$TUFREPLAY_PYTHON" - "$source_info" "$destination_info" "$version" "$TUFREPLAY_BUILD_FLAVOR" "$entrypoint_mode" <<'PY'
 import json
 import sys
 
@@ -72,9 +79,8 @@ PY
 
 tufreplay_read_build_info() {
   local info_path="$1"
-  command -v python3 >/dev/null 2>&1 || fail "python3 is required to validate package metadata."
 
-  python3 - "$info_path" <<'PY'
+  "$TUFREPLAY_PYTHON" - "$info_path" <<'PY'
 import json
 import sys
 
@@ -90,6 +96,6 @@ if not isinstance(version, str) or not version:
     raise SystemExit("Staged TUFReplay Info.json has no version.")
 if flavor not in ("standard", "auto-submission"):
     raise SystemExit("Staged TUFReplay Info.json has an unsupported build flavor.")
-print(f"{version}\t{flavor}")
+sys.stdout.write(f"{version}\t{flavor}")
 PY
 }

@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using TUFReplay.Composition;
 using TUFReplay.Recording.Input;
 using TUFReplay.Shared.Timing;
@@ -32,18 +31,6 @@ public partial class RecordingFeature
       _webcamTimeline.Observe(new CaptureTimelineAnchor(ticks, timeUs, rate));
   }
 
-  private void ObserveWebcamWon()
-  {
-    if (_webcamCaptureStarted && Session.Data.WonTimeUs.HasValue)
-      _webcamTimeline.Observe(new CaptureTimelineAnchor(Stopwatch.GetTimestamp(), Session.Data.WonTimeUs.Value, 1d));
-  }
-
-  private void ObserveWebcamFailure()
-  {
-    if (_webcamCaptureStarted && Session.Data.FailedTimeUs.HasValue)
-      _webcamTimeline.Observe(new CaptureTimelineAnchor(Stopwatch.GetTimestamp(), Session.Data.FailedTimeUs.Value, 1d));
-  }
-
   private void EndWebcamRun(bool persist, Action<WebcamRecording> completed = null)
   {
     if (!_webcamCaptureStarted)
@@ -54,6 +41,8 @@ public partial class RecordingFeature
     _webcamCaptureStarted = false;
     WebcamCaptureTimeline timeline = _webcamTimeline;
     _webcamTimeline = null;
+    if (timeline != null && Session.CaptureBoundary(timeline.First.HasValue) is CaptureTimelineAnchor end)
+      timeline.Finish(end);
     var camera = FeatureRegistry.WebcamRecording;
     var pending =
       completed == null

@@ -43,8 +43,8 @@ https://github.com/user-attachments/assets/4ff8e560-0aed-4fb5-8450-0f57c5941387
 TUFReplay updates itself. Turn on **Receive beta updates** in the same settings to get prereleases.
 
 - **macOS**: allow A Dance of Fire and Ice in System Settings → Privacy & Security → **Input Monitoring**. For the microphone and camera, allow **TUFReplay Microphone Capture**.
-- **Windows camera**: needs FFmpeg. The web companion asks before downloading it.
-- **Linux**: recording keys needs read access to `/dev/input`; if your account is not in the `input` group, TUFReplay shows the commands to add it when the game starts. Camera recording needs FFmpeg. The web companion asks before downloading it.
+- **Camera on all platforms**: needs FFmpeg. The web companion asks before downloading it.
+- **Linux**: recording keys needs read access to `/dev/input`; if your account is not in the `input` group, TUFReplay shows the commands to add it when the game starts.
 - **Videos**: need OrbitRender 2.9.0 or later; the web companion's **Downloads** installs it. Key viewers and overlays that use the API also appear in the video.
 - **TUF level IDs**: install TUFHelperLite or TUFHelper, and runs of levels downloaded with them are linked to their TUF level.
 
@@ -60,11 +60,14 @@ See [docs/replay-api](docs/replay-api/README.md). Renderers read the bundle desc
 
 ## Development
 
-You need the .NET SDK and [Bun](https://bun.sh). Packaging also needs zig (`brew install zig`) for the Windows native DLL, and the macOS helper needs Xcode.
+**Windows** · [Build and install the Rust capture helper and C# mod with Git Bash](docs/windows-build.md)
+
+You need the [.NET SDK pinned in global.json](global.json), Python 3 and [Bun](https://bun.sh). Node.js 22+ is optional for the mod build. Install Rust with rustup and Zig for the native builds. On Windows, run the scripts in Git Bash with `dotnet` on PATH. macOS capture requires macOS 14.2+, the Xcode command line tools and both Apple Rust targets (`rustup target add aarch64-apple-darwin x86_64-apple-darwin`).
 
 ```bash
-cp .env.example .env    # adjust paths if ADOFAI is not in the macOS Steam default location
-bun install
+cp .env.example .env    # optional for default Steam installs on macOS and Windows
+bun install --frozen-lockfile
+./scripts/run.sh capture-build  # test and build the host capture helper (needs FFmpeg)
 ./scripts/run.sh build  # build, test and install into ADOFAI
 ```
 
@@ -72,7 +75,7 @@ bun install
 | --- | --- |
 | `build` | Build, test and install the mod into ADOFAI |
 | `mod-check` | Build and test without installing |
-| `package` | Make `build/TUFReplay.zip` and `build/TUFReplay.update.json` for a release |
+| `package` | Stage the [Windows and Linux helpers](native/README.md) first. Make `build/TUFReplay.zip` and `build/TUFReplay.update.json` for a release |
 | `web-dev` | Run the web companion |
 | `web-check` | Web tests, type check, Biome and build |
 | `ipc-generate` | Regenerate the C# and TS code after editing `ipc/main.tsp` |

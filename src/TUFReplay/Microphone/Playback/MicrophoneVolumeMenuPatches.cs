@@ -48,8 +48,6 @@ internal static class MicrophoneVolumeMenuTargets
       return _available.Value;
     }
   }
-
-  internal static bool IsKorean => RDString.language == SystemLanguage.Korean;
 }
 
 [HarmonyPatch]
@@ -124,7 +122,7 @@ internal static class MicrophoneVolumeMenuUpdatePatch
 
     setting.leftArrow.transform.localScale = next <= MicrophoneVolumeMenu.OffStep ? Vector3.zero : Vector3.one;
     setting.rightArrow.transform.localScale = next >= MicrophoneVolumeMenu.MaxStep ? Vector3.zero : Vector3.one;
-    setting.valueLabel.text = MicrophoneVolumeMenu.FormatValue(next, MicrophoneVolumeMenuTargets.IsKorean);
+    setting.valueLabel.text = MicrophoneVolumeMenu.FormatValue(next, I18n.IsKorean);
     if (action == SettingsMenu.Interaction.Refresh)
       setting.initialValue = next;
     if (next == step)
@@ -150,7 +148,7 @@ internal static class MicrophoneVolumeMenuTextPatch
   [HarmonyPrefix]
   private static bool Prefix(string key, ref bool exists, ref string __result)
   {
-    string text = MicrophoneVolumeMenu.Text(key, MicrophoneVolumeMenuTargets.IsKorean);
+    string text = MicrophoneVolumeMenu.Text(key, I18n.IsKorean);
     if (text == null)
       return true;
     exists = true;

@@ -9,14 +9,17 @@ using TUFReplay.Webcam.Repositories;
 
 namespace TUFReplay.Webcam.Capture;
 
-internal sealed class MacOsWebcamCaptureBackend : IWebcamCaptureBackend
+internal sealed class HelperWebcamCaptureBackend : IWebcamCaptureBackend
 {
-  private readonly MacOsCaptureHelperConnection _helper = new MacOsCaptureHelperConnection();
+  private readonly CaptureHelperConnection _helper = new CaptureHelperConnection();
   private WebcamRecording _run;
-  private MacOsHostTimeConverter _clock;
+  private string _directory;
+  private long _standbyLimit;
+  private long _prepareLimit;
+  private CaptureHostClock _clock;
   private WebcamCaptureProfile _profile;
   public CameraPreviewBuffer Preview { get; private set; }
-  public string CaptureWarning => null;
+  public (double Actual, double Target)? ReducedFrameRate => null;
 
   public Task<List<WebcamDevice>> ListDevicesAsync()
   {
@@ -39,17 +42,24 @@ internal sealed class MacOsWebcamCaptureBackend : IWebcamCaptureBackend
         ["height"] = profile.Height,
         ["frameRate"] = profile.FrameRate,
         ["bitRate"] = profile.BitRate,
+        ["ffmpeg"] = TUFReplay.Shared.Media.FfmpegInstallCoordinator.Status().Path,
         ["previewPath"] = Preview.Path,
         ["recordingDirectory"] = recordingDirectory,
       }
     );
     _profile = profile;
+    _directory = recordingDirectory;
+    _prepareLimit = 0;
+    _standbyLimit = 0;
     return Task.CompletedTask;
   }
 
   public Task BeginAsync(string runId, string path, long maxBytes, long startTimestampTicks = 0)
   {
-    _clock = MacOsHostTimeConverter.CaptureSystemClock();
+    if (_standbyLimit != 0 && _standbyLimit != maxBytes)
+      ReleaseEncoderAsync();
+    _standbyLimit = 0;
+    _clock = CaptureHostClock.CaptureSystemClock();
     _helper.Send(
       new JObject
       {
@@ -72,7 +82,6 @@ internal sealed class MacOsWebcamCaptureBackend : IWebcamCaptureBackend
     return Task.CompletedTask;
   }
 
-  // The helper already prepares its AVAssetWriter before each run.
   public Task KeepEncoderReadyAsync(long maxBytes) => Task.CompletedTask;
 
   public Task ReleaseEncoderAsync() => Task.CompletedTask;
@@ -95,6 +104,17 @@ internal sealed class MacOsWebcamCaptureBackend : IWebcamCaptureBackend
       recording.SizeLimited = (bool?)response["sizeLimited"] ?? false;
       recording.Width = (int?)response["width"] ?? recording.Width;
       recording.Height = (int?)response["height"] ?? recording.Height;
+      if (_prepareLimit > 0)
+      {
+        try
+        {
+          KeepEncoderReadyAsync(_prepareLimit);
+        }
+        catch (Exception e)
+        {
+          Main.Instance?.Log("[Webcam] Encoder preparation failed. " + e.Message);
+        }
+      }
       return Task.FromResult(recording);
     }
     catch

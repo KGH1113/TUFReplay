@@ -16,35 +16,42 @@ internal static class MacOsInputPermissionNotice
 
     if (IsMissingNativeComponent(reason))
     {
-      title = "Native input is unavailable";
-      message = "The macOS native input component is missing or invalid. Reinstall TUFReplay.";
+      title = "mac.missing";
+      message = "mac.install";
     }
     else if (IsPermissionFailure(reason))
     {
-      title = "Input Monitoring is required";
-      message =
-        "Allow A Dance of Fire and Ice in System Settings → Privacy & Security → Input Monitoring, "
-        + "then restart the game.";
-      actionLabel = "Open System Settings";
+      title = "mac.permission";
+      message = "mac.allow";
+      actionLabel = "settings.open";
       action = OpenSystemSettings;
     }
     else if (reason?.IndexOf("TapCreate", System.StringComparison.Ordinal) >= 0)
     {
-      title = "Input capture could not start";
-      message = "macOS could not create the input listener. Check Input Monitoring permission, then restart the game.";
-      actionLabel = "Open System Settings";
+      title = "mac.capture";
+      message = "mac.check";
+      actionLabel = "settings.open";
       action = OpenSystemSettings;
     }
     else
     {
-      title = "Native input failed to start";
-      message =
-        "TUFReplay could not start macOS keyboard and mouse-button capture. Restart the game and check the log if it repeats.";
+      title = "mac.failed";
+      message = "mac.restart";
     }
 
-    message += "\nReason: " + (string.IsNullOrWhiteSpace(reason) ? "unknown" : reason);
+    string detail = string.IsNullOrWhiteSpace(reason) ? "unknown" : reason;
 
-    if (!ReplayTimelineHud.ShowPersistentNotification(title, message, actionLabel, action))
+    if (
+      !ReplayTimelineHud.ShowPersistentNotification(
+        () =>
+          (
+            I18n.Get(title),
+            I18n.Get(message) + I18n.Get("input.reason") + detail,
+            actionLabel == null ? null : I18n.Get(actionLabel)
+          ),
+        action
+      )
+    )
       Main.Instance?.Log("[Recording/Input] Runtime notification UI is unavailable. reason=" + reason);
   }
 

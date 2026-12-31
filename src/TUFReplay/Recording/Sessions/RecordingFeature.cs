@@ -68,8 +68,6 @@ public partial class RecordingFeature
       return;
     _clearReached = true;
     Session.MarkWonReached();
-    ObserveWebcamWon();
-    ObserveMicrophoneWon();
     if (_calibrationRun)
       return;
     RequestEndSave(hitInProgress);
@@ -123,8 +121,6 @@ public partial class RecordingFeature
     // tracker, so it keeps the X-Accuracy and judgments of the death.
     Session.CaptureFinalJudgments();
     _recaptureJudgmentsAfterHit = hitInProgress;
-    ObserveWebcamFailure();
-    ObserveMicrophoneFailure();
     RequestEndSave(hitInProgress);
   }
 
@@ -367,7 +363,7 @@ public partial class RecordingFeature
     }
 
     EndMicrophoneRun(
-      recording => FeatureRegistry.MicrophoneRecording?.Discard(recording),
+      recording => RecordingMicrophoneDisposition.Complete(recording, persistWebcam),
       persistWebcam: persistWebcam
     );
     FeatureRegistry.MicrophoneRecording?.Disarm();

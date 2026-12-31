@@ -13,6 +13,13 @@ source "$TASK_DIR/../../lib/build-metadata.sh"
 
 version="$(tufreplay_resolve_build_version "$TUFREPLAY_PROJECT_ROOT/src/TUFReplay/Info.json")"
 
+if is_windows; then
+  # Windows needs the native DLL restored by the mod build. Check it before
+  # removing the existing runtime.
+  SQLITE_NATIVE_LIBRARY="${SQLITE_NATIVE_LIBRARY:-$(windows_sqlite_library)}"
+  require_file "$SQLITE_NATIVE_LIBRARY"
+fi
+
 assert_non_root_path "$TUFREPLAY_INSTALL_PATH"
 mkdir -p "$TUFREPLAY_INSTALL_PATH"
 
@@ -53,6 +60,10 @@ copy_assets "$runtime" optional
 if is_macos; then
   copy_mac_helper "$runtime" required
   copy_mac_native_input "$runtime" required
+elif [ "$TUFREPLAY_PLATFORM" = Linux ]; then
+  copy_capture_binary "$runtime" linux
+else
+  copy_capture_binary "$runtime" windows
 fi
 copy_windows_native "$runtime" optional
 copy_linux_native "$runtime" optional

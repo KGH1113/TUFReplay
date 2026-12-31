@@ -1,14 +1,22 @@
 # Native code
 
-Native code for work that must not run managed code. Each folder holds one build output; tests sit in its `tests/`. Linux's input runs in C# through libc; its only native library is the camera relay.
+Native libraries and the capture helper run outside the managed game loop. Linux keyboard input runs in C# through libc.
 
 | Folder | Builds | Command |
 | --- | --- | --- |
 | `mac-input/` | `libTUFReplayInput.dylib`, the CGEvent tap that records keys and mouse buttons | `./scripts/run.sh mod-check` (macOS) |
-| `mac-helper/` | The microphone and camera helper app (Xcode) | `./scripts/run.sh mac-helper` |
+| `capture/` | Rust audio and camera helper (CPAL, camera-rs, FFmpeg) | `./scripts/run.sh capture-build` |
 | `windows/` | `TUFReplayNative.dll`: the keyboard hook and the audio endpoint query | `./scripts/run.sh windows-native` |
 | `camera-relay/` | The camera relay, linked into `TUFReplayNative.dll`, built as `libTUFReplayCamera.so` for Linux (glibc 2.28, libc++ linked in), and as a host library for the C# tests | `./scripts/run.sh windows-native`, `./scripts/run.sh linux-native` |
 | `shared/` | The single-producer event ring both input libraries queue events in | built with each |
+
+## Capture builds
+
+`capture/Cargo.toml` defines a Cargo workspace. Under `capture/crates/`, `capture-app` builds the executable, `capture-protocol` defines IPC, `capture-core` manages sessions and timing, and `capture-platform` isolates OS support. `capture-audio` and `capture-video` own their respective streams. macOS bundle resources live in `capture/packaging/macos/`.
+
+Use Rust stable via rustup. Run `./scripts/run.sh capture-build` with FFmpeg on PATH on each host. Linux requires pkg-config and the ALSA development headers. Windows requires MSVC and the Windows SDK, with Bash for the script. The macOS build creates a signed universal app from the two Apple targets. The app retains the original helper bundle ID. Ad-hoc builds can require renewed camera and microphone consent.
+
+Before running `./scripts/run.sh package`, collect `build/capture/windows/tuf-capture.exe` and `build/capture/linux/tuf-capture` from the same revision in those paths on the packaging host. The runtime starts separate instances of this binary for audio and video so a blocked camera cannot hold up microphone commands. The former Swift helper and camera relay are retained for comparison during device validation.
 
 ## TUFReplayNative.dll
 

@@ -14,6 +14,7 @@ internal sealed class CameraSetupView : MonoBehaviour
   private static readonly Color White = new Color32(250, 250, 250, 255);
   private static readonly Color Muted = new Color32(161, 161, 170, 255);
   private static readonly Color Accent = new Color32(124, 207, 0, 255);
+  private readonly System.Collections.Generic.List<(TMP_Text Text, string Key)> _labels = new();
   private bool _korean;
   private bool _cameraEnabled;
   private bool _revealed;
@@ -36,7 +37,7 @@ internal sealed class CameraSetupView : MonoBehaviour
   private Action _onBack;
   private Action _onRetry;
 
-  internal static CameraSetupView Create(RectTransform parent, bool korean)
+  internal static CameraSetupView Create(RectTransform parent)
   {
     RectTransform rect = RectPeer.Child(parent, "CameraSetupRuntime");
     try
@@ -45,7 +46,7 @@ internal sealed class CameraSetupView : MonoBehaviour
       rect.gameObject.AddComponent<CanvasGroup>();
       rect.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, 0.68f);
       var modal = rect.gameObject.AddComponent<CameraSetupView>();
-      modal._korean = korean;
+      modal._korean = I18n.IsKorean;
       UiHost.Mount(rect, ReplayUiFont.Backend, modal.Screen());
       return modal;
     }
@@ -56,65 +57,32 @@ internal sealed class CameraSetupView : MonoBehaviour
     }
   }
 
-  private string Local(string en, string ko) => _korean ? ko : en;
-
   // Offsets use ElementUI's screen coordinates: positive y goes down.
   private View Screen() =>
     E.ZStack(
       Surface(900, 540, new Color32(17, 20, 27, 255), 0.14f, 20),
-      Label(828, 46, 27, White, Local("Check your camera before playing", "플레이 전에 카메라를 확인해요"))
-        .Offset(0, -214),
-      Label(
-          828,
-          30,
-          16,
-          Muted,
-          Local("You’ll see this once each time you open the game.", "게임을 실행한 뒤 첫 플레이에서만 확인해요.")
-        )
-        .Offset(0, -173),
+      Label(828, 46, 27, White, "camera.title").Offset(0, -214),
+      Label(828, 30, 16, Muted, "camera.once").Offset(0, -173),
       PreviewArea().Offset(-207, 16),
       Label(380, 30, 15, Muted, "", TextAlignmentOptions.Center, label => _deviceName = label).Offset(-207, 190),
-      Label(290, 38, 19, White, Local("Camera on", "카메라 켜기")).Offset(165, -114),
+      Label(290, 38, 19, White, "camera.enable").Offset(165, -114),
       Switch(toggle => _cameraToggle = toggle, value => _changeCamera?.Invoke(value)).Offset(385, -114),
-      Label(290, 44, 17, White, Local("Show live camera while playing", "플레이 중 실시간으로 표시")).Offset(165, -58),
+      Label(290, 44, 17, White, "camera.live").Offset(165, -58),
       Switch(toggle => _liveToggle = toggle, value => _changeLive?.Invoke(value)).Offset(385, -58),
-      Label(
-          390,
-          168,
-          16,
-          Muted,
-          Local(
-            "When on, your camera stays active while the game is open. Video is saved only during runs and plays with your replay.\n\nDrag the camera in the game to move or resize it.",
-            "카메라를 켜면 게임이 열린 동안 계속 읽어요. 영상은 플레이 중에만 저장하고, 리플레이에서 함께 재생해요.\n\n위치와 크기는 게임 안에서 드래그해 조절할 수 있어요."
-          ),
-          TextAlignmentOptions.TopLeft
-        )
-        .Offset(215, 56),
+      Label(390, 168, 16, Muted, "camera.description", TextAlignmentOptions.TopLeft).Offset(215, 56),
       Label(
           390,
           74,
           14,
           new Color32(242, 184, 75, 255),
-          Local(
-            "The camera could not start. Check permission and the connection, then reconnect. You can also start without a camera.",
-            "카메라를 읽지 못했어요. 접근 권한과 연결을 확인한 뒤 다시 연결해 주세요. 카메라 없이도 플레이할 수 있어요."
-          ),
+          "camera.failed",
           TextAlignmentOptions.Left,
           label => _error = label
         )
         .Offset(215, 176),
-      ActionButton(100, 42, Local("Back", "돌아가기"), () => _onBack?.Invoke(), button => _back = button)
-        .Offset(-362, 230),
-      ActionButton(210, 42, Local("Start without camera", "카메라 없이 시작"), () => _onWithoutCamera?.Invoke())
-        .Offset(102, 230),
-      ActionButton(
-          184,
-          42,
-          Local("Start run", "플레이 시작"),
-          () => _onStart?.Invoke(),
-          button => _start = button,
-          primary: true
-        )
+      ActionButton(100, 42, "camera.back", () => _onBack?.Invoke(), button => _back = button).Offset(-362, 230),
+      ActionButton(210, 42, "camera.skip", () => _onWithoutCamera?.Invoke()).Offset(102, 230),
+      ActionButton(184, 42, "camera.startRun", () => _onStart?.Invoke(), button => _start = button, primary: true)
         .Offset(320, 230)
     );
 
@@ -123,16 +91,8 @@ internal sealed class CameraSetupView : MonoBehaviour
       Surface(414, 312, new Color32(8, 10, 15, 255), 0.08f, 12),
       _preview.Frame(414, 312),
       Label(360, 100, 19, Muted, "", TextAlignmentOptions.Center, label => _previewHint = label),
-      ActionButton(
-        414,
-        312,
-        Local("Click to reveal", "클릭해서 보기"),
-        Reveal,
-        button => _reveal = button,
-        reveal: true
-      ),
-      ActionButton(130, 36, Local("Reconnect", "다시 연결"), () => _onRetry?.Invoke(), button => _retry = button)
-        .Offset(0, 106)
+      ActionButton(414, 312, "camera.reveal", Reveal, button => _reveal = button, reveal: true),
+      ActionButton(130, 36, "camera.reconnect", () => _onRetry?.Invoke(), button => _retry = button).Offset(0, 106)
     );
 
   private static View Surface(float width, float height, Color fill, float borderAlpha, float radius) =>
@@ -145,12 +105,12 @@ internal sealed class CameraSetupView : MonoBehaviour
     return graphic;
   }
 
-  private static View Label(
+  private View Label(
     float width,
     float height,
     float size,
     Color color,
-    string value,
+    string key,
     TextAlignmentOptions alignment = TextAlignmentOptions.Left,
     Action<TMP_Text> mounted = null
   ) =>
@@ -159,7 +119,9 @@ internal sealed class CameraSetupView : MonoBehaviour
       height,
       rect =>
       {
-        TMP_Text text = AddText(rect, size, color, value, alignment);
+        TMP_Text text = AddText(rect, size, color, key.Length == 0 ? "" : I18n.Get(key), alignment);
+        if (key.Length != 0)
+          _labels.Add((text, key));
         mounted?.Invoke(text);
       }
     );
@@ -183,7 +145,7 @@ internal sealed class CameraSetupView : MonoBehaviour
     return text;
   }
 
-  private static View ActionButton(
+  private View ActionButton(
     float width,
     float height,
     string label,
@@ -286,11 +248,17 @@ internal sealed class CameraSetupView : MonoBehaviour
     bool flipVertical
   )
   {
+    if (_korean != I18n.IsKorean)
+    {
+      _korean = I18n.IsKorean;
+      foreach (var label in _labels)
+        label.Text.text = I18n.Get(label.Key);
+    }
     _cameraToggle.SetIsOnWithoutNotify(enabled);
     _liveToggle.SetIsOnWithoutNotify(liveVisible);
     _cameraToggle.interactable = _liveToggle.interactable = _reveal.interactable = supported;
     _start.interactable = !enabled || ready;
-    _deviceName.text = device ?? Local("Default camera", "기본 카메라");
+    _deviceName.text = device ?? I18n.Get("camera.default");
     _cameraEnabled = enabled;
     _texture = enabled ? texture : null;
     if (!enabled)
@@ -302,9 +270,7 @@ internal sealed class CameraSetupView : MonoBehaviour
       flipVertical ? -area.height : area.height
     );
     RefreshPreview();
-    _previewHint.text = enabled
-      ? Local("Allow camera access\nto see your preview here.", "카메라 접근을 허용하면\n여기에서 영상을 볼 수 있어요.")
-      : Local("Camera is off", "카메라가 꺼져 있어요");
+    _previewHint.text = enabled ? I18n.Get("camera.preview") : I18n.Get("camera.off");
     _error.gameObject.SetActive(error != null);
     _retry.gameObject.SetActive(error != null);
   }

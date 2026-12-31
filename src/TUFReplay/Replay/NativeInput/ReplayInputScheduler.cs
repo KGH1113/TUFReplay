@@ -24,10 +24,15 @@ public class ReplayInputScheduler
     _initialHeldKeys = InferInitialHeldKeys(_events, _recordedKeys);
     _indexedCount = _events.Count;
     _timestampsOrdered = BuildCheckpoints();
+    LastInputTimeUs = _events.Count == 0 ? long.MinValue : _events[_events.Count - 1].TimeUs;
+    if (!_timestampsOrdered)
+      foreach (RecordedInput input in _events)
+        LastInputTimeUs = System.Math.Max(LastInputTimeUs, input.TimeUs);
     _nextIndex = 0;
   }
 
   public int Count => _events.Count;
+  internal long LastInputTimeUs { get; }
   public int InitialHeldCount => _initialHeldKeys.Count;
 
   // Every key the recording presses or releases, once each; fixed after construction.

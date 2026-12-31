@@ -9,7 +9,7 @@ source "$TASK_DIR/../../lib/guards.sh"
 # shellcheck source=../../lib/camera-relay.sh
 source "$TASK_DIR/../../lib/camera-relay.sh"
 
-# Cross-compiles TUFReplayNative.dll for x86_64 Windows with zig, on macOS or Linux:
+# Builds TUFReplayNative.dll for x86_64 Windows with zig:
 # the keyboard hook and audio endpoint query (native/windows) and the camera relay
 # (native/camera-relay).
 require_command zig
@@ -23,19 +23,20 @@ common_flags=(-std=c++17 -O2 -Wall -Wextra -Werror)
 
 camera_sources=("${TUFREPLAY_CAMERA_RELAY_SOURCES[@]}")
 
-# The event ring and camera relay core are platform independent; test them on
-# the build host. The camera relay also builds as a host library that the C#
-# tests drive with real pipes and FFmpeg.
-zig c++ "${common_flags[@]}" -I"$shared_root" "$shared_root/tests/event_ring_tests.cpp" \
-  -o "$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT/event-ring-tests"
-"$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT/event-ring-tests"
-zig c++ "${common_flags[@]}" -I"$camera_root" "$camera_root/tests/camera_relay_tests.cpp" \
-  "${camera_sources[@]}" -o "$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT/camera-core-tests"
-"$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT/camera-core-tests"
-zig c++ "${common_flags[@]}" -I"$camera_root" -fvisibility=hidden -shared \
-  "${camera_sources[@]}" -o "$TUFREPLAY_CAMERA_HOST_LIBRARY"
+# The host test suite uses POSIX pipes and a Unix shared library for C# tests.
+if ! is_windows; then
+  zig c++ "${common_flags[@]}" -I"$shared_root" "$shared_root/tests/event_ring_tests.cpp" \
+    -o "$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT/event-ring-tests"
+  "$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT/event-ring-tests"
+  zig c++ "${common_flags[@]}" -I"$camera_root" "$camera_root/tests/camera_relay_tests.cpp" \
+    "${camera_sources[@]}" -o "$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT/camera-core-tests"
+  "$TUFREPLAY_WIN_NATIVE_BUILD_OUTPUT/camera-core-tests"
+  zig c++ "${common_flags[@]}" -I"$camera_root" -fvisibility=hidden -shared \
+    "${camera_sources[@]}" -o "$TUFREPLAY_CAMERA_HOST_LIBRARY"
+fi
 
-zig c++ -target x86_64-windows-gnu "${common_flags[@]}" -I"$windows_root" -I"$shared_root" -I"$camera_root" \
+# Separate -I from its value so MSYS converts each path for native zig.
+zig c++ -target x86_64-windows-gnu "${common_flags[@]}" -I "$windows_root" -I "$shared_root" -I "$camera_root" \
   -fno-exceptions -fno-rtti -shared \
   "$windows_root/keyboard_hook.cpp" \
   "$windows_root/audio_endpoints.cpp" \
@@ -44,11 +45,11 @@ zig c++ -target x86_64-windows-gnu "${common_flags[@]}" -I"$windows_root" -I"$sh
   -o "$TUFREPLAY_WIN_NATIVE_LIBRARY"
 
 # Desktop smoke tests for a Windows machine; see native/README.md.
-zig c++ -target x86_64-windows-gnu "${common_flags[@]}" -I"$windows_root" -municode \
+zig c++ -target x86_64-windows-gnu "${common_flags[@]}" -I "$windows_root" -municode \
   "$windows_root/tests/keyboard_hook_smoke.cpp" \
   -luser32 \
   -o "$TUFREPLAY_WIN_INPUT_SMOKE"
-zig c++ -target x86_64-windows-gnu "${common_flags[@]}" -I"$windows_root" -municode \
+zig c++ -target x86_64-windows-gnu "${common_flags[@]}" -I "$windows_root" -municode \
   "$windows_root/tests/audio_endpoint_smoke.cpp" \
   -o "$TUFREPLAY_WIN_AUDIO_SMOKE"
 

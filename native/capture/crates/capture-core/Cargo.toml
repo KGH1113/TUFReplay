@@ -1,0 +1,8 @@
+[package]
+name = "capture-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+capture-protocol = { path = "../capture-protocol" }
+capture-platform = { path = "../capture-platform" }

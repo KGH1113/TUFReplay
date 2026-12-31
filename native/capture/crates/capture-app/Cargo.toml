@@ -1,0 +1,14 @@
+[package]
+name = "capture-app"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+capture-audio = { path = "../capture-audio" }
+capture-video = { path = "../capture-video" }
+capture-platform = { path = "../capture-platform" }
+capture-protocol = { path = "../capture-protocol" }
+
+[[bin]]
+name = "tuf-capture"
+path = "src/main.rs"

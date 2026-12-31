@@ -3,12 +3,8 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TUFReplay.Microphone.Capture;
 using TUFReplay.Microphone.Models;
@@ -16,20 +12,13 @@ using TUFReplay.Shared.Capture;
 
 namespace TUFReplay.Microphone.Capture;
 
-public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
+public sealed class HelperMicrophoneCaptureBackend : IMicrophoneCaptureBackend
 {
-  private const int ProtocolVersion = MacOsCaptureHelperConnection.ProtocolVersion;
-  private const int ConnectTimeoutMilliseconds = 10000;
-  private const int CommandTimeoutMilliseconds = 300000;
-
-  private readonly object _transportGate = new object();
+  private readonly CaptureHelperConnection _helper = new CaptureHelperConnection();
   private readonly object _stateGate = new object();
   private readonly List<MicrophoneDeviceInfo> _cachedDevices = new List<MicrophoneDeviceInfo>();
   private readonly BlockingCollection<Action> _commands = new BlockingCollection<Action>();
   private readonly Thread _commandWorker;
-  private TcpClient _client;
-  private StreamReader _reader;
-  private StreamWriter _writer;
   private ArmState _armState;
   private string _armError;
   private int _armGeneration;
@@ -37,13 +26,13 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
   private string _permissionError;
   private bool _permissionRequested;
   private bool _permissionRefreshQueued;
-  private PendingRun _run;
+  private volatile PendingRun _run;
   private bool _deviceRefreshQueued;
   private volatile bool _disposed;
 
-  public MacOsMicrophoneCaptureBackend()
+  public HelperMicrophoneCaptureBackend()
   {
-    _commandWorker = new Thread(ProcessCommands) { IsBackground = true, Name = "TUFReplay macOS microphone helper" };
+    _commandWorker = new Thread(ProcessCommands) { IsBackground = true, Name = "TUFReplay microphone helper" };
     _commandWorker.Start();
     _deviceRefreshQueued = true;
     QueueCommand(RefreshDevices);
@@ -61,7 +50,7 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
     }
 
     if (!QueueCommand(CompletePermissionRequest))
-      SetPermissionFailure("macOS microphone helper is shutting down.");
+      SetPermissionFailure("microphone helper is shutting down.");
   }
 
   public void RefreshPermissionStatus()
@@ -84,7 +73,7 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
     {
       lock (_stateGate)
         _permissionRefreshQueued = false;
-      SetPermissionFailure("macOS microphone helper is shutting down.");
+      SetPermissionFailure("microphone helper is shutting down.");
     }
   }
 
@@ -123,7 +112,7 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
       lock (_stateGate)
       {
         _armState = ArmState.Failed;
-        _armError = "macOS microphone helper is shutting down.";
+        _armError = "microphone helper is shutting down.";
       }
       error = _armError;
       return false;
@@ -158,7 +147,7 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
     var run = new PendingRun(runId, tempPath);
     try
     {
-      run.Clock = MacOsHostTimeConverter.CaptureSystemClock();
+      run.Clock = CaptureHostClock.CaptureSystemClock();
     }
     catch (Exception exception)
     {
@@ -168,12 +157,11 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
 
     lock (_stateGate)
     {
-      if (_armState != ArmState.Armed)
+      // The worker serializes arm, begin and end. Queue a fast countdown behind
+      // an in-flight arm rather than dropping the whole attempt.
+      if (_armState != ArmState.Armed && _armState != ArmState.Arming)
       {
-        error =
-          _armState == ArmState.Arming
-            ? "Microphone authorization is still pending. This run will continue without microphone audio."
-            : _armError ?? "Microphone is not armed.";
+        error = _armError ?? "Microphone is not armed.";
         return false;
       }
       _run = run;
@@ -186,7 +174,7 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
         if (ReferenceEquals(_run, run))
           _run = null;
       }
-      error = "macOS microphone helper is shutting down.";
+      error = "microphone helper is shutting down.";
       return false;
     }
     error = null;
@@ -205,11 +193,12 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
           ["path"] = run.TempPath,
         }
       );
+      _connected = true;
       run.BeginSucceeded = true;
     }
     catch (Exception exception)
     {
-      Main.Instance?.Log("[Microphone] macOS helper failed to begin capture. error=" + exception.Message);
+      Main.Instance?.Log("[Microphone] capture helper failed to begin capture. error=" + exception.Message);
       RunCaptureFailed?.Invoke(exception.Message);
     }
   }
@@ -248,7 +237,7 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
           }
           ulong firstSampleHostNs = (ulong?)response["firstSampleHostTimeNs"] ?? 0;
           if (firstSampleHostNs == 0)
-            throw new IOException("macOS microphone helper did not return the first sample timestamp.");
+            throw new IOException("microphone helper did not return the first sample timestamp.");
           completion.TrySetResult(
             new CapturedMicrophoneRecording
             {
@@ -264,7 +253,7 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
         }
         catch (Exception exception)
         {
-          Main.Instance?.Log("[Microphone] macOS helper failed to finalize capture. error=" + exception.Message);
+          Main.Instance?.Log("[Microphone] capture helper failed to finalize capture. error=" + exception.Message);
           DeleteTemp(run.TempPath);
           completion.TrySetResult(null);
         }
@@ -277,7 +266,40 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
     return completion.Task;
   }
 
-  public void Tick() { }
+  private long _nextCheck;
+  private int _checking;
+  private bool _connected = true;
+  internal event Action<bool> ConnectionChanged;
+
+  public void Tick()
+  {
+    long now = Stopwatch.GetTimestamp();
+    if (_run == null || now < _nextCheck || Interlocked.Exchange(ref _checking, 1) != 0)
+      return;
+    _nextCheck = now + Stopwatch.Frequency / 2;
+    if (!QueueCommand(CheckInput))
+      Interlocked.Exchange(ref _checking, 0);
+  }
+
+  private void CheckInput()
+  {
+    try
+    {
+      lock (_stateGate)
+        if (_run == null || !_run.BeginSucceeded)
+          return;
+      bool connected = (bool?)Send(new JObject { ["command"] = "status" })["connected"] == true;
+      if (connected != _connected)
+      {
+        _connected = connected;
+        ConnectionChanged?.Invoke(connected);
+      }
+    }
+    finally
+    {
+      Interlocked.Exchange(ref _checking, 0);
+    }
+  }
 
   public void Disarm()
   {
@@ -315,7 +337,7 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
     }
     try
     {
-      _client?.Close();
+      _helper.Dispose();
     }
     catch { }
     _commands.CompleteAdding();
@@ -376,7 +398,7 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
     MicrophonePermissionStatus status = GetPermissionStatus();
     if (status.State != MicrophonePermissionState.Authorized)
       Main.Instance?.Log(
-        "[Microphone] macOS microphone permission request finished. state="
+        "[Microphone] Microphone permission request finished. state="
           + status.State
           + (string.IsNullOrEmpty(status.Error) ? string.Empty : ", error=" + status.Error)
       );
@@ -438,7 +460,7 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
         error = "Microphone authorization status is still undetermined after the permission request.";
         return MicrophonePermissionState.Failed;
       default:
-        error = "macOS microphone helper returned an unknown authorization status: " + (value ?? "<missing>");
+        error = "microphone helper returned an unknown authorization status: " + (value ?? "<missing>");
         return MicrophonePermissionState.Failed;
     }
   }
@@ -459,7 +481,7 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
         }
         catch (Exception exception)
         {
-          Main.Instance?.Log("[Microphone] macOS helper disarm failed. error=" + exception.Message);
+          Main.Instance?.Log("[Microphone] capture helper disarm failed. error=" + exception.Message);
         }
         finally
         {
@@ -499,14 +521,13 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
         }
         catch (Exception exception)
         {
-          Main.Instance?.Log("[Microphone] macOS helper command failed. error=" + exception.Message);
+          Main.Instance?.Log("[Microphone] capture helper command failed. error=" + exception.Message);
         }
       }
     }
     finally
     {
-      lock (_transportGate)
-        ResetConnection();
+      _helper.Dispose();
     }
   }
 
@@ -549,159 +570,22 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
 
   private JObject Send(JObject command)
   {
-    lock (_transportGate)
-    {
-      bool responded = false;
-      try
-      {
-        EnsureConnection();
-        _writer.WriteLine(command.ToString(Formatting.None));
-        _writer.Flush();
-        string line = _reader.ReadLine();
-        if (line == null)
-          throw new IOException("macOS microphone helper closed its connection.");
-        responded = true;
-        JObject response = JObject.Parse(line);
-        if ((bool?)response["ok"] != true)
-          throw new IOException((string)response["error"] ?? "macOS microphone helper rejected the command.");
-        return response;
-      }
-      catch
-      {
-        ResetConnection();
-        if (!responded)
-          MarkHelperDisconnected();
-        throw;
-      }
-    }
-  }
-
-  // A lost helper connection also loses its armed capture session. Report that now
-  // so the next run fails fast instead of reconnecting from the game thread, and the
-  // next editor play arms again.
-  private void MarkHelperDisconnected()
-  {
-    lock (_stateGate)
-    {
-      if (_armState != ArmState.Armed)
-        return;
-      _armState = ArmState.Failed;
-      _armError = "The macOS microphone helper disconnected. Microphone capture is prepared again on the next play.";
-    }
-  }
-
-  private void EnsureConnection()
-  {
-    if (_disposed)
-      throw new ObjectDisposedException(nameof(MacOsMicrophoneCaptureBackend));
-    if (_client != null)
-      return;
-
-    string appPath = Path.Combine(Main.Instance.PayloadPath, "Helpers", "mac", "TUFReplayMicrophoneCapture.app");
-    if (!Directory.Exists(appPath))
-      throw new DirectoryNotFoundException("macOS microphone helper app is missing: " + appPath);
-
-    string token = Guid.NewGuid().ToString("N");
-    var listener = new TcpListener(IPAddress.Loopback, 0);
     try
     {
-      listener.Start(1);
-      int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-      LaunchApp(appPath, port, token);
-
-      IAsyncResult accept = listener.BeginAcceptTcpClient(null, null);
-      if (!accept.AsyncWaitHandle.WaitOne(ConnectTimeoutMilliseconds))
-        throw new TimeoutException("macOS microphone helper did not connect after LaunchServices started it.");
-
-      TcpClient client = listener.EndAcceptTcpClient(accept);
-      if (!IPAddress.IsLoopback(((IPEndPoint)client.Client.RemoteEndPoint).Address))
+      return _helper.Send(command);
+    }
+    catch
+    {
+      lock (_stateGate)
       {
-        client.Dispose();
-        throw new IOException("macOS microphone helper connection was not local.");
+        if (!_helper.Connected && _armState == ArmState.Armed)
+        {
+          _armState = ArmState.Failed;
+          _armError = "The capture helper disconnected.";
+        }
       }
-
-      client.NoDelay = true;
-      NetworkStream stream = client.GetStream();
-      stream.ReadTimeout = ConnectTimeoutMilliseconds;
-      var reader = new StreamReader(stream, new UTF8Encoding(false), false, 4096, true);
-      var writer = new StreamWriter(stream, new UTF8Encoding(false), 4096, true) { AutoFlush = true };
-      string handshakeLine = reader.ReadLine();
-      JObject handshake = handshakeLine == null ? null : JObject.Parse(handshakeLine);
-      if (
-        handshake == null
-        || !string.Equals((string)handshake["token"], token, StringComparison.Ordinal)
-        || (int?)handshake["protocolVersion"] != ProtocolVersion
-      )
-      {
-        reader.Dispose();
-        writer.Dispose();
-        client.Dispose();
-        throw new IOException("macOS microphone helper handshake was invalid.");
-      }
-
-      stream.ReadTimeout = CommandTimeoutMilliseconds;
-      _client = client;
-      _reader = reader;
-      _writer = writer;
+      throw;
     }
-    finally
-    {
-      listener.Stop();
-    }
-  }
-
-  private static void LaunchApp(string appPath, int port, string token)
-  {
-    using var process = new Process
-    {
-      StartInfo = new ProcessStartInfo
-      {
-        FileName = "/usr/bin/open",
-        Arguments = "-n " + QuoteArgument(appPath) + " --args --connect-port " + port + " --token " + token,
-        UseShellExecute = false,
-        RedirectStandardOutput = true,
-        RedirectStandardError = true,
-        CreateNoWindow = true,
-      },
-    };
-    if (!process.Start())
-      throw new IOException("Could not ask LaunchServices to start the macOS microphone helper.");
-    if (!process.WaitForExit(ConnectTimeoutMilliseconds))
-    {
-      process.Kill();
-      throw new TimeoutException("LaunchServices did not finish starting the macOS microphone helper.");
-    }
-    if (process.ExitCode != 0)
-      throw new IOException(
-        "LaunchServices failed to start the macOS microphone helper: " + process.StandardError.ReadToEnd()
-      );
-  }
-
-  private static string QuoteArgument(string value)
-  {
-    return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
-  }
-
-  private void ResetConnection()
-  {
-    try
-    {
-      _reader?.Dispose();
-    }
-    catch { }
-    try
-    {
-      _writer?.Dispose();
-    }
-    catch { }
-    try
-    {
-      _client?.Dispose();
-    }
-    catch { }
-    _reader = null;
-    _writer = null;
-    _client = null;
   }
 
   private static void DeleteTemp(string path)
@@ -719,7 +603,7 @@ public sealed class MacOsMicrophoneCaptureBackend : IMicrophoneCaptureBackend
     public readonly string RunId;
     public readonly string TempPath;
     public bool BeginSucceeded;
-    public MacOsHostTimeConverter Clock;
+    public CaptureHostClock Clock;
 
     public PendingRun(string runId, string tempPath)
     {

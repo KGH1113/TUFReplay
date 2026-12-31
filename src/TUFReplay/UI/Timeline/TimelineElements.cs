@@ -11,6 +11,10 @@ namespace TUFReplay.Unity.ReplayTimeline
 {
   internal static class TimelineElements
   {
+    internal static readonly State<bool> Korean = new(I18n.IsKorean);
+
+    internal static string Localize(string key) => I18n.Get(key, Korean.Value);
+
     // The mesh and pointer coordinates used by the scrubber are local to a
     // centered RectTransform. ElementUI places its own peers from the top left.
     private sealed class GraphicView : NativeView
