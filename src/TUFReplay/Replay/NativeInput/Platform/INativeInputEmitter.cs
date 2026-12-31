@@ -1,5 +1,11 @@
 namespace TUFReplay.Replay.NativeInput;
 
+// Resources opened lazily by a replay worker live until its last key-up.
+internal interface IReplayWorkerResource
+{
+  void ReleaseWorkerResources();
+}
+
 public interface INativeInputEmitter
 {
   bool IsSupported(int key);
