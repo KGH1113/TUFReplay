@@ -46,10 +46,10 @@ When a step says to add a folder to `PATH`, search for **Edit environment variab
 
 ## 3. Get the branch and check the tools
 
-For a new checkout, start in a writable folder under your user account.
+For a new checkout, start in a writable folder under your user account. The clone command disables automatic CRLF conversion for this repository only. [The checkout rules](../.gitattributes) also require LF for scripts and generated IPC files.
 
 ```bash
-git clone --branch rewrite/rust-capture https://github.com/KGH1113/TUFReplay.git
+git clone --config core.autocrlf=false --branch rewrite/rust-capture https://github.com/KGH1113/TUFReplay.git
 cd TUFReplay
 git branch --show-current
 bun install --frozen-lockfile
@@ -173,7 +173,34 @@ Start ADOFAI and check that UMM shows **TUFReplay** loaded and enabled. Open the
 
 - Double-clicking a `.sh` file opens a short-lived shell. Open Git Bash in the checkout, confirm `ls scripts/run.sh` succeeds, then type `./scripts/run.sh build` there. The error stays visible.
 - If Ctrl+V leaves `^[[200~`, `^[[201~`, or extra commands at the prompt, press **Ctrl+C** to cancel. Use the terminal's **Paste** menu or **Shift+Insert** and paste **one line at a time**. Leave out prompt characters and Markdown fences. If the bracketed paste markers persist, reopen Git Bash and type the command by hand.
-- If Bash reports `bash\r`, `$'\r'`, or IPC checks fail on unchanged files, check `git ls-files --eol scripts/run.sh vendor/adofai-ipc-runtime/ipc/manifest.json`. The working files should show `w/lf`. Older checkouts can retain CRLF. Keep your local changes and try a fresh checkout in another directory using the clone command above.
+- If Bash reports `bash\r`, `$'\r'`, or the bundled manifest checksum fails, check `git ls-files --eol scripts/run.sh vendor/adofai-ipc-runtime/ipc/manifest.json`. The working files should show `w/lf`. If they show `w/crlf`, preserve your local changes and use the clone command in step 3 in another directory.
+
+### LF checkout for seven out-of-date IPC files
+
+If **Verify bundled IPC v2** passes the checksums but reports all seven generated files out of date, check their line endings. A clone made before `.gitattributes` was added can retain CRLF on disk after a pull. Git can still report a clean tree because it normalizes line endings, while the generator compares the files exactly.
+
+From the repository root, check both directories, including their hidden `.adofai-ipc.generated.json` files.
+
+```bash
+git ls-files --eol -- web/vendor/tuf-replay-ipc src/TUFReplay/Shared/Ipc/Generated
+git status --short -- web/vendor/tuf-replay-ipc src/TUFReplay/Shared/Ipc/Generated
+```
+
+Look for `i/lf` with `w/crlf` or `w/mixed` and `attr/text eol=lf`. If all rows already show `w/lf`, investigate the generated content instead. If the status command lists changes, save and review them before continuing.
+
+For a clean checkout with CRLF, move the two folders into a temporary backup so Git has to recreate the files. Changing `core.autocrlf` or running `git restore` alone can leave existing files untouched. Run one line at a time in the same Git Bash window. Stop if any command fails.
+
+```bash
+backup="$(mktemp -d)"
+echo "$backup"
+mv web/vendor/tuf-replay-ipc "$backup"
+mv src/TUFReplay/Shared/Ipc/Generated "$backup"
+git restore --worktree -- web/vendor/tuf-replay-ipc src/TUFReplay/Shared/Ipc/Generated
+git ls-files --eol -- web/vendor/tuf-replay-ipc src/TUFReplay/Shared/Ipc/Generated
+./scripts/run.sh ipc-check
+```
+
+All seven files should now show `w/lf`, and the generator should report `0 file(s) need updating`. Close ADOFAI and rerun `./scripts/run.sh build`. If the check still fails with LF files, review the contract and generated changes. The build leaves those files untouched.
 
 ### Git Bash cannot find dotnet, or the SDK version is wrong
 

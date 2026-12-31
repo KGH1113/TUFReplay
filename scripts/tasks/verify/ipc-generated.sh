@@ -24,4 +24,13 @@ else
   fail "The IPC generator needs Node.js 22+ or Bun on PATH."
 fi
 
-exec "${runtime[@]}" "$generator" generate --config adofai-ipc.config.json "$@"
+"${runtime[@]}" "$generator" generate --config adofai-ipc.config.json "$@" || {
+  status=$?
+  # Older clones can have a clean Git index and CRLF files on disk.
+  if [[ "${1:-}" == --check ]] && git ls-files --eol -- \
+    web/vendor/tuf-replay-ipc src/TUFReplay/Shared/Ipc/Generated 2>/dev/null |
+    grep -E 'w/(crlf|mixed)[[:space:]]' >/dev/null; then
+    printf 'Generated IPC files have CRLF or mixed line endings. See the LF checkout steps in docs/windows-build.md.\n' >&2
+  fi
+  exit "$status"
+}
